@@ -1,0 +1,65 @@
+import AppKit
+import CramCore
+import UniformTypeIdentifiers
+
+@MainActor
+enum FileService {
+    private static let csvType = UTType(filenameExtension: "csv") ?? .plainText
+    private static let backupType = UTType(filenameExtension: "crambackup") ?? .data
+
+    static func chooseLinkedInCSV() async -> URL? {
+        await chooseFile(types: [csvType], title: "Choose LinkedIn Connections")
+    }
+
+    static func chooseBackup() async -> URL? {
+        await chooseFile(types: [backupType], title: "Choose a Backup")
+    }
+
+    static func saveBackup(_ backup: Backup, today: CalendarDay) async -> URL? {
+        guard let panel = savePanel(
+            title: "Save a Backup", name: Backup.fileName(for: today), types: [backupType]
+        ), await panel.begin() == .OK, let url = panel.url else { return nil }
+        do {
+            try backup.data().write(to: url, options: .atomic)
+            return url
+        } catch {
+            let alert = NSAlert()
+            alert.messageText = "The backup could not be saved"
+            alert.informativeText = "\(error.localizedDescription) Choose another location and try again."
+            alert.runModal()
+            return nil
+        }
+    }
+
+    static func savePeopleCSV() async -> URL? {
+        await saveFile(title: "Save People", name: "People.csv", types: [csvType])
+    }
+
+    static func saveHistoryCSV() async -> URL? {
+        await saveFile(title: "Save History", name: "History.csv", types: [csvType])
+    }
+
+    private static func chooseFile(types: [UTType], title: String) async -> URL? {
+        let panel = NSOpenPanel()
+        panel.title = title
+        panel.allowedContentTypes = types
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        return await panel.begin() == .OK ? panel.url : nil
+    }
+
+    private static func saveFile(title: String, name: String, types: [UTType]) async -> URL? {
+        let panel = savePanel(title: title, name: name, types: types)
+        return await panel.begin() == .OK ? panel.url : nil
+    }
+
+    private static func savePanel(title: String, name: String, types: [UTType]) -> NSSavePanel {
+        let panel = NSSavePanel()
+        panel.title = title
+        panel.nameFieldStringValue = name
+        panel.allowedContentTypes = types
+        panel.canCreateDirectories = true
+        return panel
+    }
+}
