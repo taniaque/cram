@@ -42,10 +42,12 @@ struct TodayView: View {
                         sentence
                         WeekStrip(openPage: { openPage($0) })
                         talkTo
+                        // Once everybody is reached, what was done stands first.
+                        if day.waiting.isEmpty { done }
                         promises
                         birthdays
                         hello
-                        done
+                        if !day.waiting.isEmpty { done }
                     }
                 }
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.3),
@@ -430,7 +432,7 @@ private struct WaitingLine: View {
                     }
                 }
                 if let entry = person.lastInteraction {
-                    Text("\(entry.kind.title), \(DueText.date(entry.day, today: model.today)): \(entry.text)")
+                    Text("\(DueText.date(entry.day, today: model.today)): \(entry.text)")
                         .font(.bodyText).foregroundStyle(Palette.secondary).lineLimit(2)
                 }
             }

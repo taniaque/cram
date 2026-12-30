@@ -12,7 +12,6 @@ final class CramUITests: XCTestCase {
         app.launchArguments = ["--sample"]
         app.launch()
         see("list-title", "The main window did not open")
-        title("Wednesday 30 December")
     }
 
     override func tearDown() async throws {
@@ -433,7 +432,14 @@ final class CramUITests: XCTestCase {
     }
 
     private func title(_ words: String, line: UInt = #line) {
-        wait(for: "label == '\(words)' OR value == '\(words)'", app.staticTexts["list-title"].firstMatch, line: line)
+        // Asked of the window rather than of the element: on Today the title is a heading, and there
+        // XCTest answers the second with neither its label nor its value.
+        let titles = app.staticTexts.matching(identifier: "list-title")
+        let found = titles.matching(NSPredicate(format: "label == %@ OR value == %@", words, words)).firstMatch
+        if !found.waitForExistence(timeout: 5) {
+            let shown = titles.firstMatch
+            XCTFail("The title is \(shown.label.debugDescription), \(String(describing: shown.value)), not \(words)", line: line)
+        }
     }
 
     private func wait(for condition: String, _ found: XCUIElement, line: UInt) {

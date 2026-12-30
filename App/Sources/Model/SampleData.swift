@@ -67,7 +67,7 @@ enum SampleData {
             person(
                 "00000000-0000-0000-0000-000000000014", "Rafael Costa",
                 role: "Credit officer", organisation: "Banco Verde",
-                group: funders.id, followUpIn: 9,
+                group: funders.id, followUpIn: 2,
                 caresAbout: "Careful underwriting and lending that helps small farms thrive.",
                 promised: "Send the updated cash-flow template in Portuguese.",
                 history: [
@@ -80,7 +80,7 @@ enum SampleData {
             person(
                 sofieMaas.uuidString, "Sofie Maas",
                 role: "Programme lead", organisation: "Delta Foundation",
-                group: funders.id, followUpIn: 16,
+                group: funders.id, followUpIn: 5,
                 caresAbout: "Practical support for community organisations and measurable learning.",
                 promised: "Send the evaluation from the pilot and suggest a time to debrief.",
                 history: [

@@ -41,7 +41,7 @@ struct PersonCard: View {
             }
             if let last = person.lastInteraction {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("\(last.kind.title), \(DueText.date(last.day, today: model.today))")
+                    Text("Last time, \(DueText.date(last.day, today: model.today))")
                         .font(.small).foregroundStyle(Palette.secondary)
                     Text(last.text).font(.bodyText).foregroundStyle(Palette.ink).lineLimit(4)
                 }
