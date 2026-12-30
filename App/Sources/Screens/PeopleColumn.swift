@@ -52,21 +52,7 @@ struct PeopleColumnView: View {
                                     .padding(.top, 16)
                                     .transition(rowTransition)
                             case .person(let person):
-                                PersonRowView(person: person, late: person.followUp.map { $0 < model.today } == true, focus: $focus)
-                                    .accessibilityElement(children: .ignore)
-                                    .accessibilityAddTraits(.isButton)
-                                    .accessibilityAddTraits(model.selection == person.id ? .isSelected : [])
-                                    .accessibilityLabel(rowLabel(person))
-                                    .accessibilityAction {
-                                        model.selection = person.id
-                                        focus = .list
-                                    }
-                                    .accessibilityActions {
-                                        Button("Got in touch") { model.gotInTouch(person.id) }
-                                        Button("In a week") { model.setFollowUp(model.today.adding(days: 7), for: person.id) }
-                                        Button("In a month") { model.setFollowUp(model.today.adding(months: 1), for: person.id) }
-                                        Button("In 3 months") { model.setFollowUp(model.today.adding(months: 3), for: person.id) }
-                                    }
+                                personRow(person)
                                     .transition(rowTransition)
                             }
                         }
@@ -84,7 +70,7 @@ struct PeopleColumnView: View {
                 }
                 .onMoveCommand { direction in
                     let ids = sections.flatMap(\.people).map(\.id)
-                    guard let first = ids.first else { return }
+                    guard !ids.isEmpty else { return }
                     let current = model.selection.flatMap { ids.firstIndex(of: $0) } ?? -1
                     let next: Int
                     switch direction {
@@ -108,6 +94,23 @@ struct PeopleColumnView: View {
             focus = .list
             return .handled
         }
+    }
+
+    private func personRow(_ person: Person) -> some View {
+        PersonRowView(focus: $focus, person: person, late: person.followUp.map { $0 < model.today } == true)
+            .accessibilityElement(children: .ignore)
+            .accessibilityAddTraits(model.selection == person.id ? [.isButton, .isSelected] : .isButton)
+            .accessibilityLabel(rowLabel(person))
+            .accessibilityAction {
+                model.selection = person.id
+                focus = .list
+            }
+            .accessibilityActions {
+                Button("Got in touch") { model.gotInTouch(person.id) }
+                Button("In a week") { model.setFollowUp(model.today.adding(days: 7), for: person.id) }
+                Button("In a month") { model.setFollowUp(model.today.adding(months: 1), for: person.id) }
+                Button("In 3 months") { model.setFollowUp(model.today.adding(months: 3), for: person.id) }
+            }
     }
 
     private var emptyContent: some View {

@@ -95,7 +95,7 @@ private struct GrowingTextView: NSViewRepresentable {
 
     static func dismantleNSView(_ container: EditorContainer, coordinator: Coordinator) {
         container.textView?.delegate = nil
-        container.textView?.onFocusChange = nil
+        (container.textView as? FocusReportingTextView)?.onFocusChange = nil
     }
 
     final class Coordinator: NSObject, NSTextViewDelegate {
@@ -169,7 +169,7 @@ private final class EditorContainer: NSView {
     override func layout() {
         super.layout()
         scrollView?.frame = bounds
-        textView?.frame = NSSize(width: bounds.width, height: measuredHeight(for: bounds.width))
+        textView?.frame.size = NSSize(width: bounds.width, height: measuredHeight(for: bounds.width))
         if lastWidth != bounds.width {
             lastWidth = bounds.width
             invalidateIntrinsicContentSize()

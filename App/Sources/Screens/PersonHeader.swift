@@ -48,8 +48,8 @@ private struct AnimatedCheckMark: View {
     var body: some View {
         CheckMark()
             .trim(from: 0, to: reduceMotion || drawn ? 1 : 0)
-            .opacity(reduceMotion ? (drawn ? 1 : 0) : 1)
             .stroke(Palette.background, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+            .opacity(reduceMotion ? (drawn ? 1 : 0) : 1)
             .frame(width: 14, height: 12)
             .accessibilityHidden(true)
             .onAppear {
