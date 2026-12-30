@@ -10,8 +10,13 @@ struct GroupEditor: View {
     @State private var needsColour = false
     @State private var showingDiscard = false
     @FocusState private var nameFocused: Bool
+    @FocusState private var focusedColour: GroupColour?
 
-    init(group: PersonGroup?) {
+    /// Told about the group once it is saved, so the person being edited can join it.
+    private let onSave: (PersonGroup.ID) -> Void
+
+    init(group: PersonGroup?, onSave: @escaping (PersonGroup.ID) -> Void = { _ in }) {
+        self.onSave = onSave
         isNew = group == nil
         if let group {
             _draft = State(initialValue: group)
@@ -27,36 +32,13 @@ struct GroupEditor: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                Button("Cancel") { cancel() }
-                    .keyboardShortcut(.cancelAction)
-                    .buttonStyle(.plain)
-                    .foregroundStyle(Palette.ink)
-                Spacer()
-                Text(isNew ? "New group" : "Group")
-                    .font(.composerTitle)
-                Spacer()
-                Button("Save") { save() }
-                    .buttonStyle(DoneButtonStyle())
-                    .disabled(trimmedName.isEmpty)
-            }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 14)
-            Divider()
+            SheetHeader(title: isNew ? "New group" : "Edit group", canSave: !trimmedName.isEmpty,
+                        cancel: cancel, save: save)
             VStack(alignment: .leading, spacing: 28) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Name").font(.small).foregroundStyle(Palette.secondary)
-                    TextField("Group name", text: $draft.name)
-                        .textFieldStyle(.plain)
-                        .frame(maxWidth: .infinity)
-                        .font(.bodyText)
-                        .foregroundStyle(Palette.ink)
-                        .focused($nameFocused)
-                        .submitLabel(.done)
-                        .onSubmit(save)
-                        .accessibilityLabel("Name")
-                }
-                VStack(alignment: .leading, spacing: 14) {
+                FlowField("Name", text: $draft.name, placeholder: "Group name", onSubmit: save)
+                    .focused($nameFocused)
+                    .submitLabel(.done)
+                VStack(alignment: .leading, spacing: 10) {
                     Text("Colour").font(.small).foregroundStyle(Palette.secondary)
                     HStack(spacing: 8) {
                         ForEach(GroupColour.allCases, id: \.self) { colour in
@@ -66,7 +48,6 @@ struct GroupEditor: View {
                 }
             }
             .padding(24)
-            Spacer()
         }
         .frame(width: 360)
         .background(Palette.background)
@@ -74,7 +55,8 @@ struct GroupEditor: View {
             if needsColour {
                 let used = Set(model.library.groups.map(\.colour))
                 draft.colour = GroupColour.allCases.first { !used.contains($0) } ?? .violet
-                draft.order = model.library.groups.count
+                let highest = model.library.groups.map(\.order).max() ?? -1
+                draft.order = highest == Int.max ? highest : highest + 1
                 needsColour = false
             }
             nameFocused = true
@@ -95,14 +77,16 @@ struct GroupEditor: View {
                     Circle().strokeBorder(Palette.ink, lineWidth: 1.5).frame(width: 32, height: 32)
                     Image(systemName: "checkmark")
                         .font(.system(size: Metrics.circleSmall * 0.42, weight: .bold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Palette.background)
                 }
             }
             .frame(width: 32, height: 32)
             .contentShape(Rectangle())
+            .accessibilityHidden(true)
         }
         .buttonStyle(.plain)
         .focusable()
+        .focused($focusedColour, equals: colour)
         .onKeyPress(.leftArrow) { move(-1); return .handled }
         .onKeyPress(.upArrow) { move(-1); return .handled }
         .onKeyPress(.rightArrow) { move(1); return .handled }
@@ -113,8 +97,10 @@ struct GroupEditor: View {
 
     private func move(_ amount: Int) {
         let colours = GroupColour.allCases
-        guard let index = colours.firstIndex(of: draft.colour) else { return }
-        draft.colour = colours[max(0, min(colours.count - 1, index + amount))]
+        guard let index = colours.firstIndex(of: focusedColour ?? draft.colour) else { return }
+        let next = max(0, min(colours.count - 1, index + amount))
+        draft.colour = colours[next]
+        focusedColour = draft.colour
     }
 
     private var trimmedName: String {
@@ -124,15 +110,16 @@ struct GroupEditor: View {
     private func save() {
         guard !trimmedName.isEmpty else { return }
         draft.name = trimmedName
-        model.save(draft)
+        guard model.save(draft) else { return }
+        onSave(draft.id)
         dismiss()
     }
 
     private func cancel() {
         let changed = if let original {
-            draft.name != original.name || draft.colour != original.colour
+            trimmedName != original.name || draft.colour != original.colour
         } else {
-            !draft.name.isEmpty
+            !trimmedName.isEmpty
         }
         if changed { showingDiscard = true } else { dismiss() }
     }

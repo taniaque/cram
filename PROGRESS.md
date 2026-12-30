@@ -4,39 +4,50 @@ For whoever picks this up next. Newest state first.
 
 ## Now
 
-Step 0 is done: pushing, key guard, StepFun, Mistral Vibe and the Mac build all work.
+Step 0 is done: pushing, key guard, StepFun, Mistral Vibe and the Mac build all work. Each piece is built on its own `work/<name>` branch, reviewed by another worker, then merged.
 
-Milestone 1, the foundation, is complete apart from its first Mac build. Each piece is built on its own `work/<name>` branch, reviewed by a second worker, then merged.
+Milestone 1, the foundation, is complete: data model, storage, reminders, backup, CSV export, import with duplicate handling, dates and types read from a note, undo, saving.
 
-- [x] Data model, dates in words, type detection, people list
-- [x] Storage on disk and the operations that change it
-- [x] Reminders, backup, CSV export
-- [x] Colours, type styles, building blocks
-- [x] Import from LinkedIn and Contacts, with duplicate handling
-- [ ] App state, undo, saving, Mac services: merged, first Mac build still to come, second review under way
+Milestone 2, the screens, is merged. Cram builds, starts and quits on a real Mac, and every build photographs its windows.
 
-Milestone 2, the screens, is under way.
+- [x] Main window, import, editing, quick log and settings are joined to the app
+- [x] Notices with Undo in the window, sidebar by arrow keys, a question before a group is deleted, drafts that survive quitting
+- [x] Safer matching at import, more ways to write a date or a type, speed with 5,000 people
+- [x] A restore brings back people deleted since the backup. Old notifications go away when a follow-up moves
+- [x] Design decisions after a look at how other apps behave: editing a person, contact links, search by typing, dragging a person onto a group, correcting history by clicking on it, ticking off a promise, words that are a date shown in blue and refusable, differences shown at import
+- [x] First comparison with the prototype: sidebar in one line, "Last time" shows what was said, one header for all sheets
+- [x] The search also looks in the notes, under "In your notes", with the words around the hit
+- [x] Late people can be spread over the next two weeks in one step, from the heading "Late" or the People menu
+- [x] The import counts what really changes and names it per person
+- [x] Family members on a person's page, contacts or not, with birthdays. A link is stored once, on one person, and shown on both
+- [x] Birthdays for contacts too, and a notification on the day for everyone's, family included. The owner chose this on 30 December 2026. On the day the person also stands in Today until something is logged with them
+- [x] Tests that operate the real app on the Mac builder (`UITests`, `scripts/test-mac.sh`): all 13 pass. Those for family are written, birthdays still need one
+- [x] Corrections from a check of the whole app against 14 real situations
+- [x] Corrections for VoiceOver, keyboard and dark mode from a check of the whole app
+- [x] Today is a screen of its own for the day, and its filter moved into Everyone as "Due". The owner asked for this on 30 December 2026: Today looked like Everyone with a filter. The design came after a look at planners, briefings, plant care and other apps: the date and one sentence, a strip of seven days, "Talk to" with the note unfolding in place, "You promised", "Birthdays", "Worth a hello" with one person a day, "Done today". The rules are `DayPlan` in CramCore
+- [x] More spark on Today and a small card for a person, both asked for by the owner on 30 December 2026: a sun whose rays light up as the day is done, movement when someone is ticked off, a greeting. The card opens from the week, promises, birthdays, "Worth a hello" and "Done today"; the full profile stays one click away
+- [x] Photos in the circles, from Apple Contacts, asked for by the owner on 30 December 2026. A small square JPEG stands in the person's own record, so backup, undo and deletion include it. A ring in the group's colour stays around it. Whoever has no photo keeps the initials. The sample people have drawn portraits
+- [x] Today is about people, not tasks. The owner said on 30 December 2026: "Dont make it a todo app. Strictly relationship management." So the circles to tick, the list "You promised" and "Done today" are gone. Each person shows what was last talked about and how long ago, a promise is part of that line, up to three people are worth a hello, and "In touch today" closes the page. This rule holds for every screen: no checkboxes, no task lists, no "done"
+- [ ] Second versions kept for a comparison by picture: `work/window-b`, `work/import-b`
 
-- [x] App icon
-- [x] Data safety tests: random edits, interrupted saves, backup, export, repeated imports
-- [x] Everyday wording for dates and types
-- [x] Import rules in one readable place; relatives who share a phone stay two people
-- [x] Tests for damaged files, odd text, time zones and a week of reminders
-- [ ] Main window: version A is joined to the app, version B waits on `work/window-b` for a comparison by picture
-- [ ] Import, editing, quick log and settings are joined to the app; a second import screen waits on `work/import-b`
-- [ ] Fixes from four written checks: window (`work/window-fix`), editors (`work/flows-fix`), privacy (`work/privacy-fix`), app rules into the core (`work/window-tests`)
-- [ ] The reminder switch and hour in Settings have no effect yet; notices are only shown in the note box; deleting a group needs a question first; a failed save must be tried again when quitting
+Milestone 3, the first version on the owner's Mac: accessibility pass, keyboard only, 5,000 people, first release build.
+
+Milestone 4, two features the owner chose after a look at other products. Both are built and wait until the first version runs on the owner's Mac. Nothing else is added without asking.
+
+- [ ] A rhythm per person (`work/rhythm`). Raises the stored version from 1 to 2. Before merging, use a Picker for the tick in the menu
+- [ ] A quick note from any app (`work/shortcut`). Needs a try on a real Mac
 
 Rule for the stored files: any new field, type or date format raises `version` in `library.json` and in the backup, because an older app would otherwise drop it when it saves.
 
-Then: join the screens to the app, compare screenshots with the prototype, accessibility pass, first release build.
-
 ## Decisions
 
+- Who does what: workers on the Mistral API write the code first, StepFun where the API cannot, the other one reviews, the lead writes the specs, reviews, corrects and merges. Vibe is not used beyond 96% of its allowance.
 - `Packages/CramCore` holds all logic and is tested on Linux. `App` holds only interface code and Apple-only services.
 - The Xcode project is generated from `project.yml` with XcodeGen and is not committed.
 - macOS 14 or later, for Intel and Apple silicon. Sandboxed, signed ad hoc, no paid developer account.
-- `Cram --snapshots` saves pictures of the main screens in light and dark mode. Every Mac build runs it. The build machine has a small screen without Retina, so screens must be drawn at a fixed size and at double resolution.
+- `Cram --snapshots` saves pictures of the main screens in light and dark mode. Every Mac build runs it. Each screen is shown in a real window and `scripts/build-mac.sh` photographs it. The build machine has no Retina screen, so the pictures are at single resolution.
+
+- Mac builds run on an ARM and an Intel Mac at GitHub, because either can be without free machines. `[skip ci]` in the last commit message pushes without starting a build.
 
 ## Starting a new session
 

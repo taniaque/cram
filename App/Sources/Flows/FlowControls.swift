@@ -61,6 +61,8 @@ struct FlowEditor: View {
                 .foregroundStyle(Palette.ink)
                 .scrollContentBackground(.hidden)
                 .frame(minHeight: 64, maxHeight: 120)
+                // The editor keeps 5 points beside its text; the fields above it do not.
+                .padding(.horizontal, -5)
                 .focused($focused)
                 .accessibilityLabel(title)
                 .background {
@@ -69,9 +71,9 @@ struct FlowEditor: View {
                         .foregroundStyle(Palette.secondary)
                         .opacity(text.isEmpty ? 1 : 0)
                         .allowsHitTesting(false)
+                        .accessibilityHidden(!text.isEmpty)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                         .padding(.top, 7)
-                        .padding(.leading, 5)
                 }
         }
         .padding(.bottom, 5)
@@ -90,17 +92,20 @@ struct FlowLayout: Layout {
         var x: CGFloat = 0
         var y: CGFloat = 0
         var rowHeight: CGFloat = 0
+        var widest: CGFloat = 0
         for subview in subviews {
-            let size = subview.sizeThatFits(ProposedViewSize(width: width))
+            let size = subview.sizeThatFits(ProposedViewSize(width: width, height: nil))
             if x > 0, x + size.width > width {
                 x = 0
                 y += rowHeight + spacing
                 rowHeight = 0
             }
-            x += size.width + spacing
+            x += size.width
+            widest = max(widest, x)
+            x += spacing
             rowHeight = max(rowHeight, size.height)
         }
-        return CGSize(width: min(width, max(0, x - spacing)), height: max(0, y + rowHeight))
+        return CGSize(width: min(width, widest), height: y + rowHeight)
     }
 
     nonisolated func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
@@ -109,7 +114,7 @@ struct FlowLayout: Layout {
         var rowHeight: CGFloat = 0
         let width = bounds.width
         for subview in subviews {
-            let size = subview.sizeThatFits(ProposedViewSize(width: width))
+            let size = subview.sizeThatFits(ProposedViewSize(width: width, height: nil))
             if x > bounds.minX, x + size.width > bounds.maxX {
                 x = bounds.minX
                 y += rowHeight + spacing

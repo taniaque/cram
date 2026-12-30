@@ -14,15 +14,29 @@ struct ImportFlow: View {
     @State private var decisions: [Int: ImportPlan.Decision]
     @State private var selectedGroup: PersonGroup.ID?
     @State private var loading = false
+    @State private var readID = UUID()
     @State private var problem: Problem?
     @State private var search = ""
     @State private var dropping = false
     @State private var result = ""
     @State private var showingLeaveConfirmation = false
+    @State private var summary: ImportSummary?
+    @State private var filledDetails: [Int: String] = [:]
+    @State private var hasReviewChanges = false
+    @FocusState private var searchFocused: Bool
+
+    private var decisionsBinding: Binding<[Int: ImportPlan.Decision]> {
+        Binding {
+            decisions
+        } set: { answers in
+            if decisions != answers { hasReviewChanges = true }
+            decisions = answers
+        }
+    }
 
     private enum Step: Equatable { case choose, review, done }
     enum Source: Equatable { case contacts, linkedIn }
-    private enum Problem: Equatable { case contactsDenied, contactsUnreadable, notLinkedIn, emptyFile, unreadable }
+    private enum Problem: Equatable { case contactsDenied, contactsRestricted, contactsUnreadable, notLinkedIn, emptyFile, unreadable }
 
     init() {
         _step = State(initialValue: .choose)
@@ -65,15 +79,15 @@ struct ImportFlow: View {
         VStack(spacing: 0) {
             HStack {
                 if step == .choose || step == .review {
-                    Button(step == .review && !decisions.isEmpty ? "Leave review" : "Cancel") { requestLeave() }
-                        .keyboardShortcut(.cancelAction)
+                    Button(step == .review && hasReviewChanges ? "Leave review" : "Cancel") { requestLeave() }
                         .buttonStyle(.plain)
+                        .font(.bodyText)
                         .foregroundStyle(Palette.ink)
                 }
                 Spacer()
                 if step == .done {
                     Button("Done") { dismiss() }
-                        .buttonStyle(DoneButtonStyle())
+                        .buttonStyle(ActionButtonStyle(height: 32))
                         .keyboardShortcut(.defaultAction)
                 }
             }
@@ -88,12 +102,12 @@ struct ImportFlow: View {
         }
         .frame(width: 640, height: 560)
         .background(Palette.background)
-        .dropDestination(for: URL.self) { urls, _ in
-            guard let url = urls.first else { return false }
-            loadLinkedIn(url)
-            return true
-        } isTargeted: { dropping = $0 }
         .onExitCommand { requestLeave() }
+        .onChange(of: decisions, initial: true) { old, _ in
+            refreshSummary()
+            refreshDetails(since: old)
+        }
+        .onChange(of: selectedGroup) { _, _ in refreshSummary() }
         .confirmationDialog("Leave this review?", isPresented: $showingLeaveConfirmation, titleVisibility: .visible) {
             Button("Leave review", role: .destructive) { dismiss() }
             Button("Keep reviewing", role: .cancel) {}
@@ -115,10 +129,9 @@ struct ImportFlow: View {
                 }
                 VStack(spacing: 0) {
                     sourceRow("From Contacts on this Mac", symbol: "person.crop.circle") {
-                        loading = true
+                        let id = beginReading()
                         source = .contacts
-                        problem = nil
-                        Task { await importContacts() }
+                        Task { await importContacts(id) }
                     }
                     Divider().padding(.vertical, 18)
                     VStack(alignment: .leading, spacing: 14) {
@@ -152,6 +165,11 @@ struct ImportFlow: View {
             }
             .padding(28)
         }
+        .dropDestination(for: URL.self) { urls, _ in
+            guard let url = urls.first else { return false }
+            loadLinkedIn(url)
+            return true
+        } isTargeted: { dropping = $0 }
     }
 
     private func sourceRow(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
@@ -164,7 +182,7 @@ struct ImportFlow: View {
     }
 
     private func requestLeave() {
-        if step == .review, !decisions.isEmpty {
+        if step == .review, hasReviewChanges {
             showingLeaveConfirmation = true
         } else {
             dismiss()
@@ -196,18 +214,35 @@ struct ImportFlow: View {
     private var reviewStep: some View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 14) {
-                Text("Here is what will happen").font(.listTitle)
-                TextField("Search people", text: $search)
-                    .textFieldStyle(.plain)
-                    .frame(maxWidth: .infinity)
-                    .font(.bodyText)
-                    .accessibilityLabel("Search people")
+                Text("Here is what will happen").font(.listTitle).foregroundStyle(Palette.ink)
+                    .accessibilityAddTraits(.isHeader)
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(Palette.ink).accessibilityHidden(true)
+                    TextField("Find someone", text: $search)
+                        .textFieldStyle(.plain)
+                        .font(.bodyText)
+                        .foregroundStyle(Palette.ink)
+                        .focused($searchFocused)
+                        .accessibilityLabel("Find someone")
+                }
+                    .padding(.horizontal, 10)
+                    .frame(height: 38)
+                    .background(Palette.field, in: RoundedRectangle(cornerRadius: Metrics.fieldRadius))
+                    .overlay(RoundedRectangle(cornerRadius: Metrics.fieldRadius)
+                        .strokeBorder(searchFocused ? Palette.action : Palette.line))
+                    .onKeyPress(.escape) {
+                        if !search.isEmpty {
+                            search = ""
+                            return .handled
+                        }
+                        return .ignored
+                    }
                 HStack(spacing: 8) {
                     Text("Group for new people").font(.small).foregroundStyle(Palette.secondary)
                     Menu {
-                        Button("No group") { selectedGroup = nil }
+                        Button("No group") { chooseGroup(nil) }
                         ForEach(model.library.groups) { group in
-                            Button { selectedGroup = group.id } label: {
+                            Button { chooseGroup(group.id) } label: {
                                 if model.library.group(selectedGroup)?.id == group.id {
                                     Label(group.name, systemImage: "checkmark")
                                 } else {
@@ -221,6 +256,8 @@ struct ImportFlow: View {
                                 Circle().fill(colour.dot).frame(width: 10, height: 10)
                             }
                             Text(model.library.group(selectedGroup)?.name ?? "No group")
+                                .lineLimit(1)
+                                .truncationMode(.tail)
                             Image(systemName: "chevron.up.chevron.down").font(.tiny)
                         }
                         .font(.small)
@@ -237,7 +274,10 @@ struct ImportFlow: View {
             Divider()
             ScrollView {
                 if let plan {
-                    ImportReview(plan: plan, existing: existing, decisions: $decisions, source: source, search: search)
+                    ImportReview(
+                        plan: plan, existing: existing, decisions: decisionsBinding, source: source,
+                        search: search, filledDetails: filledDetails
+                    )
                         .padding(24)
                 }
             }
@@ -248,8 +288,9 @@ struct ImportFlow: View {
                     .foregroundStyle(Palette.secondary)
                 Spacer()
                 Button(importButtonTitle) { addPeople() }
-                    .buttonStyle(DoneButtonStyle())
-                    .disabled(additionCount == 0 && updateCount == 0)
+                    .buttonStyle(ActionButtonStyle())
+                    .keyboardShortcut(.return, modifiers: .command)
+                    .disabled(model.isReadOnly || (summary.map { $0.added == 0 && $0.updated == 0 } ?? true))
             }
             .padding(.horizontal, 24)
             .padding(.vertical, 16)
@@ -260,7 +301,7 @@ struct ImportFlow: View {
         VStack(spacing: 12) {
             Image(systemName: "checkmark.circle.fill")
                 .font(.system(size: Metrics.circleLarge / 2))
-                .foregroundStyle(Palette.done)
+                .foregroundStyle(Palette.doneText)
                 .accessibilityHidden(true)
             Text(result).font(.listTitle).foregroundStyle(Palette.ink)
             Text("Your people and follow-ups are up to date.")
@@ -270,33 +311,65 @@ struct ImportFlow: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private var additionCount: Int {
-        (plan?.items ?? []).filter { item in
-            if case .new = item.outcome { return isChosen(item.id) }
-            guard case .perhaps = item.outcome, case .add? = decisions[item.id] else { return false }
-            return true
-        }.count
+    private var additionCount: Int { summary?.added ?? 0 }
+
+    private var updateCount: Int { summary?.updated ?? 0 }
+
+    private func refreshSummary() {
+        guard let plan else { summary = nil; return }
+        summary = model.library.summary(plan, decisions: decisions, group: selectedGroup, now: Date())
     }
 
-    private var updateCount: Int {
-        (plan?.items ?? []).filter { item in
+    /// Names what the import fills in for everyone who is already here. After an answer only the
+    /// rows with another answer than `old` are worked out again.
+    private func refreshDetails(since old: [Int: ImportPlan.Decision]? = nil) {
+        guard let plan else { filledDetails = [:]; return }
+        let now = Date()
+        let peopleByID = Dictionary(existing.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var details = old == nil ? [:] : filledDetails
+        for item in plan.items {
+            if let old, details[item.id] != nil, old[item.id] == decisions[item.id] { continue }
+            let id: Person.ID?
             switch item.outcome {
-            case .same:
-                return decisions[item.id] == nil
-            case .perhaps:
-                if case .merge? = decisions[item.id] { return true }
-                return false
-            case .new, .unchanged:
-                return false
+            case .same(let value), .unchanged(let value): id = value
+            default: id = nil
             }
-        }.count
+            guard let id, let person = peopleByID[id] else { continue }
+            var decision = decisions[item.id] ?? .skip
+            if decisions[item.id] == nil, case .same = item.outcome { decision = .merge(person.id) }
+            let rowPlan = ImportPlan(candidates: [item.candidate], existing: [person])
+            let merged = rowPlan.apply([0: decision], existing: [person], now: now).first ?? person
+            details[item.id] = filledDetails(person: person, merged: merged)
+        }
+        filledDetails = details
+    }
+
+    private func filledDetails(person: Person, merged: Person) -> String {
+        var filled: [String] = []
+        if person.name != merged.name { filled.append("name") }
+        if person.role != merged.role { filled.append("role") }
+        if person.organisation != merged.organisation { filled.append("organisation") }
+        if person.linkedIn != merged.linkedIn { filled.append("LinkedIn") }
+        if person.birthday != merged.birthday { filled.append("birthday") }
+        if person.photo != merged.photo { filled.append("photo") }
+        if person.emails != merged.emails { filled.append("email address") }
+        if person.phones != merged.phones { filled.append("phone number") }
+        guard !filled.isEmpty else { return "Already up to date" }
+        if filled.count == 1 { return "Will fill in \(filled[0])" }
+        return "Will fill in \(filled.dropLast().joined(separator: ", ")) and \(filled.last ?? "")"
+    }
+
+    private func chooseGroup(_ id: PersonGroup.ID?) {
+        guard selectedGroup != id else { return }
+        selectedGroup = id
+        hasReviewChanges = true
     }
 
     private var importButtonTitle: String {
         var parts: [String] = []
         if additionCount > 0 { parts.append("Add \(additionCount) \(additionCount == 1 ? "person" : "people")") }
         if updateCount > 0 { parts.append("\(updateCount == 1 ? "Update 1 person" : "Update \(updateCount) people")") }
-        return parts.joined(separator: ", ")
+        return parts.count == 2 ? "\(parts[0]), update \(updateCount)" : parts.first ?? "Nothing to import"
     }
 
     private var unresolved: Int {
@@ -308,79 +381,84 @@ struct ImportFlow: View {
         }.count
     }
 
-    private func isChosen(_ id: Int) -> Bool {
-        switch decisions[id] {
-        case .skip?: return false
-        case .add?, .merge?: return true
-        case nil: return source == .linkedIn
-        }
+    private func beginReading() -> UUID {
+        let id = UUID()
+        readID = id
+        loading = true
+        problem = nil
+        return id
     }
 
-    private func importContacts() async {
-        defer { loading = false }
+    private func finishReading(_ id: UUID) {
+        if readID == id { loading = false }
+    }
+
+    private func importContacts(_ id: UUID) async {
+        defer { finishReading(id) }
         do {
             let candidates = try await ContactsService().importCandidates()
-            await finishReading(candidates, source: .contacts)
+            guard readID == id else { return }
+            await finishReading(candidates, source: .contacts, id: id)
         } catch ContactsService.ContactsError.denied {
-            problem = .contactsDenied
+            if readID == id { problem = .contactsDenied }
+        } catch ContactsService.ContactsError.restricted {
+            if readID == id { problem = .contactsRestricted }
         } catch {
-            problem = .contactsUnreadable
+            if readID == id { problem = .contactsUnreadable }
         }
     }
 
     private func chooseLinkedInFile() {
-        loading = true
-        problem = nil
+        let id = beginReading()
         Task {
             guard let url = await FileService.chooseLinkedInCSV() else {
-                loading = false
+                finishReading(id)
                 return
             }
+            guard readID == id else { return }
             loadLinkedIn(url)
         }
     }
 
     private func loadLinkedIn(_ url: URL) {
+        let id = beginReading()
         guard url.pathExtension.lowercased() == "csv" else {
             loading = false
             problem = .notLinkedIn
             return
         }
-        loading = true
-        problem = nil
         search = ""
-        let people = model.library.people
         let scoped = url.startAccessingSecurityScopedResource()
         Task {
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            defer { finishReading(id) }
             do {
-                let result = try await Task.detached(priority: .userInitiated) {
+                let candidates = try await Task.detached(priority: .userInitiated) {
                     let data = try Data(contentsOf: url)
                     guard !data.isEmpty else { throw LinkedInExport.Problem.empty }
-                    let candidates = try LinkedInExport.read(data)
-                    return ImportPlan(candidates: candidates, existing: people)
+                    return try LinkedInExport.read(data)
                 }.value
-                plan = result
-                existing = people
-                source = .linkedIn
-                decisions = [:]
-                step = .review
+                guard readID == id else { return }
+                await finishReading(candidates, source: .linkedIn, id: id)
             } catch LinkedInExport.Problem.empty {
-                problem = .emptyFile
+                if readID == id { problem = .emptyFile }
             } catch LinkedInExport.Problem.notText, LinkedInExport.Problem.noHeader {
-                problem = .notLinkedIn
+                if readID == id { problem = .notLinkedIn }
             } catch {
-                problem = .unreadable
+                if readID == id { problem = .unreadable }
             }
-            loading = false
         }
     }
 
-    private func finishReading(_ candidates: [ImportCandidate], source: Source) async {
+    private func finishReading(
+        _ candidates: [ImportCandidate], source: Source, id: UUID
+    ) async {
+        // Match against the library as it is when the file has been read.
         let people = model.library.people
         let result = await Task.detached(priority: .userInitiated) {
             ImportPlan(candidates: candidates, existing: people)
         }.value
+        guard readID == id else { return }
         plan = result
         existing = people
         self.source = source
@@ -389,14 +467,18 @@ struct ImportFlow: View {
             return false
         }.map { ($0.id, ImportPlan.Decision.skip) }) : [:]
         search = ""
+        hasReviewChanges = false
         step = .review
+        refreshSummary()
+        refreshDetails()
     }
 
     private func addPeople() {
-        guard let plan else { return }
-        let group = selectedGroup
-        model.apply(plan, decisions: decisions, group: group)
-        result = "\(additionCount) added, \(updateCount) updated"
+        guard let plan, let summary, !model.isReadOnly else { return }
+        model.apply(plan, decisions: decisions, group: selectedGroup)
+        result = summary.resultText
+        model.search = ""
+        model.filter = .everyone
         step = .done
     }
 
@@ -404,6 +486,8 @@ struct ImportFlow: View {
         switch problem {
         case .contactsDenied:
             "Cram cannot read Contacts. Turn on Cram in System Settings › Privacy & Security › Contacts, then try again."
+        case .contactsRestricted:
+            "This Mac does not allow apps to read Contacts. Import a LinkedIn Connections file instead."
         case .contactsUnreadable:
             "Cram could not read Contacts. Try again, or import a LinkedIn Connections file instead."
         case .notLinkedIn:
@@ -422,12 +506,22 @@ struct ImportFlow: View {
     }
 }
 
+private extension ImportSummary {
+    var resultText: String {
+        var parts: [String] = []
+        if added > 0 { parts.append("\(added) \(added == 1 ? "person" : "people") added") }
+        if updated > 0 { parts.append(added > 0 ? "\(updated) updated" : "\(updated) \(updated == 1 ? "person" : "people") updated") }
+        return parts.isEmpty ? "Nothing has changed" : parts.joined(separator: ", ")
+    }
+}
+
 private struct ImportReview: View {
     let plan: ImportPlan
     let existing: [Person]
     @Binding var decisions: [Int: ImportPlan.Decision]
     let source: ImportFlow.Source
     let search: String
+    let filledDetails: [Int: String]
 
     var body: some View {
         let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -448,24 +542,31 @@ private struct ImportReview: View {
             }
         }
         LazyVStack(alignment: .leading, spacing: 28) {
-            section("New", count: new.count) {
-                HStack {
-                    Button("Choose all") { setAll(new, add: true) }
-                    Button("Choose none") { setAll(new, add: false) }
+            if !new.isEmpty {
+                section("New", count: new.count) {
+                    HStack(spacing: 14) {
+                        Button("Choose all") { setAll(new, add: true) }
+                        Button("Choose none") { setAll(new, add: false) }
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Palette.action)
+                    .font(.small)
+                    ForEach(new) { item in newRow(item) }
                 }
-                .buttonStyle(.plain)
-                .foregroundStyle(Palette.action)
-                .font(.small)
-                ForEach(new) { item in newRow(item) }
-                if new.isEmpty { Text("No new people match your search.").font(.small).foregroundStyle(Palette.secondary) }
             }
-            section("Perhaps someone you know", count: perhaps.count) {
-                ForEach(perhaps) { item in perhapsRow(item, peopleByID: peopleByID) }
-                if perhaps.isEmpty { Text("No possible matches.").font(.small).foregroundStyle(Palette.secondary) }
+            if !perhaps.isEmpty {
+                section("Perhaps someone you know", count: perhaps.count) {
+                    ForEach(perhaps) { item in perhapsRow(item, peopleByID: peopleByID) }
+                }
             }
-            section("Already here", count: already.count) {
-                ForEach(already) { item in alreadyRow(item, peopleByID: peopleByID) }
-                if already.isEmpty { Text("Nobody already here matches your search.").font(.small).foregroundStyle(Palette.secondary) }
+            if !already.isEmpty {
+                section("Already here", count: already.count) {
+                    ForEach(already) { item in alreadyRow(item, peopleByID: peopleByID) }
+                }
+            }
+            if items.isEmpty {
+                Text(query.isEmpty ? "There is nobody in this file." : "No one matches “\(query)”.")
+                    .font(.bodyText).foregroundStyle(Palette.secondary)
             }
         }
     }
@@ -474,6 +575,7 @@ private struct ImportReview: View {
         LazyVStack(alignment: .leading, spacing: 14) {
             HStack {
                 Text(title).font(.sectionTitle).foregroundStyle(Palette.ink)
+                    .accessibilityAddTraits(.isHeader)
                 Text("\(count)").font(.small).foregroundStyle(Palette.secondary)
             }
             content()
@@ -513,6 +615,11 @@ private struct ImportReview: View {
             .font(.small)
             .buttonStyle(.plain)
             .foregroundStyle(answerColour(item.id))
+            if let person = id.flatMap({ peopleByID[$0] }), detailsDiffer(item.candidate, person) {
+                detailsConflict(item.candidate, person: person, usesFile: usesFile(item.id)) {
+                    decisions[item.id] = .merge(person.id, useFileDetails: !usesFile(item.id))
+                }
+            }
         }
         .padding(.vertical, 10)
         .overlay(alignment: .top) { Divider() }
@@ -547,13 +654,53 @@ private struct ImportReview: View {
     private func alreadyRow(_ item: ImportPlan.Item, peopleByID: [Person.ID: Person]) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(item.candidate.name).font(.bodyStrong)
-            Text(filledDetails(item, peopleByID: peopleByID))
-                .font(.small)
-                .foregroundStyle(Palette.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            if let person = existingID(item).flatMap({ peopleByID[$0] }), detailsDiffer(item.candidate, person) {
+                detailsConflict(item.candidate, person: person, usesFile: usesFile(item.id)) {
+                    decisions[item.id] = .merge(person.id, useFileDetails: !usesFile(item.id))
+                }
+            } else {
+                Text(filledDetails[item.id] ?? "No longer in Cram")
+                    .font(.small)
+                    .foregroundStyle(Palette.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 5)
+    }
+
+    private func usesFile(_ id: Int) -> Bool {
+        if case .merge(_, useFileDetails: true)? = decisions[id] { return true }
+        return false
+    }
+
+    private func detailsDiffer(_ candidate: ImportCandidate, _ person: Person) -> Bool {
+        let role = candidate.role.trimmingCharacters(in: .whitespacesAndNewlines)
+        let organisation = candidate.organisation.trimmingCharacters(in: .whitespacesAndNewlines)
+        return (!role.isEmpty && role != person.role.trimmingCharacters(in: .whitespacesAndNewlines))
+            || (!organisation.isEmpty && organisation != person.organisation.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    private func detailsText(role: String, organisation: String) -> String {
+        let role = role.trimmingCharacters(in: .whitespacesAndNewlines)
+        let organisation = organisation.trimmingCharacters(in: .whitespacesAndNewlines)
+        return [role.isEmpty ? "No role" : role, organisation.isEmpty ? "No organisation" : organisation]
+            .joined(separator: ", ")
+    }
+
+    private func detailsConflict(
+        _ candidate: ImportCandidate, person: Person, usesFile: Bool, action: @escaping () -> Void
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Already here as \(detailsText(role: person.role, organisation: person.organisation)). The file says \(detailsText(role: candidate.role, organisation: candidate.organisation)).")
+                .font(.small)
+                .foregroundStyle(Palette.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Button(usesFile ? "Uses the file" : "Use the file") { action() }
+                .buttonStyle(.plain)
+                .font(.small)
+                .foregroundStyle(usesFile ? Palette.doneText : Palette.action)
+        }
     }
 
     private func candidateName(_ candidate: ImportCandidate) -> some View {
@@ -565,25 +712,11 @@ private struct ImportReview: View {
         }
     }
 
-    private func filledDetails(_ item: ImportPlan.Item, peopleByID: [Person.ID: Person]) -> String {
-        let id: Person.ID
+    private func existingID(_ item: ImportPlan.Item) -> Person.ID? {
         switch item.outcome {
-        case .same(let value), .unchanged(let value): id = value
-        default: return ""
+        case .same(let id), .unchanged(let id): id
+        default: nil
         }
-        guard let person = peopleByID[id] else { return "No longer in Cram." }
-        var filled: [String] = []
-        if person.name.isEmpty { filled.append("name") }
-        if person.role.isEmpty, !item.candidate.role.isEmpty { filled.append("role") }
-        if person.organisation.isEmpty, !item.candidate.organisation.isEmpty { filled.append("organisation") }
-        if person.linkedIn.isEmpty, !item.candidate.linkedIn.isEmpty { filled.append("LinkedIn") }
-        let emails = Set(person.emails.map { $0.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil) })
-        let phones = Set(person.phones.map { $0.filter(\.isNumber) })
-        if item.candidate.emails.contains(where: { !emails.contains($0.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)) }) { filled.append("email address") }
-        if item.candidate.phones.contains(where: { !phones.contains($0.filter(\.isNumber)) }) { filled.append("phone number") }
-        guard !filled.isEmpty else { return "Already up to date." }
-        if filled.count == 1 { return "Will fill in \(filled[0])." }
-        return "Will fill in \(filled.dropLast().joined(separator: ", ")) and \(filled.last ?? "")."
     }
 
     private func isChosen(_ id: Int) -> Bool {
@@ -595,12 +728,14 @@ private struct ImportReview: View {
     }
 
     private func setAll(_ items: [ImportPlan.Item], add: Bool) {
-        for item in items { decisions[item.id] = add ? .add : .skip }
+        var updated = decisions
+        for item in items { updated[item.id] = add ? .add : .skip }
+        decisions = updated
     }
 
     private func answerColour(_ id: Int) -> Color {
         switch decisions[id] {
-        case .merge?: return Palette.done
+        case .merge?: return Palette.doneText
         case .add?: return Palette.action
         default: return Palette.secondary
         }

@@ -1,7 +1,16 @@
 import Foundation
 
 public enum LinkedInExport {
-    public enum Problem: Error, Equatable { case notText, noHeader, empty }
+    public enum Problem: Error, Equatable, LocalizedError {
+        case notText, noHeader, empty
+
+        public var errorDescription: String? {
+            switch self {
+            case .notText, .noHeader: "This file is not a LinkedIn connections file."
+            case .empty: "This file has no people in it."
+            }
+        }
+    }
 
     public static func read(_ data: Data) throws -> [ImportCandidate] {
         let text = try decode(data)

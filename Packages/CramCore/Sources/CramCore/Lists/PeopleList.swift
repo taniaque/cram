@@ -1,14 +1,14 @@
 import Foundation
 
 public enum PeopleFilter: Hashable, Sendable {
-    case today, upcoming, everyone, group(PersonGroup.ID)
+    case today, due, upcoming, everyone, group(PersonGroup.ID)
 }
 
 extension PeopleFilter {
     /// Whether the person belongs to this filter, ignoring search.
     func matches(_ person: Person, today: CalendarDay) -> Bool {
         switch self {
-        case .today: person.followUp.map { $0 <= today } ?? false
+        case .today, .due: person.followUp.map { $0 <= today } ?? false
         case .upcoming: person.followUp.map { $0 > today } ?? false
         case .everyone: true
         case .group(let id): person.groupID == id
@@ -54,7 +54,7 @@ public struct PeopleList: Sendable {
         let entries = people.filter { $0.deleted == nil }.map { person in
             let fields = [person.name, person.organisation, person.role,
                           person.groupID.flatMap { groupNames[$0] } ?? ""] + person.tags
-            return Entry(person: person, searchWords: fields.flatMap(Self.words))
+            return Entry(person: person, searchWords: fields.flatMap(Self.searchWords))
         }
         dueSorted = entries.sorted { a, b in
             switch (a.person.followUp, b.person.followUp) {
@@ -105,11 +105,18 @@ public struct PeopleList: Sendable {
 
     public func count(_ filter: PeopleFilter) -> Int {
         switch filter {
-        case .today: return todayCount
+        case .today, .due: return todayCount
         case .upcoming: return upcomingCount
         case .everyone: return everyoneCount
         case .group(let id): return groupCounts[id, default: 0]
         }
+    }
+
+    /// An apostrophe does not split a word, so "ohara" and "o'hara" both find O'Hara; "hara" does too.
+    private static func searchWords(_ text: String) -> [String] {
+        let words = words(text)
+        return words + text.split(whereSeparator: \.isWhitespace).filter { $0.contains { "'’".contains($0) } }
+            .map { Text.folded(String($0)).filter { $0.isLetter || $0.isNumber } }
     }
 
     private static func words(_ text: String) -> [String] {

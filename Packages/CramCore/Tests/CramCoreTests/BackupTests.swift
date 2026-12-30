@@ -81,6 +81,11 @@ private func backupFixture() -> Backup {
     #expect(library.person(id)?.name == "Amina Okello")
 }
 
+@Test func aBackupThatWasCutOffIsDamaged() throws {
+    let data = try Backup(created: Date(timeIntervalSince1970: 1_800_000_000), people: [Person(name: "Amina Okello")], groups: []).data()
+    #expect(throws: BackupError.damaged) { try Backup(data: data.dropLast(40)) }
+}
+
 @Test func newerVersionWhenVersionIsHigher() {
     let data = Data("{\"format\": \"cram-backup\", \"version\": 3}".utf8)
     #expect(throws: BackupError.newerVersion(3)) { try Backup(data: data) }

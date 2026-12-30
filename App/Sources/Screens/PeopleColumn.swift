@@ -1,3 +1,4 @@
+import AppKit
 import CramCore
 import Observation
 import SwiftUI
@@ -6,6 +7,9 @@ struct PeopleColumnView: View {
     @Environment(AppModel.self) private var model
     @Environment(WindowState.self) private var window
     @FocusState.Binding var focus: WindowFocus?
+    var onChoose: () -> Void = {}
+    /// The list as it was when the open person left it, so the arrow keys go on from there.
+    @State private var beforeRemoval: [Person.ID] = []
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Under Reduce Motion rows fade in and out instead of sliding to their new place.
@@ -15,17 +19,33 @@ struct PeopleColumnView: View {
 
     private var searching: Bool { !model.search.trimmingCharacters(in: .whitespaces).isEmpty }
     private var sections: [PeopleSection] { model.list.sections(model.filter, search: model.search) }
+    private var noteResults: [NoteSearchResult] {
+        guard !model.noteResults.isEmpty else { return [] }
+        let nameMatches = Set(sections.flatMap(\.people).map(\.id))
+        return model.noteResults.filter { !nameMatches.contains($0.id) }
+    }
     private var rows: [ListRow] {
-        sections.flatMap { section in
-            [ListRow.heading(section.id)] + section.people.map(ListRow.person)
+        var rows = sections.flatMap { section in
+            [ListRow.heading(section.id)] + section.people.map { ListRow.person($0, snippet: nil) }
+        }
+        let notes = noteResults
+        if !notes.isEmpty {
+            rows.append(.notesHeading)
+            rows.append(contentsOf: notes.map { ListRow.person($0.person, snippet: $0.snippet) })
+        }
+        return rows
+    }
+    private var ids: [Person.ID] {
+        rows.compactMap { row in
+            if case .person(let person, _) = row { return person.id }
+            return nil
         }
     }
     private var title: String {
         if searching { return "Search" }
         switch model.filter {
-        case .today: return "Today"
         case .upcoming: return "Upcoming"
-        case .everyone: return "Everyone"
+        case .today, .everyone, .due: return "Everyone"
         case .group(let id): return model.library.groups.first(where: { $0.id == id })?.name ?? "Group"
         }
     }
@@ -34,66 +54,69 @@ struct PeopleColumnView: View {
         @Bindable var model = model
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
-                if !searching {
-                    Image(systemName: symbol).font(.system(size: 24, weight: .semibold)).foregroundStyle(colour)
-                }
+                Image(systemName: symbol).font(.system(size: 24, weight: .semibold)).foregroundStyle(colour)
+                    .accessibilityHidden(true)
                 Text(title).font(.listTitle).foregroundStyle(Palette.ink).lineLimit(1)
+                    .accessibilityIdentifier("list-title")
                     .truncationMode(.tail)
             }
-            .padding(.horizontal, 20).padding(.top, 54).padding(.bottom, 20)
+            .frame(height: 34)
+            .padding(.horizontal, 20).padding(.top, 54).padding(.bottom, 18)
             searchField(text: $model.search).padding(.horizontal, 16).padding(.bottom, 18)
-            ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 2) {
-                        ForEach(rows) { row in
-                            switch row {
-                            case .heading(let section):
-                                SectionHeading(title: section.title, late: section == .late)
-                                    .padding(.top, 16)
-                                    .transition(rowTransition)
-                            case .person(let person):
-                                PersonRowView(person: person, late: person.followUp.map { $0 < model.today } == true, focus: $focus)
-                                    .accessibilityElement(children: .ignore)
-                                    .accessibilityAddTraits(.isButton)
-                                    .accessibilityAddTraits(model.selection == person.id ? .isSelected : [])
-                                    .accessibilityLabel(rowLabel(person))
-                                    .accessibilityAction {
-                                        model.selection = person.id
-                                        focus = .list
-                                    }
-                                    .accessibilityActions {
-                                        Button("Got in touch") { model.gotInTouch(person.id) }
-                                        Button("In a week") { model.setFollowUp(model.today.adding(days: 7), for: person.id) }
-                                        Button("In a month") { model.setFollowUp(model.today.adding(months: 1), for: person.id) }
-                                        Button("In 3 months") { model.setFollowUp(model.today.adding(months: 3), for: person.id) }
-                                    }
-                                    .transition(rowTransition)
+            if !searching, model.filter == .everyone || model.filter == .due {
+                HStack(spacing: 4) {
+                    filterPill("All", chosen: model.filter == .everyone) { model.filter = .everyone }
+                    filterPill("Due", chosen: model.filter == .due) { model.filter = .due }
+                }
+                .padding(.horizontal, 16).padding(.bottom, 14)
+            }
+            GeometryReader { geometry in
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 2) {
+                            ForEach(rows) { row in
+                                switch row {
+                                case .heading(let section):
+                                    SectionHeading(title: section.title, late: section == .late)
+                                        .padding(.top, 16)
+                                        .transition(rowTransition)
+                                case .notesHeading:
+                                    SectionHeading(title: "In your notes", late: false)
+                                        .padding(.top, 16)
+                                        .transition(rowTransition)
+                                case .person(let person, let snippet):
+                                    personRow(person, snippet: snippet)
+                                        .transition(rowTransition)
+                                }
                             }
                         }
+                        .padding(.horizontal, 10).padding(.bottom, 24)
+                        .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.85),
+                                   value: rows.map(\.id))
+                        if rows.isEmpty, !(searching && model.isSearchingNotes) { emptyContent }
                     }
-                    .padding(.horizontal, 10).padding(.bottom, 24)
-                    .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.85),
-                               value: rows.map(\.id))
-                    if rows.isEmpty { emptyContent }
-                }
-                .focusable()
-                .focusEffectDisabled()
-                .focused($focus, equals: .list)
-                .onChange(of: model.selection) { _, id in
-                    if let id { proxy.scrollTo(id) }
-                }
-                .onMoveCommand { direction in
-                    let ids = sections.flatMap(\.people).map(\.id)
-                    guard let first = ids.first else { return }
-                    let current = model.selection.flatMap { ids.firstIndex(of: $0) } ?? -1
-                    let next: Int
-                    switch direction {
-                    case .up: next = max(0, current - 1)
-                    case .down: next = current < 0 ? 0 : min(ids.count - 1, current + 1)
-                    default: return
+                    .focusable()
+                    .focusEffectDisabled()
+                    .focused($focus, equals: .list)
+                    .onChange(of: model.selection) { _, id in
+                        // No anchor: the shortest scroll that shows the row, never a jump to the centre.
+                        if let id { proxy.scrollTo(ListRow.scrollID(for: id), anchor: nil) }
                     }
-                    model.selection = ids[next]
-                    focus = .list
+                    .onChange(of: ids) { old, new in
+                        guard let id = model.selection, old.contains(id), !new.contains(id) else { return }
+                        beforeRemoval = old
+                    }
+                    .onMoveCommand { direction in
+                        switch direction {
+                        case .up: move(.up)
+                        case .down: move(.down)
+                        default: break
+                        }
+                    }
+                    .onKeyPress(.home) { selectEnd(of: proxy, first: true); return .handled }
+                    .onKeyPress(.end) { selectEnd(of: proxy, first: false); return .handled }
+                    .onKeyPress(.pageUp) { movePage(in: geometry.size.height, by: -1); return .handled }
+                    .onKeyPress(.pageDown) { movePage(in: geometry.size.height, by: 1); return .handled }
                 }
             }
         }
@@ -102,38 +125,133 @@ struct PeopleColumnView: View {
         .background(Palette.background)
         .overlay(alignment: .trailing) { Rectangle().fill(Palette.line).frame(width: 1) }
         .focusSection()
+        .typeToSearch(focus: $focus)
+        .onChange(of: window.focusRequest, initial: true) { _, request in
+            guard request == .search else { return }
+            focus = .search
+            window.focusRequest = nil
+        }
         .onKeyPress(.escape) {
             guard !model.search.isEmpty else { return .ignored }
-            model.search = ""
-            focus = .list
+            resetSearch()
             return .handled
         }
+        .onKeyPress(.leftArrow) {
+            guard focus == .list else { return .ignored }
+            focus = .sidebar
+            return .handled
+        }
+        .onKeyPress(.rightArrow) { writeNote() }
+        .onKeyPress(.return) { writeNote() }
+    }
+
+    /// "All" or "Due" under the search field of Everyone.
+    private func filterPill(_ title: String, chosen: Bool, action: @escaping () -> Void) -> some View {
+        Button(title, action: action)
+            .buttonStyle(.plain)
+            .font(.small)
+            .foregroundStyle(chosen ? Palette.ink : Palette.secondary)
+            .frame(height: 26)
+            .padding(.horizontal, 12)
+            .background(chosen ? Palette.selection : Color.clear, in: Capsule())
+            .contentShape(Capsule())
+            .accessibilityAddTraits(chosen ? .isSelected : [])
+    }
+
+    private func choose(_ id: Person.ID) {
+        model.selection = id
+        onChoose()
+    }
+
+    private func writeNote() -> KeyPress.Result {
+        guard focus == .list, let id = model.selection else { return .ignored }
+        choose(id)
+        window.noteFocused = true
+        return .handled
+    }
+
+    private func move(_ direction: ListDirection) {
+        let ids = ids
+        if direction == .up, searching, let first = ids.first, first == model.selection {
+            focus = .search
+            return
+        }
+        let current = model.selection.flatMap { ids.firstIndex(of: $0) }
+        let next: Person.ID?
+        if let current {
+            next = ids[max(0, min(ids.count - 1, current + (direction == .up ? -1 : 1)))]
+        } else if let gap = model.selection.flatMap({ beforeRemoval.firstIndex(of: $0) }) {
+            next = nextListSelection(before: beforeRemoval, after: ids, lastPosition: gap, direction: direction)
+        } else {
+            next = ids.first
+        }
+        if let next { choose(next) }
+        focus = .list
+    }
+
+    private func selectEnd(of proxy: ScrollViewProxy, first: Bool) {
+        guard let id = first ? ids.first : ids.last else { return }
+        choose(id)
+        proxy.scrollTo(ListRow.scrollID(for: id), anchor: .center)
+    }
+
+    private func movePage(in height: CGFloat, by direction: Int) {
+        let ids = ids
+        guard !ids.isEmpty else { return }
+        let current = model.selection.flatMap { ids.firstIndex(of: $0) } ?? 0
+        let page = max(1, Int(height / 56) - 1)
+        choose(ids[max(0, min(ids.count - 1, current + direction * page))])
+    }
+
+    private func resetSearch() {
+        model.search = ""
+        focus = .list
+    }
+
+    private func openFirstResult() -> KeyPress.Result {
+        // While the notes are still being searched, their last results may belong to fewer letters.
+        let named = sections.first?.people.first?.id
+        guard let id = named ?? (model.isSearchingNotes ? nil : noteResults.first?.id) else { return .handled }
+        choose(id)
+        focus = .list
+        return .handled
+    }
+
+    private func personRow(_ person: Person, snippet: NoteSnippet? = nil) -> some View {
+        PersonRowView(
+            focus: $focus, person: person, snippet: snippet,
+            late: person.followUp.map { $0 < model.today } == true
+        ) {
+            choose(person.id)
+            focus = .list
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(model.selection == person.id ? [.isButton, .isSelected] : .isButton)
+        .accessibilityLabel(rowLabel(person, snippet: snippet))
+        .accessibilityAction {
+            choose(person.id)
+            focus = .list
+        }
+        .personRowActions(person)
     }
 
     private var emptyContent: some View {
         Group {
             if searching {
+                let text = model.search.trimmingCharacters(in: .whitespacesAndNewlines)
                 EmptyStateView(symbol: "magnifyingglass", title: "No one found",
-                               message: "Try a different name or organisation.")
+                               message: "No one matches “\(text.prefix(40))”.")
             } else if model.list.count(.everyone) == 0 {
-                VStack(spacing: 14) {
-                    EmptyStateView(symbol: "person.2", title: "Start with the people you already know",
-                                   message: "Bring them in from Contacts or add someone yourself.")
-                    HStack(spacing: 10) {
-                        Button("Import") { window.sheet = .importPeople }
-                        Button("Add someone") { window.sheet = .person(nil) }
-                    }
-                    .buttonStyle(PillButtonStyle())
-                }
-            } else if model.filter == .today {
-                EmptyStateView(symbol: "sun.max", title: "All caught up",
-                               message: "Enjoy the quiet. Your next follow-ups are in Upcoming.")
+                LibraryWelcome()
             } else if case .group = model.filter {
                 EmptyStateView(symbol: "circle", title: "No one in this group yet",
-                               message: "Edit someone to add them to this group.")
+                               message: "Drag someone here from the list, or edit them and choose this group.")
+            } else if model.filter == .due {
+                EmptyStateView(symbol: "checkmark", title: "Nobody is due",
+                               message: "Everyone with a follow-up still has time.")
             } else {
                 EmptyStateView(symbol: "calendar", title: "Nothing coming up",
-                               message: "Add a follow-up when you next meet someone.")
+                               message: "Open someone and choose when to talk next.")
             }
         }
         .frame(maxWidth: .infinity)
@@ -142,23 +260,26 @@ struct PeopleColumnView: View {
 
     private func searchField(text: Binding<String>) -> some View {
         HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass").foregroundStyle(Palette.secondary)
+            Image(systemName: "magnifyingglass").accessibilityHidden(true)
             TextField("Find someone", text: text)
                 .textFieldStyle(.plain)
                 .font(.bodyText)
+                .foregroundStyle(Palette.ink)
                 .focused($focus, equals: .search)
                 .accessibilityLabel("Find someone")
+                .onKeyPress(.downArrow) { openFirstResult() }
+                .onSubmit { _ = openFirstResult() }
                 .onKeyPress(.escape) {
-                    model.search = ""
-                    focus = .list
+                    guard !model.search.isEmpty else { return .ignored }
+                    resetSearch()
                     return .handled
                 }
             if !model.search.isEmpty {
                 Button {
-                    model.search = ""
-                    focus = .list
+                    resetSearch()
                 } label: {
                     Image(systemName: "xmark.circle.fill").foregroundStyle(Palette.secondary)
+                        .accessibilityHidden(true)
                 }
                 .buttonStyle(.plain).accessibilityLabel("Clear search")
             }
@@ -167,45 +288,118 @@ struct PeopleColumnView: View {
         .padding(.horizontal, 10)
         .frame(height: 38)
         .background(Palette.field, in: RoundedRectangle(cornerRadius: Metrics.fieldRadius))
-        .overlay(RoundedRectangle(cornerRadius: Metrics.fieldRadius).strokeBorder(Palette.line))
+        .overlay(RoundedRectangle(cornerRadius: Metrics.fieldRadius)
+            .strokeBorder(focus == .search ? Palette.action : Palette.line))
     }
 
     private var symbol: String {
+        if searching { return AppIcon.everyone.symbol }
         switch model.filter {
-        case .today: return AppIcon.today.symbol
         case .upcoming: return AppIcon.upcoming.symbol
-        case .everyone: return AppIcon.everyone.symbol
+        case .today, .everyone, .due: return AppIcon.everyone.symbol
         case .group: return "circle.fill"
         }
     }
 
     private var colour: Color {
+        if searching { return AppIcon.everyone.colour }
         switch model.filter {
-        case .today: return AppIcon.today.colour
         case .upcoming: return AppIcon.upcoming.colour
-        case .everyone: return AppIcon.everyone.colour
+        case .today, .everyone, .due: return AppIcon.everyone.colour
         case .group(let id): return model.library.groups.first(where: { $0.id == id })?.colour.dot ?? Palette.secondary
         }
     }
 
-    private func rowLabel(_ person: Person) -> String {
+    private func rowLabel(_ person: Person, snippet: NoteSnippet? = nil) -> String {
         var parts = [person.name]
-        if !person.organisation.isEmpty { parts.append(person.organisation) }
-        if let due = person.followUp { parts.append(DueText.short(due, today: model.today)) }
+        if let snippet {
+            parts.append(snippet.text)
+        } else if !person.organisation.isEmpty {
+            parts.append(person.organisation)
+        }
+        if let due = person.followUp {
+            parts.append(DueText.short(due, today: model.today))
+        }
+        if let group = person.groupID.flatMap({ model.library.group($0) }) {
+            parts.append(group.name)
+        }
         return parts.joined(separator: ", ")
+    }
+}
+
+/// The welcome an empty library shows, on the Today screen and in the list.
+struct LibraryWelcome: View {
+    @Environment(WindowState.self) private var window
+
+    var body: some View {
+        VStack(spacing: 14) {
+            EmptyStateView(symbol: "person.2", title: "Start with the people you already know",
+                           message: "Bring them in from Contacts or add someone yourself.")
+            HStack(spacing: 10) {
+                Button("Import") { window.sheet = .importPeople }
+                Button("Add someone") { window.sheet = .person(nil) }
+            }
+            .buttonStyle(PillButtonStyle())
+        }
+    }
+}
+
+/// Typing in the sidebar or the list starts the search with what was typed.
+private struct TypeToSearch: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @Environment(WindowState.self) private var window
+    @FocusState.Binding var focus: WindowFocus?
+
+    func body(content: Content) -> some View {
+        content.onKeyPress(characters: .alphanumerics, action: startSearch)
+    }
+
+    private func startSearch(_ press: KeyPress) -> KeyPress.Result {
+        guard focus == .list || focus == .sidebar,
+              press.modifiers.isDisjoint(with: [.command, .control, .option] as EventModifiers)
+        else { return .ignored }
+        model.search += press.characters
+        window.focusRequest = .search
+        Task { await putCursorAtEnd() }
+        return .handled
+    }
+
+    /// A text field on the Mac selects all its text when it gets the keyboard, so the next letter
+    /// would replace the first. The field's editor appears a moment after the focus is asked for,
+    /// and on Today it only appears once the list has come up, so it gets a little more time.
+    private func putCursorAtEnd() async {
+        for _ in 0..<30 {
+            let responder: NSResponder? = NSApp.keyWindow?.firstResponder
+            if let editor = responder as? NSTextView, editor.string == model.search {
+                editor.setSelectedRange(NSRange(location: editor.string.utf16.count, length: 0))
+                return
+            }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+    }
+}
+
+extension View {
+    func typeToSearch(focus: FocusState<WindowFocus?>.Binding) -> some View {
+        modifier(TypeToSearch(focus: focus))
     }
 }
 
 private enum ListRow: Identifiable {
     case heading(DueSection)
-    case person(Person)
+    case notesHeading
+    case person(Person, snippet: NoteSnippet?)
 
     var id: String {
         switch self {
         case .heading(let section): return "heading-\(section.rawValue)"
-        case .person(let person): return person.id.uuidString
+        case .notesHeading: return "heading-notes"
+        case .person(let person, _): return Self.scrollID(for: person.id)
         }
     }
+
+    /// The id a person's row carries in the scroll view, so a selection can scroll to it.
+    static func scrollID(for personID: Person.ID) -> String { personID.uuidString }
 }
 
 private struct SectionHeading: View {
@@ -215,12 +409,12 @@ private struct SectionHeading: View {
     var body: some View {
         HStack {
             Text(title).font(.listHeading).foregroundStyle(late ? Palette.late : Palette.ink)
+                .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 10)
         .padding(.top, 2)
         .padding(.bottom, 8)
         .overlay(alignment: .bottom) { Rectangle().fill(Palette.line).frame(height: 1) }
-        .accessibilityAddTraits(.isHeader)
     }
 }

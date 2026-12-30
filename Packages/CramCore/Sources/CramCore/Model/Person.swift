@@ -12,6 +12,10 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
     public var emails: [String]
     public var phones: [String]
     public var linkedIn: String
+    /// An unreadable one reads as nil, and a deleted record is cleared of it.
+    public var birthday: Birthday?
+    /// A small square picture. An unreadable one reads as nil, and a deleted record is cleared of it.
+    public var photo: Data?
     /// A person is in one group at most. The group gives their circle its colour.
     public var groupID: PersonGroup.ID?
     public var tags: [String]
@@ -20,6 +24,8 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
     public var rhythm: Rhythm?
     public var caresAbout: String
     public var promised: String
+    /// The family members on this person's record.
+    public var family: [FamilyMember]
     /// Always newest first.
     public private(set) var history: [Interaction]
     public var created: Date
@@ -30,9 +36,11 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
     public init(
         id: UUID = UUID(), name: String, role: String = "", organisation: String = "",
         emails: [String] = [], phones: [String] = [], linkedIn: String = "",
+        birthday: Birthday? = nil, photo: Data? = nil,
         groupID: PersonGroup.ID? = nil, tags: [String] = [], followUp: CalendarDay? = nil,
         rhythm: Rhythm? = nil,
-        caresAbout: String = "", promised: String = "", history: [Interaction] = [],
+        caresAbout: String = "", promised: String = "", family: [FamilyMember] = [],
+        history: [Interaction] = [],
         created: Date = Date(), modified: Date? = nil, deleted: Date? = nil
     ) {
         self.id = id
@@ -42,12 +50,15 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
         self.emails = emails
         self.phones = phones
         self.linkedIn = linkedIn
+        self.birthday = birthday
+        self.photo = photo
         self.groupID = groupID
         self.tags = tags
         self.followUp = followUp
         self.rhythm = rhythm
         self.caresAbout = caresAbout
         self.promised = promised
+        self.family = family
         self.history = history.sorted(by: Interaction.newestFirst)
         self.created = created
         self.modified = modified ?? created
@@ -63,6 +74,9 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
         emails = try container.decodeIfPresent([String].self, forKey: .emails) ?? []
         phones = try container.decodeIfPresent([String].self, forKey: .phones) ?? []
         linkedIn = try container.decodeIfPresent(String.self, forKey: .linkedIn) ?? ""
+        // An unreadable birthday reads as nil.
+        birthday = (try? container.decodeIfPresent(Birthday.self, forKey: .birthday)) ?? nil
+        photo = (try? container.decodeIfPresent(Data.self, forKey: .photo)) ?? nil
         groupID = try container.decodeIfPresent(UUID.self, forKey: .groupID)
         tags = try container.decodeIfPresent([String].self, forKey: .tags) ?? []
         followUp = try container.decodeIfPresent(CalendarDay.self, forKey: .followUp)
@@ -70,6 +84,8 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
         rhythm = (try? container.decodeIfPresent(Rhythm.self, forKey: .rhythm)) ?? nil
         caresAbout = try container.decodeIfPresent(String.self, forKey: .caresAbout) ?? ""
         promised = try container.decodeIfPresent(String.self, forKey: .promised) ?? ""
+        // A missing list reads as []; one damaged member is skipped, never fatal.
+        family = (try? container.decode([LossyFamilyMember].self, forKey: .family))?.compactMap(\.member) ?? []
         let decodedHistory = try container.decodeIfPresent([Interaction].self, forKey: .history) ?? []
         history = decodedHistory.sorted(by: Interaction.newestFirst)
         let decodedCreated = try container.decodeIfPresent(Date.self, forKey: .created)
@@ -81,8 +97,8 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, role, organisation, emails, phones, linkedIn, groupID, tags, followUp
-        case rhythm, caresAbout, promised, history, created, modified, deleted
+        case id, name, role, organisation, emails, phones, linkedIn, birthday, photo, groupID, tags, followUp
+        case rhythm, caresAbout, promised, family, history, created, modified, deleted
     }
 
     public var initials: String { Initials.from(name) }
@@ -193,4 +209,13 @@ public struct PersonGroup: Identifiable, Hashable, Codable, Sendable {
 /// Named rather than stored as numbers, so light and dark mode can each use a tuned shade.
 public enum GroupColour: String, CaseIterable, Codable, Sendable {
     case violet, teal, coral, blue, green, amber, rose, slate
+}
+
+/// One member of a family list that may be damaged: a bad member decodes to nil and is skipped.
+private struct LossyFamilyMember: Decodable {
+    let member: FamilyMember?
+
+    init(from decoder: any Decoder) throws {
+        member = try? FamilyMember(from: decoder)
+    }
 }

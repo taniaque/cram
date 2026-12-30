@@ -6,58 +6,70 @@ struct SidebarView: View {
     @Environment(AppModel.self) private var model
     @Environment(WindowState.self) private var window
     @FocusState.Binding var focus: WindowFocus?
-    @State private var dragged: PersonGroup.ID?
+    /// True while the sidebar itself has the keyboard, so the current row shows an outline.
+    let keyboardFocus: Bool
+    /// The group a dragged person would join.
+    @State private var dropTarget: PersonGroup.ID?
 
-    private var groups: [PersonGroup] {
-        model.library.groups.sorted { $0.order < $1.order }
+    private var groups: [PersonGroup] { model.library.groups }
+
+    /// The rows in their visual order, so the arrow keys can walk them.
+    private var filters: [PeopleFilter] {
+        [.today, .upcoming, .everyone] + groups.map { .group($0.id) }
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                destinations
-                    .padding(.top, 54)
-                Text("Groups")
-                    .font(.listHeading)
-                    .foregroundStyle(Palette.secondary)
-                    .padding(.horizontal, 20)
-                    .padding(.top, 26)
-                    .padding(.bottom, 10)
-                    .accessibilityAddTraits(.isHeader)
-                ForEach(groups) { group in
-                    destination(group.name, icon: nil, colour: group.colour.dot,
-                                count: model.list.count(.group(group.id)),
-                                selected: model.filter == .group(group.id)) {
-                        model.filter = .group(group.id)
-                        focus = .list
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    destinations
+                        .padding(.top, 54)
+                    Text("Groups")
+                        .font(.listHeading)
+                        .foregroundStyle(Palette.secondary)
+                        .padding(.horizontal, 20)
+                        .padding(.top, 26)
+                        .padding(.bottom, 10)
+                        .accessibilityAddTraits(.isHeader)
+                    ForEach(groups) { group in
+                        destination(group.name, icon: nil, colour: group.colour.dot,
+                                    filter: .group(group.id), dropHighlight: dropTarget == group.id)
+                        .padding(.horizontal, 10)
+                        .onDrag { CramDrag.start(group.id, as: CramDrag.group) }
+                        .onDrop(of: [CramDrag.person, CramDrag.group],
+                                delegate: GroupDrop(model: model, target: group.id, dropTarget: $dropTarget))
+                        .contextMenu {
+                            Button("Edit group") { window.sheet = .group(group) }
+                            Button("Delete group", role: .destructive) { window.groupToDelete = group }
+                        }
+                        .accessibilityActions {
+                            Button("Edit group") { window.sheet = .group(group) }
+                            Button("Delete group", role: .destructive) { window.groupToDelete = group }
+                            if let index = groups.firstIndex(of: group), index > 0 {
+                                Button("Move up") { moveGroup(group, by: -1) }
+                            }
+                            if let index = groups.firstIndex(of: group), index < groups.count - 1 {
+                                Button("Move down") { moveGroup(group, by: 1) }
+                            }
+                        }
                     }
-                    .onDrag { dragged = group.id; return NSItemProvider(object: group.id.uuidString as NSString) }
-                    .onDrop(of: [UTType.text], delegate: GroupDrop(model: model, target: group.id, dragged: $dragged))
-                    .contextMenu {
-                        Button("Edit group") { window.sheet = .group(group) }
-                        Button("Delete group", role: .destructive) { model.delete(group: group.id) }
+                    Button { window.sheet = .group(nil) } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: "plus").frame(width: Metrics.sidebarIcon).accessibilityHidden(true)
+                            Text("New group")
+                        }
+                        .font(.small)
+                        .foregroundStyle(Palette.secondary)
+                        .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+                        .padding(.horizontal, 20)
+                        .contentShape(Rectangle())
                     }
-                    .accessibilityActions {
-                        Button("Edit group") { window.sheet = .group(group) }
-                        Button("Delete group", role: .destructive) { model.delete(group: group.id) }
-                    }
-                    .opacity(dragged == group.id ? 0.45 : 1)
+                    .buttonStyle(.plain)
+                    .focusable(false)
                 }
-                Button { window.sheet = .group(nil) } label: {
-                    HStack(spacing: 11) {
-                        Image(systemName: "plus").frame(width: 16)
-                        Text("New group")
-                    }
-                    .font(.small)
-                    .foregroundStyle(Palette.secondary)
-                    .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
-                    .padding(.horizontal, 12)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .focusable(false)
+                .padding(.bottom, 20)
             }
-            .padding(.bottom, 20)
+            .onChange(of: model.filter) { _, filter in proxy.scrollTo(filter, anchor: nil) }
         }
         .frame(width: Metrics.sidebarWidth)
         .frame(maxHeight: .infinity, alignment: .top)
@@ -66,40 +78,92 @@ struct SidebarView: View {
         .focusEffectDisabled()
         .focused($focus, equals: .sidebar)
         .focusSection()
+        .typeToSearch(focus: $focus)
+        .onKeyPress(.upArrow) { moveFilter(-1); return .handled }
+        .onKeyPress(.downArrow) { moveFilter(1); return .handled }
+        .onKeyPress(.rightArrow) { focus = .list; return .handled }
+        .onKeyPress(.return) { focus = .list; return .handled }
         .accessibilityElement(children: .contain)
+        .confirmationDialog(deleteGroupTitle, isPresented: Binding(
+            get: { window.groupToDelete != nil },
+            set: { if !$0 { window.groupToDelete = nil } }
+        ), titleVisibility: .visible) {
+            Button("Delete", role: .destructive) {
+                if let group = window.groupToDelete { model.delete(group: group.id) }
+                window.groupToDelete = nil
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("The people stay in Everyone. You can undo this until you quit.")
+        }
+    }
+
+    private func moveGroup(_ group: PersonGroup, by amount: Int) {
+        let ids = groups.map(\.id)
+        guard let index = ids.firstIndex(of: group.id), ids.indices.contains(index + amount) else { return }
+        var reordered = ids
+        reordered.swapAt(index, index + amount)
+        model.moveGroups(reordered)
+    }
+
+    private var deleteGroupTitle: String {
+        "Delete \(window.groupToDelete?.name ?? "")?"
+    }
+
+    /// Up and down walk the rows; the list follows the new filter at once.
+    private func moveFilter(_ amount: Int) {
+        model.search = ""
+        let all = filters
+        guard let current = all.firstIndex(where: isShown) else { return }
+        let next = max(0, min(all.count - 1, current + amount))
+        if next != current { model.filter = all[next] }
+    }
+
+    /// Nothing is marked while a search runs, because the results come from everywhere.
+    /// The Due pill of Everyone counts as Everyone here.
+    private func isShown(_ filter: PeopleFilter) -> Bool {
+        guard model.search.trimmingCharacters(in: .whitespaces).isEmpty else { return false }
+        if filter == .everyone { return model.filter == .everyone || model.filter == .due }
+        return model.filter == filter
+    }
+
+    /// The number beside a destination: the day's talk-to count for Today, the list's for the rest.
+    private func count(_ filter: PeopleFilter) -> Int {
+        filter == .today ? model.day.waiting.count : model.list.count(filter)
+    }
+
+    private func show(_ filter: PeopleFilter) {
+        model.search = ""
+        model.filter = filter
+        model.pageInToday = nil
+        focus = .list
     }
 
     private var destinations: some View {
         VStack(spacing: 3) {
-            destination("Today", icon: AppIcon.today, colour: AppIcon.today.colour,
-                        count: model.list.count(.today), selected: model.filter == .today) {
-                model.filter = .today
-                focus = .list
-            }
-            destination("Upcoming", icon: AppIcon.upcoming, colour: AppIcon.upcoming.colour,
-                        count: model.list.count(.upcoming), selected: model.filter == .upcoming) {
-                model.filter = .upcoming
-                focus = .list
-            }
-            destination("Everyone", icon: AppIcon.everyone, colour: AppIcon.everyone.colour,
-                        count: model.list.count(.everyone), selected: model.filter == .everyone) {
-                model.filter = .everyone
-                focus = .list
-            }
+            destination("Today", icon: .today, colour: AppIcon.today.colour, filter: .today)
+            destination("Upcoming", icon: .upcoming, colour: AppIcon.upcoming.colour, filter: .upcoming)
+            destination("Everyone", icon: .everyone, colour: AppIcon.everyone.colour, filter: .everyone)
         }
         .padding(.horizontal, 10)
     }
 
     private func destination(_ title: String, icon: AppIcon?, colour: Color,
-                             count: Int, selected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 11) {
-                if let icon {
-                    Image(systemName: icon.symbol).foregroundStyle(colour).frame(width: 16)
-                } else {
-                    Circle().fill(colour).frame(width: 13, height: 13).padding(.horizontal, 1.5)
-                        .accessibilityHidden(true)
+                             filter: PeopleFilter, dropHighlight: Bool = false) -> some View {
+        let selected = isShown(filter)
+        let count = count(filter)
+        return Button { show(filter) } label: {
+            HStack(spacing: 10) {
+                Group {
+                    if let icon {
+                        Image(systemName: icon.symbol).font(.system(size: icon.size, weight: .medium))
+                            .foregroundStyle(colour)
+                    } else {
+                        Circle().fill(colour).frame(width: 13, height: 13)
+                    }
                 }
+                .frame(width: Metrics.sidebarIcon)
+                .accessibilityHidden(true)
                 Text(title).lineLimit(1)
                 Spacer(minLength: 4)
                 if count > 0 { Text("\(count)").foregroundStyle(Palette.secondary) }
@@ -109,13 +173,20 @@ struct SidebarView: View {
             .padding(.horizontal, 10)
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(height: 40)
-            .background(selected ? Palette.selection : Color.clear, in: RoundedRectangle(cornerRadius: 9))
+            .background(dropHighlight || selected ? Palette.selection : Color.clear,
+                        in: RoundedRectangle(cornerRadius: 9))
+            .overlay {
+                if selected && keyboardFocus {
+                    RoundedRectangle(cornerRadius: 9).strokeBorder(Palette.action, lineWidth: 2)
+                }
+            }
             .contentShape(Rectangle())
         }
+        .id(filter)
         .buttonStyle(.plain)
         .focusable(false)
         .accessibilityLabel(title)
-        .accessibilityValue(count == 0 ? "" : "\(count) people")
+        .accessibilityValue(count == 0 ? "" : "\(count) \(count == 1 ? "person" : "people")")
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
@@ -123,16 +194,28 @@ struct SidebarView: View {
 private struct GroupDrop: DropDelegate {
     let model: AppModel
     let target: PersonGroup.ID
-    @Binding var dragged: PersonGroup.ID?
+    @Binding var dropTarget: PersonGroup.ID?
+
+    private func holdsPerson(_ info: DropInfo) -> Bool { info.hasItemsConforming(to: [CramDrag.person]) }
+
+    func dropEntered(info: DropInfo) {
+        if holdsPerson(info) { dropTarget = target }
+    }
+
+    func dropExited(info: DropInfo) {
+        if dropTarget == target { dropTarget = nil }
+    }
 
     func performDrop(info: DropInfo) -> Bool {
-        defer { dragged = nil }
-        guard let id = dragged else { return false }
-        var ids = model.library.groups.map(\.id)
-        guard let source = ids.firstIndex(of: id), source != ids.firstIndex(of: target) else { return false }
-        ids.remove(at: source)
-        ids.insert(id, at: ids.firstIndex(of: target) ?? ids.endIndex)
-        model.moveGroups(ids)
+        dropTarget = nil
+        guard let id = CramDrag.id else { return false }
+        if holdsPerson(info) {
+            model.setGroup(target, for: id)
+        } else {
+            let ids = model.library.groups.map(\.id)
+            let sorted = reorderedGroupIDs(ids, dragged: id, over: target)
+            if sorted != ids { model.moveGroups(sorted) }
+        }
         return true
     }
 }

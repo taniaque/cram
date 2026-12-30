@@ -10,17 +10,59 @@ struct AppAlert: Identifiable {
     var message: String
 }
 
+/// The words a change leaves behind. A fresh identity each time, so the same words again still show.
+struct Notice: Identifiable, Equatable {
+    let id = UUID()
+    let text: String
+    /// False when the change is confirmed where it was made, as a saved note is in the note box.
+    let showsInWindow: Bool
+
+    init(text: String, showsInWindow: Bool = true) {
+        self.text = text
+        self.showsInWindow = showsInWindow
+    }
+}
+
 @Observable
 @MainActor
 final class AppModel {
-    var filter: PeopleFilter
-    var search: String
+    var filter: PeopleFilter {
+        didSet {
+            guard filter != oldValue else { return }
+            openInToday = nil
+            pageInToday = nil
+            // On Today nobody is selected until the keyboard or a click chooses someone.
+            if filter == .today { selection = nil }
+        }
+    }
+    var search: String {
+        didSet {
+            guard search != oldValue else { return }
+            searchChanged()
+        }
+    }
     var selection: Person.ID?
+    /// The person whose line is unfolded on the Today screen.
+    var openInToday: Person.ID? {
+        didSet { if let openInToday { selection = openInToday } }
+    }
+    /// The person whose whole page is shown instead of the Today screen.
+    var pageInToday: Person.ID? {
+        didSet {
+            if let pageInToday { selection = pageInToday }
+            settleToday()
+        }
+    }
+    private(set) var noteResults: [NoteSearchResult] = []
+    private(set) var isSearchingNotes = false
     private(set) var library: Library {
         didSet {
             guard library != oldValue else { return }
+            // Deleting a group, undo and redo can all take away the one in view.
+            if case .group(let id) = filter, library.group(id) == nil { filter = .everyone }
             rebuildList()
             replanReminders()
+            libraryChangedDuringSearch()
         }
     }
     private(set) var today: CalendarDay {
@@ -30,7 +72,7 @@ final class AppModel {
             replanReminders()
         }
     }
-    private(set) var notice: String?
+    private(set) var notice: Notice?
     var alert: AppAlert?
     private(set) var isReadOnly = false
     var remindersEnabled: Bool {
@@ -48,13 +90,13 @@ final class AppModel {
     /// Settings uses this to explain how to turn reminders back on.
     var reminderStatus: String {
         guard remindersEnabled else {
-            return "Follow-up reminders are off in Cram. Turn them on to choose an hour."
+            return "Reminders are off in Cram. Turn them on to choose an hour."
         }
-        guard let permissionStatus else { return "Set a follow-up to turn on reminders." }
+        guard let permissionStatus else { return "Cram asks for permission with your first follow-up or birthday." }
         switch permissionStatus {
-        case .authorized, .provisional: return "Follow-up reminders are on."
-        case .denied: return "Reminders are off. Turn on Cram in System Settings > Notifications to receive follow-up reminders."
-        case .notDetermined: return "Set a follow-up to turn on reminders."
+        case .authorized, .provisional: return "Reminders are on."
+        case .denied: return "Reminders are off. Turn on Cram in System Settings › Notifications."
+        case .notDetermined: return "Cram asks for permission with your first follow-up or birthday."
         default: return "Reminders are unavailable in this version of macOS."
         }
     }
@@ -68,8 +110,17 @@ final class AppModel {
         return cachedList
     }
 
+    /// The plan for the day, rebuilt where the list is rebuilt.
+    private(set) var day: DayPlan
+
+    /// Every person's family, rebuilt beside the list so that no page draws a stale one.
+    private(set) var family = FamilyIndex(people: [])
+
     @ObservationIgnored
-    var undoManager: UndoManager? = UndoManager()
+    var undoManager: UndoManager? = UndoManager() {
+        // Every step keeps the library as it was, so the number of steps has a limit.
+        didSet { undoManager?.levelsOfUndo = 50 }
+    }
     @ObservationIgnored
     private var cachedList: PeopleList
     @ObservationIgnored
@@ -80,6 +131,10 @@ final class AppModel {
     private var saver: LibrarySaver?
     @ObservationIgnored
     private var saveTask: Task<Void, Never>?
+    @ObservationIgnored
+    private var noteSearchTask: Task<Void, Never>?
+    @ObservationIgnored
+    private var noteSearchGeneration: UInt = 0
     @ObservationIgnored
     private var reminderService: ReminderService?
     @ObservationIgnored
@@ -103,10 +158,13 @@ final class AppModel {
         self.alert = nil
         self.today = currentDay
         self.cachedList = PeopleList(people: library.people, groups: library.groups, today: currentDay)
+        self.day = DayPlan(people: library.people, today: currentDay)
+        self.family = FamilyIndex(people: library.people)
         startWatchingDay()
     }
 
     static func live() -> AppModel {
+        if CommandLine.arguments.contains("--sample") { return sample() }
         let defaults: UserDefaults? = CommandLine.arguments.contains("--snapshots") ? nil : .standard
         guard let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
             let model = AppModel(library: Library(), saver: nil, today: { CalendarDay.today() }, defaults: defaults)
@@ -140,7 +198,7 @@ final class AppModel {
             if !loaded.unreadable.isEmpty {
                 model.alert = AppAlert(
                     title: "Some records could not be read",
-                    message: "Cram has kept \(loaded.unreadable.count) unreadable \(loaded.unreadable.count == 1 ? "file" : "files") in the Unreadable folder without changing them: \(loaded.unreadable.sorted().joined(separator: ", ")). You can restore them from a backup."
+                    message: "Cram could not read \(loaded.unreadable.count) \(loaded.unreadable.count == 1 ? "file" : "files") in your library and has not changed what is in them: \(loaded.unreadable.sorted().joined(separator: ", ")). You can restore them from a backup."
                 )
             }
             return model
@@ -169,13 +227,20 @@ final class AppModel {
         }
     }
 
-    func log(_ text: String, for id: Person.ID, kind: InteractionKind? = nil) {
-        guard !isReadOnly else { refuseChange(); return }
+    /// Saves a note and returns its entry, or nil when nothing was saved, so that the words stay
+    /// where they were typed. `ignoring` holds words that look like a date but are not meant as one.
+    @discardableResult
+    func log(_ text: String, for id: Person.ID, ignoring phrase: String? = nil) -> Interaction.ID? {
+        guard !isReadOnly else { refuseChange(); return nil }
         let now = Date()
+        let known = Set(library.person(id)?.history.map(\.id) ?? [])
+        let ignore = phrase != nil && FollowUpParser.parse(text, today: today)?.phrase == phrase
         guard change(.addEntry, { library in
-            library.log(note: text, for: id, today: today, kind: kind, now: now)
-        }) else { return }
-        say(.addEntry, followUp: library.person(id)?.followUp)
+            library.log(note: text, for: id, today: today, ignoreFollowUp: ignore, now: now)
+        }) else { return nil }
+        // The note box and the quick log confirm a saved note where it was written.
+        say(.addEntry, followUp: library.person(id)?.followUp, showsInWindow: false)
+        return library.person(id)?.history.first { !known.contains($0.id) }?.id
     }
 
     func setFollowUp(_ day: CalendarDay?, for id: Person.ID) {
@@ -203,7 +268,8 @@ final class AppModel {
 
     func save(_ interaction: Interaction, person: Person.ID) {
         guard !isReadOnly else { refuseChange(); return }
-        guard let prepared = interaction.preparedForSave() else { return }
+        let stored = library.person(person)?.history.first { $0.id == interaction.id }
+        guard let prepared = interaction.preparedForSave(replacing: stored) else { return }
         let now = Date()
         guard change(.editEntry, { $0.save(prepared, for: person, now: now) }) else { return }
         say(.editEntry, kind: prepared.kind)
@@ -216,16 +282,42 @@ final class AppModel {
         say(.deleteEntry)
     }
 
-    func save(_ person: Person) {
+    /// Clears `promise`, unless it was replaced by another one in the meantime.
+    func keepPromise(_ promise: String, for id: Person.ID) {
         guard !isReadOnly else { refuseChange(); return }
+        guard var updated = library.person(id), !promise.isEmpty, updated.promised == promise else { return }
+        updated.promised = ""
         let now = Date()
-        if change(.savePerson, { $0.put(person, now: now) }) { say(.savePerson) }
+        guard change(.keepPromise, { $0.put(updated, now: now) }) else { return }
+        say(.keepPromise)
     }
 
-    func save(_ group: PersonGroup) {
-        guard !isReadOnly else { refuseChange(); return }
+    /// False only when nothing can be saved, so the editor stays open. Saving without a change is fine.
+    @discardableResult
+    func save(_ person: Person) -> Bool {
+        guard !isReadOnly else { refuseChange(); return false }
+        let now = Date()
+        if change(.savePerson, { $0.put(person, now: now) }) { say(.savePerson) }
+        return true
+    }
+
+    @discardableResult
+    func save(_ group: PersonGroup) -> Bool {
+        guard !isReadOnly else { refuseChange(); return false }
         let now = Date()
         if change(.saveGroup, { $0.put(group, now: now) }) { say(.saveGroup) }
+        return true
+    }
+
+    func setGroup(_ groupID: PersonGroup.ID?, for id: Person.ID) {
+        guard !isReadOnly else { refuseChange(); return }
+        guard var person = library.person(id), person.groupID != groupID else { return }
+        if groupID != nil, library.group(groupID) == nil { return }
+        person.groupID = groupID
+        let now = Date()
+        guard change(.savePerson, { $0.put(person, now: now) }) else { return }
+        notice = Notice(text: library.group(groupID).map { "\(person.name) is now in \($0.name)" }
+            ?? "\(person.name) is no longer in a group")
     }
 
     func delete(person: Person.ID) {
@@ -240,7 +332,6 @@ final class AppModel {
         guard !isReadOnly else { refuseChange(); return }
         let now = Date()
         guard change(.deleteGroup, { $0.deleteGroup(group, now: now) }) else { return }
-        if case .group(let id) = filter, id == group { filter = .everyone }
         say(.deleteGroup)
     }
 
@@ -261,29 +352,45 @@ final class AppModel {
         say(.importPeople, imported: imported)
     }
 
+    /// Gives every late person a new day over the next two weeks. The whole spread is one change,
+    /// so one undo brings all the old dates back.
+    func spreadLatePeople() {
+        guard !isReadOnly else { refuseChange(); return }
+        let days = CatchUp.days(for: library.people, today: today) { day in
+            Calendar.current.isDateInWeekend(day.date())
+        }
+        guard !days.isEmpty else { return }
+        let now = Date()
+        guard change(.spreadLatePeople, { $0.setFollowUps(days, now: now) }) else { return }
+        say(.spreadLatePeople, spread: days.count)
+    }
+
     func restore(_ backup: Backup) {
         guard !isReadOnly else { refuseChange(); return }
-        guard change(.restoreBackup, { $0.restore(backup) }) else { return }
+        guard change(.restoreBackup, { $0.restore(backup, now: Date()) }) else { return }
         say(.restoreBackup)
     }
 
-    func makeBackup() -> Backup {
-        Backup(created: Date(), people: library.allPeople, groups: library.allGroups)
-    }
-
     /// The words a change leaves behind, when it has any.
-    private func say(_ action: Change, followUp: CalendarDay? = nil, rhythm: Rhythm? = nil, kind: InteractionKind? = nil, imported: Int = 0) {
-        if let text = action.notice(today: today, followUp: followUp, rhythm: rhythm, kind: kind, imported: imported) {
-            notice = text
+    private func say(_ action: Change, followUp: CalendarDay? = nil, rhythm: Rhythm? = nil, kind: InteractionKind? = nil,
+                     imported: Int = 0, spread: Int = 0, showsInWindow: Bool = true) {
+        if let text = action.notice(today: today, followUp: followUp, rhythm: rhythm, kind: kind, imported: imported, spread: spread) {
+            notice = Notice(text: text, showsInWindow: showsInWindow)
+        }
+    }
         }
     }
 
     @discardableResult
     private func change(_ action: Change, _ mutation: (inout Library) -> Void) -> Bool {
-        var updated = library
+        let before = library
+        var updated = before
         mutation(&updated)
-        guard updated != library else { return false }
-        apply(updated, action: action)
+        guard updated != before else { return false }
+        let changes = updated.takeChanges()
+        library = updated
+        enqueueSave(changes)
+        remember(action, before: before)
         return true
     }
 
@@ -314,7 +421,7 @@ final class AppModel {
 
     private func remember(_ action: Change, before: Library) {
         guard let undoManager else { return }
-        let ownsGroup = undoManager.groupingLevel == 0
+        let ownsGroup = undoManager.groupingLevel == 0 && !undoManager.isUndoing && !undoManager.isRedoing
         if ownsGroup { undoManager.beginUndoGrouping() }
         undoManager.registerUndo(withTarget: self) { [weak self] _ in
             guard let self else { return }
@@ -326,6 +433,13 @@ final class AppModel {
         if ownsGroup { undoManager.endUndoGrouping() }
     }
 
+    /// False, with the reason in an alert, when the library could not be read: a backup or an
+    /// export would then hold nobody.
+    func canExport() -> Bool {
+        if isReadOnly { refuseChange() }
+        return !isReadOnly
+    }
+
     private func refuseChange() {
         alert = AppAlert(
             title: "Your library could not be opened",
@@ -335,6 +449,65 @@ final class AppModel {
 
     private func rebuildList() {
         cachedList = PeopleList(people: library.people, groups: library.groups, today: today)
+        day = DayPlan(people: library.people, today: today)
+        family = FamilyIndex(people: library.people)
+        settleToday()
+    }
+
+    /// Nobody stays open or selected on Today who is not on it any more.
+    private func settleToday() {
+        guard filter == .today else { return }
+        if let page = pageInToday {
+            if library.person(page) == nil { pageInToday = nil }
+            return
+        }
+        let waiting = Set(day.waiting.map(\.id))
+        if let open = openInToday, !waiting.contains(open) { openInToday = nil }
+        if let chosen = selection, !waiting.contains(chosen) { selection = nil }
+    }
+
+    private func searchChanged() {
+        noteSearchGeneration &+= 1
+        noteSearchTask?.cancel()
+        // The last results stay until the new ones are there, so the list does not flicker while typing.
+        guard NoteSearch.isEligible(search) else {
+            noteResults = []
+            isSearchingNotes = false
+            return
+        }
+        isSearchingNotes = true
+        startNoteSearch(after: .milliseconds(150), generation: noteSearchGeneration)
+    }
+
+    private func libraryChangedDuringSearch() {
+        guard NoteSearch.isEligible(search) else { return }
+        noteSearchGeneration &+= 1
+        isSearchingNotes = true
+        startNoteSearch(after: .zero, generation: noteSearchGeneration)
+    }
+
+    private func nameMatches(for query: String) -> Set<Person.ID> {
+        Set(list.sections(filter, search: query).flatMap(\.people).map(\.id))
+    }
+
+    private func startNoteSearch(after delay: Duration, generation: UInt) {
+        noteSearchTask?.cancel()
+        let query = search
+        let people = library.people
+        let nameMatches = nameMatches(for: query)
+        noteSearchTask = Task { [weak self] in
+            try? await Task.sleep(for: delay)
+            guard !Task.isCancelled else { return }
+            let scan = Task.detached { NoteSearch.find(query, in: people, excluding: nameMatches) }
+            let results = await withTaskCancellationHandler {
+                await scan.value
+            } onCancel: {
+                scan.cancel()
+            }
+            guard let self, self.noteSearchGeneration == generation else { return }
+            self.noteResults = results
+            self.isSearchingNotes = false
+        }
     }
 
     private func replanReminders() {
@@ -372,12 +545,23 @@ final class AppModel {
         }
     }
 
+    func applicationDidBecomeActive() {
+        Task { [weak self] in
+            guard let self, await self.reminderService?.refreshPermission() == true else { return }
+            self.replanReminders()
+        }
+    }
+
     private func openReminder(_ id: String) {
         refreshDay()
         filter = .today
         search = ""
+        pageInToday = nil
         guard ReminderPlanner.day(named: id) != nil else { return }
-        selection = ReminderPlanner.person(toShowFor: id, in: library.people)
+        // After clearing the search, so the search's earlier selection cannot replace it.
+        if let person = ReminderPlanner.person(toShowFor: id, in: library.people) {
+            if day.waiting.contains(where: { $0.id == person }) { openInToday = person } else { pageInToday = person }
+        }
         NSRunningApplication.current.activate(options: [])
     }
 
@@ -388,7 +572,7 @@ final class AppModel {
         guard remindersEnabled, before == .notDetermined, status == .denied else { return }
         alert = AppAlert(
             title: "Reminders are off",
-            message: "Cram will keep working without notifications. To turn them on, open System Settings > Notifications and allow Cram."
+            message: "Cram will keep working without notifications. To turn them on, open System Settings › Notifications and allow Cram."
         )
     }
 }

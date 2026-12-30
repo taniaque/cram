@@ -2,25 +2,20 @@ import CramCore
 import SwiftUI
 
 struct PersonPageView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(WindowState.self) private var window
     let person: Person?
     @FocusState.Binding var focus: WindowFocus?
+    /// The way back to Today, when the page was opened there.
+    var onBack: (() -> Void)?
 
     var body: some View {
         GeometryReader { geometry in
-            ScrollView {
+            Group {
                 if let person {
-                    VStack(alignment: .leading, spacing: 30) {
-                        PersonHeader(person: person)
-                        FollowUpLine(person: person)
-                        NoteBox(person: person, focus: noteFocus, onSave: {})
-                        Brief(person: person)
-                        HistoryList(person: person)
-                    }
-                    .padding(.top, 36)
-                    .padding(.horizontal, max(28, min(56, (geometry.size.width - Metrics.readingWidth) / 2)))
-                    .padding(.bottom, 48)
-                    .frame(maxWidth: Metrics.readingWidth, alignment: .leading)
-                    .frame(maxWidth: .infinity)
+                    page(person, width: geometry.size.width)
+                } else if model.library.people.isEmpty {
+                    Spacer().frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     EmptyStateView(symbol: "person", title: "Choose someone",
                                    message: "Their notes and follow-ups will appear here.")
@@ -36,7 +31,42 @@ struct PersonPageView: View {
         .focusSection()
     }
 
-    private var noteFocus: Binding<Bool> {
-        Binding(get: { focus == .note }, set: { if $0 { focus = .note } else if focus == .note { focus = .list } })
+    private func page(_ person: Person, width: CGFloat) -> some View {
+        @Bindable var window = window
+        return ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 30) {
+                    if let onBack {
+                        Button(action: onBack) {
+                            HStack(spacing: 5) {
+                                Image(systemName: "chevron.left").font(.system(size: 12, weight: .semibold))
+                                Text("Today").font(.bodyText)
+                            }
+                            .foregroundStyle(Palette.action)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .keyboardShortcut("[", modifiers: .command)
+                        .accessibilityLabel("Back to Today")
+                    }
+                    PersonHeader(person: person)
+                    // A calendar left open must never change the next person.
+                    FollowUpLine(person: person).id(person.id)
+                    NoteBox(person: person, focus: $window.noteFocused, onLeave: { focus = onBack == nil ? .list : .person })
+                    Brief(person: person)
+                    HistoryList(person: person)
+                }
+                .padding(.top, 36)
+                .padding(.horizontal, max(28, min(56, (width - Metrics.readingWidth) / 2)))
+                .padding(.bottom, 48)
+                // With the space above the name, so that another person starts at the very top.
+                .id(Self.top)
+                .frame(maxWidth: Metrics.readingWidth, alignment: .leading)
+                .frame(maxWidth: .infinity)
+            }
+            .onChange(of: person.id) { _, _ in proxy.scrollTo(Self.top, anchor: .top) }
+        }
     }
+
+    private static let top = "top"
 }

@@ -12,23 +12,21 @@ public struct Backup: Equatable, Sendable {
         self.groups = groups
     }
 
-    /// Readable JSON with sorted keys, dates in ISO 8601 exact to the millisecond.
+    /// JSON with sorted keys, dates in ISO 8601 exact to the millisecond.
     public func data() throws -> Data {
-        return try RecordCoding.encoder.encode(Contents(format: "cram-backup", version: Self.formatVersion, created: created, people: people, groups: groups))
+        return try RecordCoding.encoder.encode(Contents(created: created, people: people, groups: groups))
     }
 
     public init(data: Data) throws {
-        guard let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
-              let format = object["format"] as? String, format == "cram-backup"
-        else { throw BackupError.notABackup }
-        guard let version = object["version"] as? Int else { throw BackupError.damaged }
-        guard version <= Self.formatVersion else { throw BackupError.newerVersion(version) }
-        let decoder = RecordCoding.decoder
         do {
-            let contents = try decoder.decode(Contents.self, from: data)
+            let contents = try RecordCoding.decoder.decode(Contents.self, from: data)
             self.init(created: contents.created, people: contents.people, groups: contents.groups)
+        } catch let error as BackupError {
+            throw error
         } catch {
-            throw BackupError.damaged
+            // A file that names our format but cannot be read is cut off or changed, not another kind of file.
+            let isOurs = data.range(of: Data(Contents.format.utf8)) != nil
+            throw isOurs ? BackupError.damaged : BackupError.notABackup
         }
     }
 
@@ -36,11 +34,22 @@ public struct Backup: Equatable, Sendable {
         "Cram backup \(day).crambackup"
     }
 
-    /// For the same id the later `modified` wins; on a tie what is there now stays.
+    /// For the same id the later `modified` wins; on a tie what is there now stays. A deleted
+    /// record comes back when the backup has it alive, and a live record is never deleted.
     /// A person that refers to a group that is in neither place loses the reference.
     public func merged(withPeople currentPeople: [Person], groups currentGroups: [PersonGroup]) -> (people: [Person], groups: [PersonGroup]) {
-        let peopleByID = Self.merging(people, with: currentPeople, id: \.id, modified: \.modified)
-        let groupsByID = Self.merging(groups, with: currentGroups, id: \.id, modified: \.modified)
+        merged(withPeople: currentPeople, groups: currentGroups, now: created)
+    }
+
+    func merged(
+        withPeople currentPeople: [Person], groups currentGroups: [PersonGroup], now: Date
+    ) -> (people: [Person], groups: [PersonGroup]) {
+        let peopleByID = Self.merging(
+            people, with: currentPeople, id: \.id, modified: \.modified, deleted: \.deleted, now: now
+        )
+        let groupsByID = Self.merging(
+            groups, with: currentGroups, id: \.id, modified: \.modified, deleted: \.deleted, now: now
+        )
         let groupIDs = Set(groupsByID.filter { $0.deleted == nil }.map(\.id))
         let mergedPeople = peopleByID.map { person -> Person in
             var person = person
@@ -52,16 +61,26 @@ public struct Backup: Equatable, Sendable {
     }
 
     private static func merging<T, ID: Hashable>(
-        _ incoming: [T], with current: [T], id: KeyPath<T, ID>, modified: KeyPath<T, Date>
+        _ incoming: [T], with current: [T], id: KeyPath<T, ID>,
+        modified: WritableKeyPath<T, Date>, deleted: KeyPath<T, Date?>, now: Date
     ) -> [T] {
         var result: [ID: T] = [:]
         for value in current { result[value[keyPath: id]] = value }
         for value in incoming {
             let key = value[keyPath: id]
-            if let existing = result[key] {
-                if value[keyPath: modified] > existing[keyPath: modified] { result[key] = value }
-            } else {
+            guard let existing = result[key] else {
                 result[key] = value
+                continue
+            }
+            switch (existing[keyPath: deleted], value[keyPath: deleted]) {
+            case (nil, nil):
+                if value[keyPath: modified] > existing[keyPath: modified] { result[key] = value }
+            case (.some, nil):
+                var restored = value
+                restored[keyPath: modified] = now
+                result[key] = restored
+            case (_, .some):
+                break
             }
         }
         return Array(result.values)
@@ -71,14 +90,42 @@ public struct Backup: Equatable, Sendable {
     private static let formatVersion = 2
 
     private struct Contents: Codable {
-        var format: String
-        var version: Int
+        static let format = "cram-backup"
+        var format = Self.format
+        var version = 2
         var created: Date
         var people: [Person]
         var groups: [PersonGroup]
+
+        init(created: Date, people: [Person], groups: [PersonGroup]) {
+            self.created = created
+            self.people = people
+            self.groups = groups
+        }
+
+        /// The version comes before the records, which a newer Cram may write in another way.
+        /// Version 1 still opens; a newer one is refused.
+        init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            guard (try? container.decode(String.self, forKey: .format)) == Self.format else { throw BackupError.notABackup }
+            let version = try container.decode(Int.self, forKey: .version)
+            guard version <= 2 else { throw BackupError.newerVersion(version) }
+            self.version = version
+            created = try container.decode(Date.self, forKey: .created)
+            people = try container.decode([Person].self, forKey: .people)
+            groups = try container.decode([PersonGroup].self, forKey: .groups)
+        }
     }
 }
 
-enum BackupError: Error, Equatable {
+public enum BackupError: LocalizedError, Equatable, Sendable {
     case notABackup, newerVersion(Int), damaged
+
+    public var errorDescription: String? {
+        switch self {
+        case .notABackup: "This file is not a Cram backup."
+        case .newerVersion: "This backup comes from a newer version of Cram. Update Cram, then try again."
+        case .damaged: "This backup is damaged and could not be read."
+        }
+    }
 }

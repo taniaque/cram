@@ -12,32 +12,59 @@ public struct Reminder: Identifiable, Hashable, Sendable {
 }
 
 public enum ReminderPlanner {
-    /// Days from `today` on, earliest first. `today` only counts while it is before `hour`.
+    /// Days from `today` on, earliest first, follow-ups and birthdays together; on one day the
+    /// follow-up comes first. `today` only counts while it is before `hour`.
     public static func plan(_ people: [Person], today: CalendarDay, currentHour: Int, hour: Int = 9, limit: Int = 60) -> [Reminder] {
         let due = people.compactMap { person -> (person: Person, day: CalendarDay)? in
             guard person.deleted == nil, let followUp = person.followUp else { return nil }
             return (person, followUp)
         }
-        var byDay: [CalendarDay: [Person]] = [:]
+        var followUps: [CalendarDay: [Person]] = [:]
         for entry in due where entry.day > today || (entry.day == today && currentHour < hour) {
-            byDay[entry.day, default: []].append(entry.person)
+            followUps[entry.day, default: []].append(entry.person)
         }
-        var reminders = byDay.keys.sorted().prefix(max(0, limit)).map { day in
-            reminder(for: byDay[day] ?? [], on: day, hour: hour)
+        var birthdays: [CalendarDay: [BirthdayEntry]] = [:]
+        for entry in Birthdays.all(people) {
+            let next = entry.birthday.next(from: today)
+            // An expected baby has no birthday yet, and the day of birth itself (age 0) neither.
+            if let age = entry.birthday.turning(on: next), age == 0 { continue }
+            if next > today || (next == today && currentHour < hour) {
+                birthdays[next, default: []].append(entry)
+            }
         }
-        if let first = reminders.first {
+        var reminders: [Reminder] = []
+        for day in Set(followUps.keys).union(birthdays.keys).sorted() {
+            if let waiting = followUps[day] {
+                reminders.append(reminder(for: waiting, on: day, hour: hour))
+            }
+            if let entries = birthdays[day] {
+                reminders.append(birthdayReminder(for: entries, on: day, hour: hour))
+            }
+        }
+        reminders = Array(reminders.prefix(max(0, limit)))
+        // The sentence about late people stays with the first follow-up reminder, never a birthday.
+        if let firstIndex = reminders.firstIndex(where: { $0.id.hasPrefix("followup-") }) {
+            let first = reminders[firstIndex]
             let lateCount = due.filter { entry in
                 entry.day < first.day && (entry.day < today || currentHour >= hour)
             }.count
             if lateCount > 0 {
                 let late = lateCount == 1 ? "1 other is late." : "\(lateCount) others are late."
                 let body = first.body.isEmpty ? late : first.body + " " + late
-                reminders[0] = Reminder(
+                reminders[firstIndex] = Reminder(
                     id: first.id, day: first.day, hour: first.hour,
                     title: first.title, body: body, people: first.people)
             }
         }
         return reminders
+    }
+
+    /// Any follow-up or birthday among the living; stops at the first.
+    public static func hasSomethingToRemember(_ people: [Person]) -> Bool {
+        if people.contains(where: { $0.deleted == nil && ($0.followUp != nil || $0.birthday != nil) }) {
+            return true
+        }
+        return !Birthdays.all(people).isEmpty
     }
 
     private static func reminder(for people: [Person], on day: CalendarDay, hour: Int) -> Reminder {
@@ -63,6 +90,40 @@ public enum ReminderPlanner {
         return Reminder(
             id: "followup-\(day)", day: day, hour: hour, title: title, body: body,
             people: sorted.map(\.id))
+    }
+
+    /// One notification per day for birthdays too, with only the next birthday of each entry.
+    private static func birthdayReminder(for entries: [BirthdayEntry], on day: CalendarDay, hour: Int) -> Reminder {
+        let sorted = entries.sorted { Text.compare($0.name, $1.name) == .orderedAscending }
+        let title: String
+        if sorted.count == 1 {
+            title = Birthdays.title(sorted[0], on: day)
+        } else if sorted.count == 2 {
+            title = "\(firstName(sorted[0].name)) and \(firstName(sorted[1].name)) have birthdays today"
+        } else {
+            let others = sorted.count - 2
+            let tail = others == 1 ? "1 other" : "\(others) others"
+            title = "\(firstName(sorted[0].name)), \(firstName(sorted[1].name)) and \(tail) have birthdays today"
+        }
+        let body: String
+        if sorted.count == 1, let only = sorted.first {
+            body = birthdayBody(only)
+        } else {
+            let names = sorted.map(\.name)
+            let shown = names.prefix(5).joined(separator: ", ")
+            body = names.count > 5 ? "\(shown) and \(names.count - 5) more" : shown
+        }
+        return Reminder(
+            id: "birthday-\(day)", day: day, hour: hour, title: title, body: body,
+            people: sorted.map { $0.person.id })
+    }
+
+    private static func birthdayBody(_ entry: BirthdayEntry) -> String {
+        entry.member == nil ? soloBody(entry.person) : Birthdays.memberDetail(entry) + "."
+    }
+
+    private static func firstName(_ name: String) -> String {
+        name.split(whereSeparator: \.isWhitespace).first.map(String.init) ?? name
     }
 
     /// Only the role and organisation. A reminder can be read on a locked screen, so it never

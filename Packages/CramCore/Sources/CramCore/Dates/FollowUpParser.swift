@@ -3,35 +3,97 @@ import Foundation
 public struct FollowUpMatch: Equatable, Sendable {
     public let day: CalendarDay
     public let range: Range<String.Index>
+    /// The words understood as a date. Whoever ignores them ignores them wherever they stand in the
+    /// note, until they change.
+    public let phrase: String
+
+    init(day: CalendarDay, range: Range<String.Index>, in text: String) {
+        self.day = day
+        self.range = range
+        phrase = String(text[range])
+    }
 }
 
 public enum FollowUpParser {
     public static func parse(_ text: String, today: CalendarDay) -> FollowUpMatch? {
         guard (1...9999).contains(today.year) else { return nil }
-        if let (_, candidate) = cuedCandidate(in: text) {
-            guard let candidate, let day = candidate.day(today), day > today else { return nil }
-            return FollowUpMatch(day: day, range: candidate.range)
+        if let (cue, candidate) = cuedCandidate(in: text) {
+            guard let candidate, !isRefusal(cue: cue, candidate: candidate, in: text),
+                  let day = candidate.day(today), day > today else { return nil }
+            return FollowUpMatch(day: day, range: candidate.range, in: text)
         }
         guard let candidate = uncuedCandidate(in: text),
               let day = candidate.day(today), day > today else { return nil }
-        return FollowUpMatch(day: day, range: candidate.range)
+        return FollowUpMatch(day: day, range: candidate.range, in: text)
     }
 
     internal static func withoutFollowUp(_ text: String) -> String {
         guard let (cue, candidate) = cuedCandidate(in: text) else { return text }
         var result = text
-        result.removeSubrange(cue.lowerBound..<(candidate?.range.upperBound ?? cue.upperBound))
+        let lower = candidate.map { min(cue.lowerBound, $0.range.lowerBound) } ?? cue.lowerBound
+        let upper = candidate.map { max(cue.upperBound, $0.range.upperBound) } ?? cue.upperBound
+        result.removeSubrange(lower..<upper)
         return result
     }
 
     /// The last cue in the text and the first date phrase after it in the same sentence.
+    /// An opening date before the cue is used only when no date follows it.
     private static func cuedCandidate(in text: String) -> (cue: Range<String.Index>, candidate: Candidate?)? {
         guard let cue = cues(in: text).last else { return nil }
         let sentenceEnd = text.sentenceEnd(after: cue.upperBound)
-        let candidate = candidates(in: text).first(where: {
+        let allCandidates = candidates(in: text)
+        if let candidate = allCandidates.first(where: {
             $0.range.lowerBound >= cue.upperBound && $0.range.upperBound <= sentenceEnd
-        })
+        }) {
+            return (cue, candidate)
+        }
+        guard !isPastCue(cue, in: text) else { return (cue, nil) }
+        let candidate = allCandidates.first {
+            $0.range.upperBound <= cue.lowerBound
+                && isOpeningDate($0, before: cue, in: text)
+        }
         return (cue, candidate)
+    }
+
+    private static func isOpeningDate(_ candidate: Candidate, before cue: Range<String.Index>, in text: String) -> Bool {
+        let start = text.sentenceStart(before: candidate.range.lowerBound)
+        guard text[start..<candidate.range.lowerBound].allSatisfy(\.isWhitespace) else { return false }
+        return isDateSeparator(text[candidate.range.upperBound..<cue.lowerBound])
+    }
+
+    private static func isDateSeparator(_ text: Substring) -> Bool {
+        let trimmed = text.trimmingCharacters(in: .whitespaces)
+        return trimmed.isEmpty || trimmed == ","
+    }
+
+    private static func isPastCue(_ cue: Range<String.Index>, in text: String) -> Bool {
+        let rest = text[cue.upperBound..<text.sentenceEnd(after: cue.upperBound)]
+        guard let first = rest.split(whereSeparator: \.isWhitespace).first else { return false }
+        return ["went", "was", "were", "happened"].contains(first.lowercased())
+    }
+
+    private static func isRefusal(cue: Range<String.Index>, candidate: Candidate, in text: String) -> Bool {
+        let start = text.sentenceStart(before: cue.lowerBound)
+        var words = text[start..<cue.lowerBound].lowercased()
+            .split(whereSeparator: \.isWhitespace).map(String.init)
+        while let last = words.last, cueWords.contains(last) { words.removeLast() }
+        if hasRefusalSuffix(words) { return true }
+        guard candidate.range.lowerBound >= cue.upperBound else { return false }
+        let between = text[cue.upperBound..<candidate.range.lowerBound].lowercased()
+            .split(whereSeparator: \.isWhitespace).map(String.init)
+        return between == ["not"] || between == ["never"]
+    }
+
+    private static let cueWords: Set<String> = [
+        "follow", "up", "followup", "follow-up", "remind", "me", "check", "in", "back",
+        "catch", "ping", "call", "get", "talk", "speak", "circle", "touch", "base",
+        "reconnect", "chase", "nudge", "f/u", "fu", "again"
+    ]
+
+    private static func hasRefusalSuffix(_ words: [String]) -> Bool {
+        guard let last = words.last else { return false }
+        return ["not", "never", "cannot", "no"].contains(last) || last.hasSuffix("n't") || last.hasSuffix("n’t")
+            || words.suffix(3) == ["no", "need", "to"]
     }
 
     /// Uncued text only sets a date when it ends in a relative phrase, such as "in 2 weeks".
@@ -76,15 +138,17 @@ public enum FollowUpParser {
         case marker(String, target: String)
     }
 
-    private static let month = #"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)"#
-    private static let amount = #"(?:[1-9][0-9]{0,2}-[1-9][0-9]{0,2}|[1-9][0-9]{0,2}|an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|a[ \t]+couple[ \t]+of|couple[ \t]+of|a[ \t]+few)"#
-    private static let unit = #"(?:months?|years?|weeks?|days?|mths?|wks?|mth|wk|[dwmy])"#
-    private static let cueRegex = try! NSRegularExpression(pattern: #"(?<![\p{L}\p{N}])(?:follow[ \t-]?up|remind[ \t]+me|check[ \t]+in|check[ \t]+back|catch[ \t]+up|ping|call[ \t]+back|get[ \t]+back|talk[ \t]+again|speak[ \t]+again|circle[ \t]+back|touch[ \t]+base|reconnect|chase|nudge|f/u|fu|again)(?![\p{L}\p{N}])"#, options: [.caseInsensitive])
+    // [^\S\r\n] is any space, also a no-break one, but no line break: a date never runs on into the next line.
+    // A single "m" or "y" can be money or metres, so it counts only where the phrase plainly ends.
+    private static let month = #"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?"#
+    private static let amount = #"(?:[1-9][0-9]{0,2}-[1-9][0-9]{0,2}|[1-9][0-9]{0,2}|an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|a[^\S\r\n]+couple(?:[^\S\r\n]+of)?|couple(?:[^\S\r\n]+of)?|a[^\S\r\n]+few)"#
+    private static let unit = #"(?:months?|years?|weeks?|days?|mths?|wks?|mth|wk|[dw]|[my](?=\s*(?:$|[\p{P}\r\n]|(?:about|after|and|at|for|from|if|on|or|please|then|time|to|when|with)\b)))"#
+    private static let cueRegex = try! NSRegularExpression(pattern: #"(?<![\p{L}\p{N}])(?:follow(?:[^\S\r\n]|-)*up|remind[^\S\r\n]+me|check[^\S\r\n]+in|check[^\S\r\n]+back|catch[^\S\r\n]+up|ping|call[^\S\r\n]+back|get[^\S\r\n]+back|talk[^\S\r\n]+again|speak[^\S\r\n]+again|circle[^\S\r\n]+back|touch[^\S\r\n]+base|reconnect|chase|nudge|f/u|fu|again)(?![\p{L}\p{N}-])"#, options: [.caseInsensitive])
     private static let relativeRegex = try! NSRegularExpression(pattern:
-        #"(?<![\p{L}\p{N}])(?:tomorrow|next[ \t]+(?:week|month|year)|the[ \t]+week[ \t]+after[ \t]+next|in[ \t]+a[ \t]+fortnight|in[ \t]+half[ \t]+a[ \t]+year|in[ \t]+"# + amount + #"[ \t]*"# + unit + #"(?:'s?)?[ \t]+time|in[ \t]+"# + amount + #"[ \t]*"# + unit + #"|"# + amount + #"[ \t]+"# + unit + #"[ \t]+from[ \t]+now)(?![\p{L}\p{N}])"#, options: [.caseInsensitive])
-    private static let weekdayRegex = try! NSRegularExpression(pattern: #"(?<![\p{L}\p{N}])(?:(?:on|next|this)[ \t]+)?(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Mon|Tues?|Wed|Thurs?|Fri|Sat|Sun)(?![\p{L}\p{N}])"#, options: [.caseInsensitive])
-    private static let absoluteRegex = try! NSRegularExpression(pattern: #"(?<![\p{L}\p{N}])(?:(?:on[ \t]+)?(?:(?:[0-9]{1,2})(?:st|nd|rd|th)?[ \t]+(?:of[ \t]+)?"# + month + #"(?:[ \t]*,?[ \t]+[0-9]{4})?|"# + month + #"[ \t]+(?:[0-9]{1,2})(?:st|nd|rd|th)?(?:[ \t]*,?[ \t]+[0-9]{4})?|[0-9]{4}-[0-9]{2}-[0-9]{2}))(?![\p{L}\p{N}])"#, options: [.caseInsensitive])
-    private static let markerRegex = try! NSRegularExpression(pattern: #"(?<![\p{L}\p{N}])(end|start|beginning|early|mid|middle)[ \t-]*(?:of[ \t]+)?(the[ \t]+month|next[ \t]+month|the[ \t]+year|"# + month + #")(?![\p{L}\p{N}])"#, options: [.caseInsensitive])
+        #"(?<![\p{L}\p{N}])(?:tomorrow|next[^\S\r\n]+(?:week|month|year)|the[^\S\r\n]+week[^\S\r\n]+after[^\S\r\n]+next|in[^\S\r\n]+a[^\S\r\n]+fortnight|in[^\S\r\n]+half[^\S\r\n]+a[^\S\r\n]+year|in[^\S\r\n]+"# + amount + #"[^\S\r\n]*"# + unit + #"(?:'s?)?[^\S\r\n]+time|in[^\S\r\n]+"# + amount + #"[^\S\r\n]*"# + unit + #"|"# + amount + #"[^\S\r\n]+"# + unit + #"[^\S\r\n]+from[^\S\r\n]+now)(?![\p{L}\p{N}])"#, options: [.caseInsensitive])
+    private static let weekdayRegex = try! NSRegularExpression(pattern: #"(?<![\p{L}\p{N}])(?:(?:on|next|this)[^\S\r\n]+)?(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Mon|Tues?|Wed|Thurs?|Fri|Sat|Sun)(?![\p{L}\p{N}])"#, options: [.caseInsensitive])
+    private static let absoluteRegex = try! NSRegularExpression(pattern: #"(?<![\p{L}\p{N}])(?:(?:on[^\S\r\n]+)?(?:(?:[0-9]{1,2})(?:st|nd|rd|th)?[^\S\r\n]+(?:of[^\S\r\n]+)?"# + month + #"(?:[^\S\r\n]*,?[^\S\r\n]+[0-9]{4})?|"# + month + #"[^\S\r\n]+(?:[0-9]{1,2})(?:st|nd|rd|th)?(?:[^\S\r\n]*,?[^\S\r\n]+[0-9]{4})?|[0-9]{4}-[0-9]{2}-[0-9]{2}|[0-9]{1,2}[./][0-9]{1,2}[./][0-9]{4}|[0-9]{4}[./][0-9]{1,2}[./][0-9]{1,2}))(?![\p{L}\p{N}])"#, options: [.caseInsensitive])
+    private static let markerRegex = try! NSRegularExpression(pattern: #"(?<![\p{L}\p{N}])(?:(end|start|beginning|early|mid|middle)(?:[^\S\r\n]|-)*(?:of[^\S\r\n]+)?(the[^\S\r\n]+month|next[^\S\r\n]+month|the[^\S\r\n]+year|next[^\S\r\n]+"# + month + #"|"# + month + #")|(eom|eow|eoy))(?![\p{L}\p{N}])"#, options: [.caseInsensitive])
     private static let unitAtEndRegex = try! NSRegularExpression(pattern: #"(months?|years?|weeks?|days?|mths?|wks?|mth|wk|[dwmy])$"#, options: [.caseInsensitive])
 
     private static let weekdayNumbers = ["sunday": 1, "monday": 2, "tuesday": 3, "wednesday": 4,
@@ -94,7 +158,8 @@ public enum FollowUpParser {
     private static let numberWords = ["a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4,
                                      "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
                                      "ten": 10, "eleven": 11, "twelve": 12,
-                                     "a couple of": 2, "couple of": 2, "a few": 3]
+                                     "a couple": 2, "a couple of": 2, "couple": 2,
+                                     "couple of": 2, "a few": 3]
     private static let monthNumbers = ["jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6,
                                       "jul": 7, "aug": 8, "sep": 9, "oct": 10, "nov": 11, "dec": 12]
 
@@ -120,14 +185,38 @@ public enum FollowUpParser {
             result.append(Candidate(range: range, phrase: .absolute(String(text[range]))))
         }
         for match in matches(markerRegex, in: text) {
-            guard let range = Range(match.range, in: text),
-                  let markerRange = Range(match.range(at: 1), in: text),
+            guard let range = Range(match.range, in: text) else { continue }
+            if let shortRange = Range(match.range(at: 3), in: text) {
+                let target: String
+                switch text[shortRange].lowercased() {
+                case "eom": target = "the month"
+                case "eow": target = "eow"
+                default: target = "the year"
+                }
+                result.append(Candidate(range: range, phrase: .marker("end", target: target)))
+                continue
+            }
+            guard let markerRange = Range(match.range(at: 1), in: text),
                   let targetRange = Range(match.range(at: 2), in: text) else { continue }
             let marker = text[markerRange].lowercased()
             let target = text[targetRange].lowercased().split(whereSeparator: \.isWhitespace).joined(separator: " ")
             result.append(Candidate(range: range, phrase: .marker(marker, target: target)))
         }
-        return result.sorted { $0.range.lowerBound < $1.range.lowerBound }
+        var combined = result
+        for candidate in result {
+            guard case .weekday = candidate.phrase,
+                  let date = result.first(where: { other in
+                      guard case .absolute = other.phrase else { return false }
+                      return other.range.lowerBound >= candidate.range.upperBound
+                          && isDateSeparator(text[candidate.range.upperBound..<other.range.lowerBound])
+                  }) else { continue }
+            let range = candidate.range.lowerBound..<date.range.upperBound
+            combined.removeAll {
+                $0.range.lowerBound == candidate.range.lowerBound || $0.range.lowerBound == date.range.lowerBound
+            }
+            combined.append(Candidate(range: range, phrase: .absolute(String(text[range]))))
+        }
+        return combined.sorted { $0.range.lowerBound < $1.range.lowerBound }
     }
 
     /// "tomorrow", "next week", "in 2 weeks", "in a couple of days" and the like.
@@ -183,9 +272,27 @@ public enum FollowUpParser {
 
     /// "14 March", "March 14, 2027", "2027-03-14". Without a year, the next occurrence after today.
     private static func absoluteDay(_ phrase: String, today: CalendarDay) -> CalendarDay? {
-        let phrase = phrase.lowercased()
+        var phrase = phrase.lowercased()
+        if phrase.hasPrefix("on ") { phrase = String(phrase.dropFirst(3)) }
         if let day = CalendarDay(phrase.split(whereSeparator: \.isWhitespace).last.map(String.init) ?? "") {
             return day
+        }
+        let numericParts = (phrase.split(whereSeparator: \.isWhitespace).last ?? "")
+            .split(whereSeparator: { $0 == "/" || $0 == "." }).map(String.init)
+        if numericParts.count == 3, let first = Int(numericParts[0]),
+           let second = Int(numericParts[1]), let third = Int(numericParts[2]) {
+            if numericParts[0].count == 4 {
+                return CalendarDay(year: first, month: second, day: third)
+            }
+            let month: Int, day: Int
+            if first > 12, second <= 12 {
+                day = first; month = second
+            } else if second > 12, first <= 12 {
+                day = second; month = first
+            } else {
+                return nil
+            }
+            return CalendarDay(year: third, month: month, day: day)
         }
         let words = phrase.split(whereSeparator: \.isWhitespace).map(String.init)
         var month = 0, day = 0, year: Int?
@@ -212,7 +319,8 @@ public enum FollowUpParser {
         case "mid", "middle": part = 15
         default: part = 1
         }
-        if target == "the year" {
+        if target == "the year" || target == "eow" {
+            if target == "eow" { return weekdayDay(6, today: today) }
             if part == 15 { return nil }
             let month = part == 1 ? 1 : 12
             let day = part == 1 ? 1 : 31
@@ -221,7 +329,11 @@ public enum FollowUpParser {
         let offset: Int
         if target == "the month" { offset = 0 }
         else if target == "next month" { offset = 1 }
-        else if let month = monthNumbers[String(target.prefix(3))] {
+        else if target.hasPrefix("next "), let month = monthNumbers[String(target.dropFirst(5).prefix(3))] {
+            return part == -1
+                ? nextLastDay(ofMonth: month, after: today)
+                : next(month: month, day: part, after: today)
+        } else if let month = monthNumbers[String(target.prefix(3))] {
             return part == -1
                 ? nextLastDay(ofMonth: month, after: today)
                 : next(month: month, day: part, after: today)
@@ -272,7 +384,39 @@ public enum FollowUpParser {
 
 private extension String {
     func sentenceEnd(after start: Index) -> Index {
-        guard let index = rangeOfCharacter(from: CharacterSet(charactersIn: ".!?\r\n"), range: start..<endIndex)?.lowerBound else { return endIndex }
+        guard let index = indices.first(where: { $0 >= start && isSentenceBreak(at: $0) }) else { return endIndex }
         return self.index(after: index)
+    }
+
+    func sentenceStart(before end: Index) -> Index {
+        var start = startIndex
+        for index in indices where index < end && isSentenceBreak(at: index) {
+            start = self.index(after: index)
+        }
+        return start
+    }
+
+    private func isSentenceBreak(at index: Index) -> Bool {
+        let character = self[index]
+        if character == "\r" || character == "\n" || character == "!" || character == "?" { return true }
+        guard character == "." else { return false }
+        let next = self.index(after: index)
+        if index > startIndex, next < endIndex, self[self.index(before: index)].isNumber, self[next].isNumber {
+            return false
+        }
+        var wordStart = index
+        while wordStart > startIndex {
+            let previous = self.index(before: wordStart)
+            guard self[previous].isLetter else { break }
+            wordStart = previous
+        }
+        let word = self[wordStart..<index].lowercased()
+        let shortMonths: Set<String> = ["jan", "feb", "mar", "apr", "jun", "jul", "aug", "sep", "sept", "oct", "nov", "dec"]
+        if shortMonths.contains(word) {
+            var following = next
+            while following < endIndex, self[following].isWhitespace { following = self.index(after: following) }
+            return !(following < endIndex && self[following].isNumber)
+        }
+        return true
     }
 }

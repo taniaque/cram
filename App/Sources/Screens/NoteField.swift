@@ -1,3 +1,4 @@
+import Accessibility
 import AppKit
 import CramCore
 import SwiftUI
@@ -9,14 +10,15 @@ struct NoteField: View {
     var label = "Note"
     /// The person the text belongs to, so each one keeps its own typing undo. Nil shares one stack.
     var undoKey: Person.ID?
+    /// The date the owner chose to ignore, so it no longer stands out.
+    var ignoredPhrase: String?
+    var onEscape: () -> Void = {}
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            GrowingTextView(text: $text, isFocused: isFocused, undoKey: undoKey)
-                .frame(minHeight: 56, maxHeight: 190)
-                .font(.note)
-                .foregroundStyle(Palette.ink)
-                .accessibilityLabel(label)
+            GrowingTextView(text: $text, isFocused: isFocused, label: label, undoKey: undoKey,
+                            ignoredPhrase: ignoredPhrase, onEscape: onEscape)
+                .frame(minHeight: 56, maxHeight: 190, alignment: .top)
             if text.isEmpty {
                 Text(placeholder)
                     .font(.note)
@@ -32,7 +34,11 @@ struct NoteField: View {
 private struct GrowingTextView: NSViewRepresentable {
     @Binding var text: String
     @Binding var isFocused: Bool
+    var label: String
     var undoKey: Person.ID?
+    var ignoredPhrase: String?
+    var onEscape: () -> Void
+    @Environment(AppModel.self) private var model
 
     func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
 
@@ -64,6 +70,7 @@ private struct GrowingTextView: NSViewRepresentable {
         editor.onFocusChange = { [weak coordinator = context.coordinator] focused in
             coordinator?.parent.isFocused = focused
         }
+        editor.onEscape = { [weak coordinator = context.coordinator] in coordinator?.parent.onEscape() }
 
         scrollView.documentView = editor
         container.scrollView = scrollView
@@ -78,13 +85,18 @@ private struct GrowingTextView: NSViewRepresentable {
         let switched = coordinator.parent.undoKey != undoKey
         coordinator.parent = self
         container.setFocus(isFocused)
-        guard let editor = container.textView, editor.string != text else { return }
-        // Never assign over typing still on the stack: the next Command-Z would replay stale ranges.
-        // A set within the same person (a saved note) clears it; a switch keeps each person's own stack.
-        if !switched { coordinator.stack.removeAllActions() }
-        editor.string = text
-        container.invalidateIntrinsicContentSize()
-        container.needsLayout = true
+        guard let editor = container.textView else { return }
+        // A label from SwiftUI would stay on the container, which VoiceOver never visits.
+        editor.setAccessibilityLabel(label)
+        if editor.string != text {
+            // Never assign over typing still on the stack: the next Command-Z would replay stale ranges.
+            // A set within the same person (a saved note) clears it; a switch keeps each person's own stack.
+            if !switched { coordinator.stack.removeAllActions() }
+            editor.string = text
+            container.invalidateIntrinsicContentSize()
+            container.needsLayout = true
+        }
+        showFollowUp(in: editor)
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: EditorContainer, context: Context) -> CGSize? {
@@ -92,9 +104,22 @@ private struct GrowingTextView: NSViewRepresentable {
         return CGSize(width: width, height: min(190, nsView.measuredHeight(for: width)))
     }
 
+    /// The words understood as a date turn blue while they are written. The text itself stays plain.
+    private func showFollowUp(in editor: NSTextView) {
+        let whole = NSRange(location: 0, length: editor.string.utf16.count)
+        editor.layoutManager?.removeTemporaryAttribute(.foregroundColor, forCharacterRange: whole)
+        guard let match = FollowUpParser.parse(editor.string, today: model.today),
+              match.phrase != ignoredPhrase else { return }
+        editor.layoutManager?.addTemporaryAttributes(
+            [.foregroundColor: NSColor(Palette.action)], forCharacterRange: NSRange(match.range, in: editor.string)
+        )
+    }
+
     static func dismantleNSView(_ container: EditorContainer, coordinator: Coordinator) {
         container.textView?.delegate = nil
-        container.textView?.onFocusChange = nil
+        let editor = container.textView as? FocusReportingTextView
+        editor?.onFocusChange = nil
+        editor?.onEscape = nil
     }
 
     final class Coordinator: NSObject, NSTextViewDelegate {
@@ -121,12 +146,21 @@ private struct GrowingTextView: NSViewRepresentable {
             container?.needsLayout = true
         }
 
+        /// A note does not begin with a space, as when the name before it was "Amina: ".
+        func textView(_ view: NSTextView, shouldChangeTextIn range: NSRange, replacementString new: String?) -> Bool {
+            !(new == " " && view.string.isEmpty)
+        }
+
         func undoManager(for view: NSTextView) -> UndoManager? { stack }
     }
 }
 
 private final class FocusReportingTextView: NSTextView {
     var onFocusChange: ((Bool) -> Void)?
+    var onEscape: (() -> Void)?
+
+    /// Escape in a text view would offer to complete the word; here it leaves the note.
+    override func cancelOperation(_ sender: Any?) { onEscape?() }
 
     override func becomeFirstResponder() -> Bool {
         guard super.becomeFirstResponder() else { return false }
@@ -168,7 +202,7 @@ private final class EditorContainer: NSView {
     override func layout() {
         super.layout()
         scrollView?.frame = bounds
-        textView?.frame = NSSize(width: bounds.width, height: measuredHeight(for: bounds.width))
+        textView?.frame.size = NSSize(width: bounds.width, height: measuredHeight(for: bounds.width))
         if lastWidth != bounds.width {
             lastWidth = bounds.width
             invalidateIntrinsicContentSize()
@@ -181,10 +215,14 @@ private final class EditorContainer: NSView {
     }
 
     func setFocus(_ value: Bool) {
+        // Only a new wish counts. Otherwise a redraw in the moment after a click would take the click back.
+        guard value != focusRequested else { return }
         focusRequested = value
         guard let window, value != (window.firstResponder === textView) else { return }
         if value {
             window.makeFirstResponder(textView)
+            // Only when the keyboard brings the focus; a click keeps the place that was clicked.
+            textView?.setSelectedRange(NSRange(location: textView?.string.utf16.count ?? 0, length: 0))
         } else {
             window.makeFirstResponder(nil)
         }
@@ -195,22 +233,31 @@ struct FollowUpHint: View {
     @Environment(AppModel.self) private var model
     let text: String
     var notice: String?
-
-    private var match: FollowUpMatch? { FollowUpParser.parse(text, today: model.today) }
-    private var message: String {
-        if let notice { return notice }
-        if let day = match?.day {
-            return "Follow up on \(DueText.date(day, today: model.today, locale: Locale(identifier: "en_GB")))"
-        }
-        return "Add “in 2 weeks” to set a follow-up"
-    }
+    @Binding var ignoredPhrase: String?
 
     var body: some View {
-        Text(message)
-            .font(.small)
-            .foregroundStyle(notice == nil && match != nil ? Palette.action : Palette.secondary)
-            .fixedSize(horizontal: false, vertical: true)
-            .modifier(LiveAnnouncement(message: message))
+        let match = notice == nil ? FollowUpParser.parse(text, today: model.today) : nil
+        let ignored = match != nil && match?.phrase == ignoredPhrase
+        let message = notice ?? (ignored ? "No follow-up from this note" : words(for: match))
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text(message)
+                .font(.small)
+                .foregroundStyle(match != nil && !ignored ? Palette.action : Palette.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .modifier(LiveAnnouncement(message: message))
+            if let match {
+                Button(ignored ? "Use it" : "Ignore") { ignoredPhrase = ignored ? nil : match.phrase }
+                    .buttonStyle(.plain)
+                    .font(.small)
+                    .foregroundStyle(Palette.secondary)
+                    .accessibilityLabel(ignored ? "Use this date" : "Ignore this date")
+            }
+        }
+    }
+
+    private func words(for match: FollowUpMatch?) -> String {
+        guard let match else { return "Add “in 2 weeks” to set a follow-up" }
+        return "Follow up on \(DueText.dateWithWeekday(match.day, today: model.today))"
     }
 }
 
@@ -219,7 +266,7 @@ private struct LiveAnnouncement: ViewModifier {
 
     func body(content: Content) -> some View {
         content.onChange(of: message) { _, new in
-            AccessibilityNotification.Announcement(new).perform()
+            AccessibilityNotification.Announcement(new).post()
         }
     }
 }

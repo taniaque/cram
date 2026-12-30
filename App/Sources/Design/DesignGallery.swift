@@ -124,7 +124,7 @@ struct DesignGallery: View {
             HStack(spacing: 12) {
                 ForEach(people, id: \.0) { name, colour in
                     VStack(spacing: 6) {
-                        PersonCircle(initials: Initials.from(name), colour: colour, size: Metrics.circleLarge)
+                        InitialsCircle(initials: Initials.from(name), colour: colour, size: Metrics.circleLarge)
                         Text(name).font(.small).foregroundStyle(Palette.ink)
                     }
                 }
@@ -132,7 +132,7 @@ struct DesignGallery: View {
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 14) {
                 ForEach(people, id: \.0) { name, colour in
                     HStack(spacing: 8) {
-                        PersonCircle(initials: Initials.from(name), colour: colour, size: Metrics.circleSmall)
+                        InitialsCircle(initials: Initials.from(name), colour: colour, size: Metrics.circleSmall)
                         Text(name).font(.bodyText).foregroundStyle(Palette.ink)
                     }
                 }
@@ -174,7 +174,7 @@ struct DesignGallery: View {
     private var buttons: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 16) {
-                Button("Mark as done") {}
+                Button("Got in touch") {}
                     .buttonStyle(DoneButtonStyle())
                 Button("Send email") {}
                     .buttonStyle(ActionButtonStyle())
@@ -182,7 +182,7 @@ struct DesignGallery: View {
                     .buttonStyle(PillButtonStyle())
             }
             HStack(spacing: 16) {
-                Button("Disabled done") {}
+                Button("Disabled in touch") {}
                     .buttonStyle(DoneButtonStyle())
                     .disabled(true)
                 Button("Disabled action") {}

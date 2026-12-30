@@ -24,20 +24,46 @@ jobs:
   mac:
     name: Mac app
     needs: core
-    runs-on: macos-26-intel # the queue for the ARM runners is long; the app is built for both
+    # Either kind of Mac builds the app for both. Two of them, as the queue for one is often long.
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-26, macos-26-intel]
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      # Homebrew builds XcodeGen from source on Intel, which takes ten minutes, so it is kept between builds.
+      - uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        id: xcodegen
+        with:
+          path: ~/xcodegen
+          key: xcodegen-1-${{ matrix.runner }}
+      - if: steps.xcodegen.outputs.cache-hit != 'true'
+        run: brew install --quiet xcodegen && mkdir -p ~/xcodegen && cp -R "$(brew --prefix xcodegen)/." ~/xcodegen/
+      - uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+        if: steps.xcodegen.outputs.cache-hit != 'true'
+        with:
+          path: ~/xcodegen
+          key: xcodegen-1-${{ matrix.runner }}
       - run: scripts/build-mac.sh
+      - run: mv out/Cram.zip "out/Cram-${{ matrix.runner }}.zip"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          path: out/Cram.zip
+          path: out/Cram-${{ matrix.runner }}.zip
           archive: false
           if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
-          name: screenshots
+          name: screenshots-${{ matrix.runner }}
           path: out/screenshots
+      - run: scripts/test-mac.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: failures-${{ matrix.runner }}
+          path: out/failures
+          if-no-files-found: ignore

@@ -1,0 +1,463 @@
+import XCTest
+
+/// Uses the real app with made-up people, by keyboard and mouse, as its owner does.
+@MainActor
+final class CramUITests: XCTestCase {
+    private let app = XCUIApplication()
+    private let coffee = "Coffee, wants the term sheet. Follow up in 2 weeks"
+    private let promise = "Send the repayment figures and a note on the currency hedge."
+
+    override func setUp() async throws {
+        continueAfterFailure = false
+        app.launchArguments = ["--sample"]
+        app.launch()
+        see("list-title", "The main window did not open")
+    }
+
+    override func tearDown() async throws {
+        if testRun?.hasSucceeded == false {
+            keep(XCTAttachment(screenshot: XCUIScreen.main.screenshot()), "screen")
+            keep(XCTAttachment(string: app.debugDescription), "elements")
+        }
+        app.terminate()
+    }
+
+    func testTypingSearchesReturnOpensAndEscapeEndsIt() {
+        app.typeKey("b", modifierFlags: [])
+        app.typeKey("a", modifierFlags: [])
+        value(search, "ba")
+        title("Search")
+        see(row("Amina Okello"))
+        gone(row("Mei Tanaka"))
+
+        // Nobody was chosen, so Today is back.
+        app.typeKey(.escape, modifierFlags: [])
+        title("Wednesday 30 December")
+        see(row("Mei Tanaka"))
+
+        app.typeKey("b", modifierFlags: [])
+        app.typeKey("a", modifierFlags: [])
+        value(search, "ba")
+        app.typeKey(.return, modifierFlags: [])
+        selected(row("Amina Okello"))
+        app.typeKey(.downArrow, modifierFlags: [])
+        selected(row("Rafael Costa"))
+        app.typeKey(.escape, modifierFlags: [])
+        value(search, "")
+        title("Everyone")
+        selected(row("Rafael Costa"))
+    }
+
+    func testFindSomeoneFromToday() {
+        app.typeKey("f", modifierFlags: .command)
+        title("Everyone")
+        app.typeText("mei")
+        value(search, "mei")
+        app.typeKey(.escape, modifierFlags: [])
+        title("Wednesday 30 December")
+    }
+
+    func testANoteSavedOnTodayMovesThePersonToInTouchToday() {
+        value(sidebar("Today"), "3 people")
+        row("Amina Okello").click()
+        see(note)
+        app.typeText(coffee)
+        value(note, coffee)
+        see("Follow up on Wednesday 13 January")
+
+        app.typeKey(.return, modifierFlags: .command)
+        // She is gone from "Talk to" and stands under "In touch today".
+        value(sidebar("Today"), "2 people")
+        see(done("Amina Okello"))
+        app.typeKey("z", modifierFlags: .command)
+        value(sidebar("Today"), "3 people")
+        gone(done("Amina Okello"))
+        see(row("Amina Okello"))
+    }
+
+    func testTheGotInTouchButtonLogsAPerson() {
+        app.buttons["Got in touch with Amina Okello"].firstMatch.click()
+        value(sidebar("Today"), "2 people")
+        see(done("Amina Okello"))
+        see("Saved. Next follow-up 30 Jan")
+    }
+
+    func testACardOpensTheFullProfile() {
+        let birthday = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Leo turns 2'")).firstMatch
+        see(birthday)
+        if !app.windows["main"].frame.contains(birthday.frame) {
+            app.windows["main"].scrollViews.element(boundBy: 1).scroll(byDeltaX: 0, deltaY: -500)
+        }
+        birthday.click()
+        inPopover("Open full profile").click()
+        see("Back to Today")
+        see("What happened with Amina?")
+        app.typeKey(.escape, modifierFlags: [])
+        title("Wednesday 30 December")
+    }
+
+    func testAnIgnoredDateIsNotUsed() {
+        row("Amina Okello").click()
+        see(note)
+        app.typeText(coffee)
+        element("Ignore this date").click()
+        see("No follow-up from this note")
+        element("Save").click()
+        gone(element("Follow up on Wednesday 13 January"))
+
+        app.typeKey("3", modifierFlags: .command)
+        title("Everyone")
+        row("Amina Okello").click()
+        scrollToHistory()
+        see(coffee)
+    }
+
+    func testGotInTouchAndUndoInTheNotice() {
+        value(sidebar("Today"), "3 people")
+        app.typeKey(.downArrow, modifierFlags: [])
+        selected(row("Amina Okello"))
+        app.typeKey("d", modifierFlags: .command)
+        value(sidebar("Today"), "2 people")
+        see("Saved. Next follow-up 30 Jan")
+        app.buttons["Undo"].firstMatch.click()
+        value(sidebar("Today"), "3 people")
+        see(row("Amina Okello"))
+    }
+
+    func testEditingAPersonAndDiscarding() {
+        app.typeKey("3", modifierFlags: .command)
+        title("Everyone")
+        app.typeKey("e", modifierFlags: .command)
+        see("Edit person")
+        replaceText(app.textFields["Role"], with: "Principal investor")
+        app.typeKey(.return, modifierFlags: .command)
+        gone(element("Edit person"))
+        see("Principal investor, Baobab Growth Fund")
+
+        app.typeKey("e", modifierFlags: .command)
+        see("Edit person")
+        replaceText(app.textFields["Role"], with: "Someone else")
+        // macOS keeps an app open while a sheet is, so ⌘Q loses nothing.
+        app.typeKey("q", modifierFlags: .command)
+        value(app.textFields["Role"], "Someone else")
+        app.typeKey(.escape, modifierFlags: [])
+        see("Discard your changes?")
+        element("Discard changes").click()
+        gone(element("Edit person"))
+        see("Principal investor, Baobab Growth Fund")
+    }
+
+    func testANewPersonIsShown() {
+        app.typeKey("n", modifierFlags: .command)
+        see("New person")
+        app.typeText("Nadia Test")
+        value(app.textFields["Name"], "Nadia Test")
+        app.typeKey(.return, modifierFlags: .command)
+        title("Everyone")
+        selected(row("Nadia Test"))
+    }
+
+    func testAQuickNoteForANamedPerson() {
+        app.typeKey("l", modifierFlags: [.shift, .command])
+        see("Log a note")
+        app.typeText("Mei Tanaka: Lunch at the market")
+        value(app.textViews["Note"], "Lunch at the market")
+        app.typeKey(.return, modifierFlags: .command)
+        gone(element("Log a note"))
+
+        app.typeKey("3", modifierFlags: .command)
+        title("Everyone")
+        row("Mei Tanaka").click()
+        scrollToHistory()
+        see("Lunch at the market")
+    }
+
+    func testAQuickNoteSurvivesEscape() {
+        app.typeKey("l", modifierFlags: [.shift, .command])
+        see("Log a note")
+        app.typeText("Jonas Lindqvist")
+        app.typeKey(.return, modifierFlags: [])
+        app.typeText("Coffee next week, still")
+        value(app.textViews["Note"], "Coffee next week, still")
+        app.typeKey(.escape, modifierFlags: [])
+        gone(element("Log a note"))
+
+        app.typeKey("l", modifierFlags: [.shift, .command])
+        see("Log a note")
+        see("Jonas Lindqvist")
+        value(app.textViews["Note"], "Coffee next week, still")
+    }
+
+    func testAPromiseIsKeptAndComesBack() {
+        app.typeKey("3", modifierFlags: .command)
+        title("Everyone")
+        row("Amina Okello").click()
+        see(promise)
+        element("Kept").click()
+        see("Promise kept")
+        gone(element(promise))
+        see("Add what you promised")
+        app.typeKey("z", modifierFlags: .command)
+        see(promise)
+    }
+
+    func testTheKeyboardReachesEveryList() {
+        for (key, name) in [("2", "Upcoming"), ("3", "Everyone"), ("1", "Wednesday 30 December")] {
+            app.typeKey(key, modifierFlags: .command)
+            title(name)
+        }
+        // On Today the arrow keys walk "Talk to"; ⌘Return opens the page inside Today.
+        app.typeKey(.downArrow, modifierFlags: [])
+        selected(row("Amina Okello"))
+        app.typeKey(.downArrow, modifierFlags: [])
+        selected(row("Jonas Lindqvist"))
+        app.typeKey(.return, modifierFlags: .command)
+        see("Back to Today")
+        app.typeKey(.escape, modifierFlags: [])
+        selected(row("Jonas Lindqvist"))
+        app.typeKey(.return, modifierFlags: [])
+        app.typeText("Hello")
+        value(note, "Hello")
+        app.typeKey(.escape, modifierFlags: [])
+        app.typeKey(.escape, modifierFlags: [])
+        gone(note)
+        app.typeKey(.leftArrow, modifierFlags: [])
+        app.typeKey(.downArrow, modifierFlags: [])
+        title("Upcoming")
+        app.typeKey(.rightArrow, modifierFlags: [])
+        app.typeKey(.downArrow, modifierFlags: [])
+        selected(row("Sofie Maas"))
+        app.typeKey(.return, modifierFlags: [])
+        app.typeText("Hello")
+        value(note, "Hello")
+    }
+
+    func testAnEntryIsCorrected() {
+        app.typeKey("3", modifierFlags: .command)
+        title("Everyone")
+        row("Amina Okello").click()
+        scrollToHistory()
+        element("Call, change type").click()
+        app.menuItems["Over a meal"].firstMatch.click()
+        see("Over a meal, 6 Dec, change the date")
+
+        app.buttons["Met at a conference dinner. Offered to introduce her credit lead."].firstMatch.click()
+        let field = app.textFields["History entry"]
+        see(field)
+        replaceText(field, with: "Met at a dinner in Nairobi.")
+        app.typeKey(.return, modifierFlags: [])
+        gone(field)
+        see("Met at a dinner in Nairobi.")
+    }
+
+    func testAGroupIsMadeFilledAndDeleted() {
+        element("New group").click()
+        app.typeText("Advisers")
+        app.typeKey(.return, modifierFlags: .command)
+        see(sidebar("Advisers"))
+
+        row("Amina Okello").rightClick()
+        app.menuItems["Group"].firstMatch.hover()
+        app.menuItems["Advisers"].firstMatch.click()
+        value(sidebar("Advisers"), "1 person")
+
+        sidebar("Advisers").rightClick()
+        app.menuItems["Delete group"].firstMatch.click()
+        see("Delete Advisers?")
+        app.sheets.buttons["Delete"].firstMatch.click()
+        gone(sidebar("Advisers"))
+        value(sidebar("Everyone"), "8 people")
+    }
+
+    func testAFamilyMemberIsAddedFoundAndRemoved() {
+        let familyNote = "Loves painting"
+        app.typeKey("3", modifierFlags: .command)
+        title("Everyone")
+        row("Amina Okello").click()
+        scrollToFamily()
+        element("Add family").click()
+        see(inPopover("Name"))
+        let name = familyField("Name")
+        name.click()
+        app.typeText("Nia")
+        app.typeKey(.return, modifierFlags: [])
+        gone(familyField("Name"))
+        let added = familyLine("Nia, child")
+        see(added)
+
+        added.click()
+        see(inPopover("Name"))
+        let note = familyField("Note")
+        note.click()
+        app.typeText(familyNote)
+        inPopover("Save").click()
+        gone(familyField("Name"))
+        see(row("Nia"))
+        XCTAssertTrue(row("Nia").label.contains(familyNote), "The note belongs to Nia's family line")
+
+        search.click()
+        app.typeText("Nia")
+        value(search, "Nia")
+        title("Search")
+        let notesHeading = element("In your notes")
+        see(notesHeading)
+        let amina = row("Amina Okello")
+        see(amina)
+        XCTAssertGreaterThan(amina.frame.minY, notesHeading.frame.maxY, "Amina is listed under her notes")
+
+        amina.click()
+        scrollToFamily()
+        row("Nia").click()
+        see(inPopover("Name"))
+        inPopover("Remove").click()
+        gone(row("Nia"))
+
+        app.typeKey("z", modifierFlags: .command)
+        see(row("Nia"))
+        XCTAssertTrue(row("Nia").label.contains(familyNote), "Undo brings back Nia's note too")
+    }
+
+    func testAContactAsFamilyOpensTheirPage() {
+        app.typeKey("3", modifierFlags: .command)
+        title("Everyone")
+        row("Amina Okello").click()
+        scrollToFamily()
+        element("Add family").click()
+        see(inPopover("Name"))
+        let name = familyField("Name")
+        name.click()
+        app.typeText("Jon")
+        app.typeKey(.downArrow, modifierFlags: [])
+        app.typeKey(.return, modifierFlags: [])
+        value(name, "Jonas Lindqvist")
+        gone(familyField("Note"))
+        app.typeKey(.return, modifierFlags: [])
+        gone(familyField("Name"))
+
+        familyLine("Jonas Lindqvist, child").click()
+        selected(row("Jonas Lindqvist"))
+        see("What happened with Jonas?")
+        scrollToFamily()
+        see(familyLine("Amina Okello, parent"))
+    }
+
+    func testSettingsOpenAndClose() {
+        for (key, modifiers) in [(XCUIKeyboardKey.escape.rawValue, XCUIElement.KeyModifierFlags()), ("w", .command)] {
+            app.typeKey(",", modifierFlags: .command)
+            see("Reminders for follow-ups and birthdays")
+            app.typeKey(key, modifierFlags: modifiers)
+            gone(element("Reminders for follow-ups and birthdays"))
+        }
+        title("Wednesday 30 December")
+    }
+
+    // MARK: Finding and waiting
+
+    private var search: XCUIElement { app.textFields["Find someone"].firstMatch }
+    private var note: XCUIElement {
+        app.textViews.matching(NSPredicate(format: "label BEGINSWITH 'What happened'")).firstMatch
+    }
+
+    private func sidebar(_ name: String) -> XCUIElement { app.buttons[name].firstMatch }
+
+    /// A person in the list. Its words are the name, the organisation and when to talk next.
+    private func row(_ name: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", name, name + ", ")).firstMatch
+    }
+
+    /// A line under "In touch today": the name, what was written and the next day.
+    private func done(_ name: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS ', Next '", name + ", ")).firstMatch
+    }
+
+    /// The history is drawn once it comes near the screen, and the screen of the build Mac is small.
+    private func scrollToHistory() {
+        app.windows["main"].scrollViews.element(boundBy: 2).scroll(byDeltaX: 0, deltaY: -900)
+    }
+
+    private func scrollToFamily() {
+        let add = element("Add family")
+        see(add)
+        if !add.isHittable {
+            app.windows["main"].scrollViews.element(boundBy: 2).scroll(byDeltaX: 0, deltaY: -400)
+        }
+    }
+
+    /// A family line's combined label holds its name, relation and note. A contact's line is a link.
+    private func familyLine(_ label: String) -> XCUIElement {
+        app.windows.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
+    }
+
+    /// A popover can be its own window or a child of the main window.
+    private func inPopover(_ words: String) -> XCUIElement {
+        let predicate = NSPredicate(
+            format: "label == %@ OR title == %@ OR value == %@ OR identifier == %@", words, words, words, words
+        )
+        let found = app.popovers.descendants(matching: .any).matching(predicate).firstMatch
+        return found.waitForExistence(timeout: 5) ? found : element(words)
+    }
+
+    private func familyField(_ label: String) -> XCUIElement {
+        let popover = app.popovers.firstMatch
+        let fields = popover.exists ? popover.textFields : app.textFields
+        return fields[label].firstMatch
+    }
+
+    /// Anything with these words in a window: the menus hold some of them too.
+    /// SwiftUI gives some of them as a label, some as a title or a value.
+    private func element(_ words: String) -> XCUIElement {
+        app.windows.descendants(matching: .any).matching(NSPredicate(
+            format: "label == %@ OR title == %@ OR value == %@ OR identifier == %@", words, words, words, words
+        )).firstMatch
+    }
+
+    private func see(_ words: String, _ message: String = "", line: UInt = #line) {
+        see(element(words), message.isEmpty ? "“\(words)” is not on the screen" : message, line: line)
+    }
+
+    private func see(_ found: XCUIElement, _ message: String = "", line: UInt = #line) {
+        XCTAssertTrue(found.waitForExistence(timeout: 5), message, line: line)
+    }
+
+    private func gone(_ found: XCUIElement, line: UInt = #line) {
+        wait(for: "exists == false", found, line: line)
+    }
+
+    private func selected(_ found: XCUIElement, line: UInt = #line) {
+        wait(for: "exists == true AND isSelected == true", found, line: line)
+    }
+
+    private func value(_ found: XCUIElement, _ words: String, line: UInt = #line) {
+        wait(for: words.isEmpty ? "value == '' OR value == nil" : "value == '\(words)'", found, line: line)
+    }
+
+    private func title(_ words: String, line: UInt = #line) {
+        // Asked of the window rather than of the element: on Today the title is a heading, and there
+        // XCTest answers the second with neither its label nor its value.
+        let titles = app.staticTexts.matching(identifier: "list-title")
+        let found = titles.matching(NSPredicate(format: "label == %@ OR value == %@", words, words)).firstMatch
+        if !found.waitForExistence(timeout: 5) {
+            let shown = titles.firstMatch
+            XCTFail("The title is \(shown.label.debugDescription), \(String(describing: shown.value)), not \(words)", line: line)
+        }
+    }
+
+    private func wait(for condition: String, _ found: XCUIElement, line: UInt) {
+        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: condition), object: found)
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 5), .completed, "Not in time: \(condition)", line: line)
+    }
+
+    private func replaceText(_ field: XCUIElement, with words: String, line: UInt = #line) {
+        see(field, line: line)
+        field.click()
+        app.typeKey("a", modifierFlags: .command)
+        app.typeText(words)
+        value(field, words, line: line)
+    }
+
+    private func keep(_ attachment: XCTAttachment, _ name: String) {
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}

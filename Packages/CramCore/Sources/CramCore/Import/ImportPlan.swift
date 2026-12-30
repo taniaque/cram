@@ -8,10 +8,13 @@ public struct ImportCandidate: Hashable, Sendable {
     public var emails: [String]
     public var phones: [String]
     public var linkedIn: String
+    public var birthday: Birthday?
+    public var photo: Data?
 
     public init(
         name: String, role: String = "", organisation: String = "",
-        emails: [String] = [], phones: [String] = [], linkedIn: String = ""
+        emails: [String] = [], phones: [String] = [], linkedIn: String = "",
+        birthday: Birthday? = nil, photo: Data? = nil
     ) {
         self.name = name
         self.role = role
@@ -19,6 +22,8 @@ public struct ImportCandidate: Hashable, Sendable {
         self.emails = emails
         self.phones = phones
         self.linkedIn = linkedIn
+        self.birthday = birthday
+        self.photo = photo
     }
 }
 
@@ -38,13 +43,14 @@ public struct ImportPlan: Sendable {
         case unchanged(Person.ID)
     }
 
-    public enum Decision: Sendable {
-        case add, merge(Person.ID), skip
+    public enum Decision: Equatable, Sendable {
+        case add, merge(Person.ID, useFileDetails: Bool = false), skip
     }
 
     public init(candidates: [ImportCandidate], existing: [Person]) {
         let index = PersonIndex(existing: existing)
-        let candidates = CandidateDedup.deduplicated(candidates)
+        // No name, no person: a candidate blank after trimming is left out, whatever the source.
+        let candidates = CandidateDedup.deduplicated(candidates.filter { !ImportKeys.isBlank($0.name) })
         items = candidates.enumerated().map { position, candidate in
             Item(id: position, candidate: candidate, outcome: index.outcome(for: candidate))
         }
@@ -64,10 +70,12 @@ public struct ImportPlan: Sendable {
             switch decision {
             case .add:
                 additions.append(Self.newPerson(from: item.candidate, now: now))
-            case .merge(let id):
+            case .merge(let id, let useFileDetails):
                 guard let original = activeByID[id] else { continue }
                 let current = updates[id] ?? original
-                let merged = Self.merging(item.candidate, into: current, now: now)
+                let merged = Self.merging(
+                    item.candidate, into: current, useFileDetails: useFileDetails, now: now
+                )
                 if merged != current { updates[id] = merged }
             case .skip:
                 break
@@ -95,21 +103,40 @@ public struct ImportPlan: Sendable {
     }
 
     private static func newPerson(from candidate: ImportCandidate, now: Date) -> Person {
-        Person(
+        var phones: [String] = []
+        ImportKeys.appendNewPhones(candidate.phones, to: &phones)
+        return Person(
             name: candidate.name,
             role: candidate.role,
             organisation: candidate.organisation,
             emails: ImportKeys.uniqueValues(candidate.emails) { ImportKeys.emailKey($0) },
-            phones: ImportKeys.uniqueValues(candidate.phones) { ImportKeys.phoneKey($0) },
+            phones: phones,
             linkedIn: candidate.linkedIn,
+            birthday: candidate.birthday,
+            photo: candidate.photo,
             created: now,
             modified: now
         )
     }
 
-    private static func merging(_ candidate: ImportCandidate, into person: Person, now: Date) -> Person {
+    private static func merging(
+        _ candidate: ImportCandidate, into person: Person, useFileDetails: Bool, now: Date
+    ) -> Person {
         var result = person
-        if result.fill(from: candidate) { result.modified = now }
+        var changed = false
+        // Role and organisation change only when the review asks for the file's versions.
+        if useFileDetails {
+            if !ImportKeys.isBlank(candidate.role), candidate.role != result.role {
+                result.role = candidate.role
+                changed = true
+            }
+            if !ImportKeys.isBlank(candidate.organisation), candidate.organisation != result.organisation {
+                result.organisation = candidate.organisation
+                changed = true
+            }
+        }
+        if result.fill(from: candidate) { changed = true }
+        if changed { result.modified = now }
         return result
     }
 }

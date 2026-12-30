@@ -1,3 +1,4 @@
+import AppKit
 import CramCore
 import Foundation
 import Observation
@@ -30,26 +31,77 @@ struct EditorRoute: Identifiable, Hashable {
 final class WindowState {
     var sheet: EditorRoute?
     var focusRequest: WindowFocus?
-    var noteDrafts: [Person.ID: String] = [:]
+    /// Whether the cursor stands in the note. The note is an AppKit text view, which SwiftUI's own
+    /// focus does not know, so asking SwiftUI to focus it would leave the cursor nowhere.
+    var noteFocused = false
+    /// Whose card a picture of the app shows. Only `Snapshots` sets it.
+    var cardInSnapshot: Person.ID?
+    struct Draft: Codable {
+        var personID: Person.ID?
+        /// True for someone who is saved only together with the note. Their name is `personText`.
+        var isNew = false
+        var personText = ""
+        var note = ""
+        /// Words that look like a date but are not meant as one.
+        var ignoredPhrase: String?
+    }
+
+    /// The same for the note box of each person. Forgotten when Cram quits.
+    var ignoredPhrases: [Person.ID: String] = [:]
+
+    var noteDrafts: [Person.ID: String] = [:] {
+        didSet { persistDrafts() }
+    }
+    var quickLogDraft = Draft() {
+        didSet { persistDrafts() }
+    }
+
+    /// The person chosen for the quick note, as they are in the library now.
+    func quickLogPerson(in library: Library) -> Person? {
+        guard let id = quickLogDraft.personID else { return nil }
+        return library.person(id) ?? (quickLogDraft.isNew ? Person(id: id, name: quickLogDraft.personText) : nil)
+    }
+    /// A group waiting for the delete question, from the menu, the context menu or VoiceOver.
+    var groupToDelete: PersonGroup?
+    /// The "spread out late people" popover, shared by the Late heading button and the People menu.
+    var catchUpOpen = false
 
     private static let draftsKey = "noteDrafts"
+    private static let quickLogKey = "quickLogDraft"
+    private let keepsDrafts: Bool
 
-    init() {
+    init(keepsDrafts: Bool = true) {
+        self.keepsDrafts = keepsDrafts
+        guard keepsDrafts else { return }
+        // Both are read before either is set, because setting one writes both.
         let stored = UserDefaults.standard.dictionary(forKey: Self.draftsKey) ?? [:]
+        let quick = UserDefaults.standard.data(forKey: Self.quickLogKey)
         noteDrafts = stored.reduce(into: [Person.ID: String]()) { drafts, entry in
             guard let id = UUID(uuidString: entry.key), let text = entry.value as? String, !text.isEmpty
             else { return }
             drafts[id] = text
         }
+        if let quick, let draft = try? JSONDecoder().decode(Draft.self, from: quick) { quickLogDraft = draft }
     }
 
-    /// Written when the app quits or loses focus, so a half-typed note survives both.
+    /// Forgets the drafts of people who are gone, at launch and when quitting: until then undo can
+    /// bring them back.
+    func dropDrafts(notIn library: Library) {
+        noteDrafts = noteDrafts.filter { library.person($0.key) != nil }
+        if quickLogDraft.personID != nil, quickLogPerson(in: library) == nil { quickLogDraft = Draft() }
+    }
+
+    /// Every change is written at once, so quitting never depends on a window still being open.
     func persistDrafts() {
+        guard keepsDrafts else { return }
         let stored = noteDrafts.reduce(into: [String: String]()) { result, entry in
             guard !entry.value.isEmpty else { return }
             result[entry.key.uuidString] = entry.value
         }
         UserDefaults.standard.set(stored, forKey: Self.draftsKey)
+        if let data = try? JSONEncoder().encode(quickLogDraft) {
+            UserDefaults.standard.set(data, forKey: Self.quickLogKey)
+        }
     }
 }
 
@@ -58,35 +110,56 @@ struct ScreenCommands: Commands {
     let window: WindowState
 
     var body: some Commands {
+        let sheetOpen = window.sheet != nil
         CommandGroup(replacing: .newItem) {
             Button("New person") { window.sheet = .person(nil) }
                 .keyboardShortcut("n", modifiers: .command)
+                .disabled(sheetOpen)
             Button("New group") { window.sheet = .group(nil) }
+                .disabled(sheetOpen)
             Button("Import…") { window.sheet = .importPeople }
+                .disabled(sheetOpen)
             Button("Log a note") { window.sheet = .quickLog }
                 .keyboardShortcut("l", modifiers: [.shift, .command])
+                .disabled(sheetOpen)
         }
         CommandGroup(after: .pasteboard) {
             Button("Find someone") { window.focusRequest = .search }
                 .keyboardShortcut("f", modifiers: .command)
+                .disabled(sheetOpen)
         }
         CommandGroup(before: .toolbar) {
-            Button("Today") { model.filter = .today }
+            Button("Today") {
+                model.filter = .today
+                model.pageInToday = nil
+            }
                 .keyboardShortcut("1", modifiers: .command)
+                .disabled(sheetOpen)
             Button("Upcoming") { model.filter = .upcoming }
                 .keyboardShortcut("2", modifiers: .command)
+                .disabled(sheetOpen)
             Button("Everyone") { model.filter = .everyone }
                 .keyboardShortcut("3", modifiers: .command)
+                .disabled(sheetOpen)
         }
         CommandMenu("People") {
+            Button("Edit person") { editSelectedPerson() }
+                .keyboardShortcut("e", modifiers: .command)
+                .disabled(model.selection == nil || sheetOpen)
             Button("Got in touch") {
                 if let id = model.selection { model.gotInTouch(id) }
             }
             .keyboardShortcut("d", modifiers: .command)
-            .disabled(model.selection == nil)
+            .disabled(model.selection == nil || sheetOpen)
             Button("In a week") { setFollowUp(model.today.adding(days: 7)) }
+                .keyboardShortcut("1", modifiers: [.option, .command])
+                .disabled(model.selection == nil || sheetOpen)
             Button("In a month") { setFollowUp(model.today.adding(months: 1)) }
+                .keyboardShortcut("2", modifiers: [.option, .command])
+                .disabled(model.selection == nil || sheetOpen)
             Button("In 3 months") { setFollowUp(model.today.adding(months: 3)) }
+                .keyboardShortcut("3", modifiers: [.option, .command])
+                .disabled(model.selection == nil || sheetOpen)
             Menu("Rhythm") {
                 ForEach(Rhythm.choices, id: \.self) { choice in
                     Button(choice.title) { setRhythm(choice) }
@@ -94,15 +167,76 @@ struct ScreenCommands: Commands {
                 Divider()
                 Button("No rhythm") { setRhythm(nil) }
             }
-            .disabled(model.selection == nil)
+            .disabled(model.selection == nil || sheetOpen)
+            Button("No follow-up") { setFollowUp(nil) }
+                .disabled(selectedPerson?.followUp == nil || sheetOpen)
+            Button("Promise kept") {
+                if let person = selectedPerson { model.keepPromise(person.promised, for: person.id) }
+            }
+            .disabled(selectedPerson?.promised.isEmpty ?? true || sheetOpen)
             Divider()
-            Button("Write a note") { window.focusRequest = .note }
+            Button("Spread out late people…") {
+                model.filter = .today
+                model.pageInToday = nil
+                model.search = ""
+                window.catchUpOpen = true
+            }
+            .disabled(lateCount < 2 || sheetOpen)
+            Divider()
+            Button("Write a note") {
+                if model.filter == .today, model.pageInToday == nil { model.openInToday = model.selection }
+                window.noteFocused = true
+            }
                 .keyboardShortcut("l", modifiers: .command)
-                .disabled(model.selection == nil)
+                .disabled(model.selection == nil || sheetOpen)
+            Button("Delete person…", role: .destructive) { deleteSelectedPerson() }
+                .disabled(selectedPerson == nil || sheetOpen)
+        }
+        CommandMenu("Group") {
+            Button("Edit group") { editSelectedGroup() }
+                .disabled(selectedGroup == nil || sheetOpen)
+            Button("Delete group", role: .destructive) { deleteSelectedGroup() }
+                .disabled(selectedGroup == nil || sheetOpen)
         }
     }
 
-    private func setFollowUp(_ day: CalendarDay) {
+    private var selectedPerson: Person? {
+        guard let id = model.selection else { return nil }
+        return model.library.person(id)
+    }
+
+    private func editSelectedPerson() {
+        guard let id = model.selection, let person = model.library.person(id) else { return }
+        window.sheet = .person(person)
+    }
+
+    /// The group the sidebar shows, when the filter is a group.
+    private var selectedGroup: PersonGroup? {
+        guard case .group(let id) = model.filter else { return nil }
+        return model.library.groups.first { $0.id == id }
+    }
+
+    private func editSelectedGroup() {
+        guard let group = selectedGroup else { return }
+        window.sheet = .group(group)
+    }
+
+    private func deleteSelectedGroup() {
+        guard let group = selectedGroup else { return }
+        window.groupToDelete = group
+    }
+
+    private func deleteSelectedPerson() {
+        guard let person = selectedPerson else { return }
+        let alert = NSAlert()
+        alert.messageText = "Delete \(person.name)?"
+        alert.informativeText = "Their notes and history go too. You can undo this until you quit."
+        alert.addButton(withTitle: "Delete")
+        alert.addButton(withTitle: "Cancel")
+        if alert.runModal() == .alertFirstButtonReturn { model.delete(person: person.id) }
+    }
+
+    private func setFollowUp(_ day: CalendarDay?) {
         guard let id = model.selection else { return }
         model.setFollowUp(day, for: id)
     }
@@ -110,5 +244,11 @@ struct ScreenCommands: Commands {
     private func setRhythm(_ rhythm: Rhythm?) {
         guard let id = model.selection else { return }
         model.setRhythm(rhythm, for: id)
+    }
+
+    /// The late people of the day's talk-to list.
+    private var lateCount: Int {
+        model.day.waiting.filter { $0.late != nil }.count
+    }
     }
 }
