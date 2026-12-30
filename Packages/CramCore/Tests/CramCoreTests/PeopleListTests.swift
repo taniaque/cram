@@ -28,7 +28,7 @@ private func person(
     #expect(sections[2].people.map(\.name) == ["Tomorrow", "Two weeks"])
     #expect(sections[3].people.map(\.name) == ["Later"])
     #expect(sections[4].people.map(\.name) == ["No date"])
-    #expect(DueSection.allCases.map(\.title) == ["Late", "Today", "Next two weeks", "Later", "No date yet"])
+    #expect(DueSection.allCases.map(\.title) == ["Late", "Today", "Next two weeks", "Later", "No date yet", "Not suggested"])
 }
 
 @Test func filtersAndCachedCountsExcludeDeletedPeople() {
@@ -89,6 +89,17 @@ private func person(
         person("Aaron", due: today.adding(days: -1)), person("No date 2"), person("No date 1")
     ], groups: [], today: today)
     #expect(list.sections(.everyone).flatMap(\.people).map(\.name) == ["Aaron", "Amina", "Zara", "No date 1", "No date 2"])
+}
+
+@Test func quietPeopleWithoutAFollowUpHaveTheirOwnSection() {
+    var quiet = person("Quiet Q")
+    quiet.isQuiet = true
+    let list = PeopleList(people: [quiet, person("No date"), person("Due", due: today)], groups: [], today: today)
+    let sections = list.sections(.everyone)
+    #expect(sections.map(\.id) == [.today, .noDate, .quiet])
+    #expect(sections.last?.id.title == "Not suggested")
+    #expect(sections.last?.people.map(\.name) == ["Quiet Q"])
+    #expect(list.count(.everyone) == 3)
 }
 
 @Test func searchChecksPrefixesAcrossAllFieldsAndIgnoresTheFilter() {

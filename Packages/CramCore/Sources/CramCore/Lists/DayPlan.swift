@@ -209,7 +209,7 @@ public struct DayPlan: Sendable {
         let waitingIDs = Set(waiting.map(\.person.id))
         if waiting.count <= 3 {
             let candidates = living.filter { person in
-                guard person.followUp == nil, !waitingIDs.contains(person.id), let last = person.history.first
+                guard !person.isQuiet, person.followUp == nil, !waitingIDs.contains(person.id), let last = person.history.first
                 else { return false }
                 return last.day.days(until: today) > 60
             }
@@ -256,7 +256,7 @@ public struct DayPlan: Sendable {
             // Whoever has been in Cram the longest first. Everybody has a turn, however many were
             // imported, and nobody in the week after the import.
             let newFaces = living.filter {
-                $0.history.isEmpty && $0.followUp == nil && !waitingIDs.contains($0.id)
+                $0.history.isEmpty && !$0.isQuiet && $0.followUp == nil && !waitingIDs.contains($0.id)
                     && CalendarDay($0.created).days(until: today) >= 7
             }.sorted { a, b in
                 a.created != b.created ? a.created < b.created : Self.byName(a, b)

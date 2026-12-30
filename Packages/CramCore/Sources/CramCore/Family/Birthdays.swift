@@ -21,12 +21,13 @@ public enum Birthdays {
     /// Living contacts with a birthday of their own, and members with a stored birthday whose
     /// contact is living but has none of their own, or no living contact at all. The same baby
     /// typed on the pages of two partners, or stored for the same linked contact on two pages,
-    /// counts once, with the person whose name sorts first.
+    /// counts once, with the person whose name sorts first. Whoever is not to be suggested is left
+    /// out, with everybody on their record.
     public static func all(_ people: [Person]) -> [BirthdayEntry] {
         let living = people.filter { $0.deleted == nil }
         let livingByID = Dictionary(living.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var entries: [BirthdayEntry] = []
-        for person in living {
+        for person in living where !person.isQuiet {
             if let birthday = person.birthday {
                 entries.append(BirthdayEntry(
                     person: person, member: nil, name: person.name, birthday: birthday))
@@ -44,20 +45,19 @@ public enum Birthdays {
             partnerPairs.contains(Self.pair(first, second))
         }
         var members: [BirthdayEntry] = []
-        // A linked contact with a birthday of their own counts as a contact, not as a member.
-        var linkedWithBirthday: Set<Person.ID> = []
+        // A linked contact with a birthday of their own counts as a contact, not as a member. One
+        // who is not suggested does not count at all.
+        var notAsMember: Set<Person.ID> = []
         for person in living {
             for member in person.family {
-                guard let personID = member.personID, let contact = livingByID[personID],
-                      contact.birthday != nil
-                else { continue }
-                linkedWithBirthday.insert(personID)
+                guard let personID = member.personID, let contact = livingByID[personID] else { continue }
+                if contact.isQuiet || contact.birthday != nil { notAsMember.insert(personID) }
             }
         }
-        for person in living {
+        for person in living where !person.isQuiet {
             for member in person.family {
                 guard let birthday = member.birthday else { continue }
-                if let personID = member.personID, linkedWithBirthday.contains(personID) { continue }
+                if let personID = member.personID, notAsMember.contains(personID) { continue }
                 members.append(BirthdayEntry(
                     person: person, member: member, name: member.name, birthday: birthday))
             }

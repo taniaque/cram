@@ -115,7 +115,7 @@ struct QuickLog: View {
                                   introductions: introductions, onEscape: finish)
                             .frame(minHeight: 140, alignment: .top)
                         NoteHints(text: window.quickLogDraft.note, person: selected, introductions: introductions,
-                                  ignoredPhrase: $window.quickLogDraft.ignoredPhrase)
+                                  announcesChanges: !saving, ignoredPhrase: $window.quickLogDraft.ignoredPhrase)
                     }
                     if let savedMessage {
                         Text(savedMessage)

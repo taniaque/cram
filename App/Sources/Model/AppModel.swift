@@ -1,3 +1,4 @@
+import Accessibility
 import AppKit
 import CramCore
 import Foundation
@@ -249,13 +250,15 @@ final class AppModel {
         let now = Date()
         let known = Set(library.person(id)?.history.map(\.id) ?? [])
         let ignore = phrase != nil && FollowUpParser.parse(text, today: today)?.phrase == phrase
+        // A line unfolded on Today goes away with its note box.
+        let leaves = filter == .today && todayPage == nil && openInToday == id
         guard change(.addEntry, { library in
             library.log(
                 note: text, for: id, today: today, ignoreFollowUp: ignore, introduced: introduced.map(\.id), now: now
             )
         }) else { return nil }
-        // The note box and the quick log confirm a saved note where it was written.
-        say(.addEntry, followUp: library.person(id)?.followUp, alsoOn: introduced.map(\.name), showsInWindow: false)
+        // Everywhere else the note box and the quick log confirm a note where it was written.
+        say(.addEntry, followUp: library.person(id)?.followUp, alsoOn: introduced.map(\.name), showsInWindow: leaves)
         return library.person(id)?.history.first { !known.contains($0.id) }?.id
     }
 
@@ -264,6 +267,15 @@ final class AppModel {
         let now = Date()
         guard change(.changeFollowUp, { $0.setFollowUp(day, for: id, now: now) }) else { return }
         say(.changeFollowUp, followUp: day)
+    }
+
+    func setQuiet(_ quiet: Bool, for id: Person.ID) {
+        guard !isReadOnly else { refuseChange(); return }
+        let now = Date()
+        guard change(quiet ? .stopSuggesting : .suggestAgain, {
+            $0.setQuiet(quiet, for: id, now: now)
+        }) else { return }
+        say(quiet ? .stopSuggesting : .suggestAgain)
     }
 
     func setKind(_ kind: InteractionKind, interaction: Interaction.ID, person: Person.ID) {
@@ -317,7 +329,7 @@ final class AppModel {
     }
 
     /// Opens a page from a name on another one: on Today in its place, else in the list, which
-    /// becomes Everyone when the person is not in it.
+    /// becomes Everyone, without a search, when the person is not in it.
     func open(_ id: Person.ID) {
         if filter == .today {
             pageInToday = id
@@ -325,7 +337,10 @@ final class AppModel {
         }
         selection = id
         let shown = list.sections(filter, search: search).contains { $0.people.contains { $0.id == id } }
-        if !shown { filter = .everyone }
+        if !shown {
+            search = ""
+            filter = .everyone
+        }
     }
 
     /// Removes both sides of a family link as one change, so one undo restores both records.
@@ -438,6 +453,8 @@ final class AppModel {
 
     private func apply(_ target: Library, action: Change) {
         notice = nil
+        let verb = undoManager?.isUndoing == true ? "Undone" : "Redone"
+        AccessibilityNotification.Announcement("\(verb): \(action.actionName)").post()
         let before = library
         var updated = before
         updated.change(to: target, now: Date())

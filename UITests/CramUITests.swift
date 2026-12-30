@@ -143,6 +143,7 @@ final class CramUITests: XCTestCase {
         // She is gone from "Talk to" and stands under "In touch today".
         value(sidebar("Today"), "2 people")
         see(done("Amina Okello"))
+        see(app.buttons["Undo"].firstMatch, "The note box is gone, so the window confirms the note")
         app.typeKey("z", modifierFlags: .command)
         value(sidebar("Today"), "3 people")
         gone(done("Amina Okello"))
@@ -226,6 +227,33 @@ final class CramUITests: XCTestCase {
         // With a follow-up she is no longer a candidate, so her card and its popover go away.
         gone(grace)
         value(sidebar("Upcoming"), "3 people")
+    }
+
+    func testDontSuggestKeepsSomebodyOutOfWorthAHello() {
+        let daniel = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Daniel Mensah")).firstMatch
+        // The heading in the list has the same words, but is no button.
+        let quietLine = app.buttons["Not suggested"].firstMatch
+        see(daniel)
+        app.typeKey("3", modifierFlags: .command)
+        row("Daniel Mensah").click()
+        scrollTo("Set a follow-up")
+        element("Set a follow-up").click()
+        inPopover("Don’t suggest").click()
+        see(quietLine)
+        see("Not suggested any more.")
+        app.typeKey("1", modifierFlags: .command)
+        title("Wednesday 30 December")
+        gone(daniel)
+        app.typeKey("z", modifierFlags: .command)
+        see(daniel)
+        // The menu does the same, and the page turns it round.
+        app.typeKey("3", modifierFlags: .command)
+        row("Daniel Mensah").click()
+        app.menuBarItems["People"].firstMatch.click()
+        app.menuItems["Don’t suggest"].firstMatch.click()
+        see(quietLine)
+        element("Suggest again").click()
+        see(app.buttons["Set a follow-up"].firstMatch)
     }
 
     func testAnIgnoredDateIsNotUsed() {
@@ -564,10 +592,6 @@ final class CramUITests: XCTestCase {
         note.click()
         app.typeText(words)
         see("Also on Rafael Costa’s page")
-        element("Keep the note off Rafael Costa’s page").click()
-        see("Not on Rafael Costa’s page")
-        element("Put the note on Rafael Costa’s page too").click()
-        see("Also on Rafael Costa’s page")
         app.typeKey(.return, modifierFlags: .command)
         gone(element("Also on Rafael Costa’s page"))
 
@@ -581,6 +605,30 @@ final class CramUITests: XCTestCase {
         see(linked("Amina Okello"))
 
         app.typeKey("z", modifierFlags: .command)
+        gone(element(words))
+        row("Amina Okello").click()
+        see("What happened with Amina?")
+        scrollToHistory()
+        see("Introduced by Jonas over email.")
+        gone(element(words))
+    }
+
+    func testAnIgnoredIntroductionStaysOnOnePage() {
+        let words = "Introduced her to Rafael over coffee"
+        app.typeKey("3", modifierFlags: .command)
+        title("Everyone")
+        row("Amina Okello").click()
+        note.click()
+        app.typeText(words)
+        element("Keep the note off Rafael Costa’s page").click()
+        see("Not on Rafael Costa’s page")
+        element("Save").click()
+        scrollToHistory()
+        see(words)
+        row("Rafael Costa").click()
+        see("What happened with Rafael?")
+        scrollToHistory()
+        see("Dinner with colleagues. Agreed to compare their credit checklist.")
         gone(element(words))
     }
 
@@ -604,6 +652,31 @@ final class CramUITests: XCTestCase {
         see("What happened with Rafael?")
         scrollTo("Introduced you to")
         see(linked("Mei Tanaka"))
+    }
+
+    func testEscapeLeavesTheImport() {
+        app.menuBarItems["File"].firstMatch.click()
+        app.menuItems["Import…"].firstMatch.click()
+        see("Bring in the people you already know")
+        app.typeKey(.escape, modifierFlags: [])
+        gone(element("Bring in the people you already know"))
+    }
+
+    func testTabLeavesALongText() {
+        app.typeKey("n", modifierFlags: .command)
+        see("New person")
+        let cares = app.textViews["Cares about"], promised = app.textViews["You promised"]
+        see(cares)
+        app.sheets.firstMatch.scrollViews.firstMatch.scroll(byDeltaX: 0, deltaY: -500)
+        cares.click()
+        app.typeText("Open archives")
+        app.typeKey(.tab, modifierFlags: [])
+        app.typeText("Old maps")
+        value(promised, "Old maps")
+        value(cares, "Open archives")
+        app.typeKey(.tab, modifierFlags: .shift)
+        app.typeText("!")
+        value(cares, "Open archives!")
     }
 
     func testSettingsOpenAndClose() {

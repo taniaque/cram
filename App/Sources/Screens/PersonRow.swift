@@ -64,7 +64,7 @@ struct PersonRowView: View {
             .padding(.horizontal, 8)
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(minHeight: 50)
-            .background(selected ? Palette.selection : Color.clear, in: RoundedRectangle(cornerRadius: Metrics.rowRadius))
+            .modifier(Highlight(shown: selected))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -72,6 +72,34 @@ struct PersonRowView: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
         .onDrag { CramDrag.start(person.id, as: CramDrag.person) }
         .personContextMenu(person)
+    }
+}
+
+/// The pale surface behind a chosen line. It gets an outline when colour alone must not mark it, and
+/// a stronger one where the keyboard is.
+struct Highlight: ViewModifier {
+    let shown: Bool
+    var radius = Metrics.rowRadius
+    /// Beyond the line at its sides, and short of it above and below.
+    var outside: CGFloat = 0
+    var inset: CGFloat = 0
+    var hasKeyboard = false
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var withoutColour
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    func body(content: Content) -> some View {
+        content.background {
+            if shown {
+                let shape = RoundedRectangle(cornerRadius: radius)
+                shape.fill(Palette.selection)
+                    .overlay {
+                        if hasKeyboard || withoutColour || contrast == .increased {
+                            shape.strokeBorder(Palette.action, lineWidth: hasKeyboard ? 2 : 1.5)
+                        }
+                    }
+                    .padding(.horizontal, -outside).padding(.vertical, inset)
+            }
+        }
     }
 }
 
@@ -89,6 +117,9 @@ struct PersonContextMenu: ViewModifier {
             Button("In a week") { model.setFollowUp(model.today.adding(days: 7), for: person.id) }
             Button("In a month") { model.setFollowUp(model.today.adding(months: 1), for: person.id) }
             Button("In 3 months") { model.setFollowUp(model.today.adding(months: 3), for: person.id) }
+            Button(person.isQuiet ? "Suggest again" : "Don’t suggest") {
+                model.setQuiet(!person.isQuiet, for: person.id)
+            }
             Divider()
             Picker("Group", selection: Binding(
                 get: { person.groupID }, set: { model.setGroup($0, for: person.id) }

@@ -232,7 +232,7 @@ private func damagedBackupData(using rng: inout SeededRandom) throws -> Data {
         object["people"] = people
     }
     switch rng.int(in: 0..<6) {
-    case 0: object["version"] = 2 // a newer version
+    case 0: object["version"] = 3 // a newer version
     case 1: object["version"] = "1"
     case 2: object.removeValue(forKey: "format")
     case 3: object["created"] = "9999-12-31T23:59:59.999Z"
@@ -308,7 +308,7 @@ func libraryFolderSurvivesRandomDamage(seed: Int) throws {
         try files.createDirectory(at: folder.url, withIntermediateDirectories: true)
         let metadata = folder.url.appendingPathComponent("library.json")
         switch rng.int(in: 0..<5) {
-        case 0: try Data(#"{"version": 2}"#.utf8).write(to: metadata) // a newer version
+        case 0: try Data(#"{"version": 3}"#.utf8).write(to: metadata) // a newer version
         case 1: try Data("not json".utf8).write(to: metadata)
         case 2: try Data().write(to: metadata) // 0 bytes
         default: try Data(#"{"version": 1}"#.utf8).write(to: metadata)

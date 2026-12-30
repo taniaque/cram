@@ -81,7 +81,9 @@ struct NoteBox: View {
         window.introductionChoices[person.id] = nil
         savedEntry = entry
         savedMessage = model.notice?.text
-        if let savedMessage { AccessibilityNotification.Announcement(savedMessage).post() }
+        if let notice = model.notice, !notice.showsInWindow {
+            AccessibilityNotification.Announcement(notice.text).post()
+        }
         leave()
     }
 

@@ -86,10 +86,13 @@ public struct Backup: Equatable, Sendable {
         return Array(result.values)
     }
 
+    /// The backup format this Cram writes. An older backup still restores; a newer one is refused.
+    private static let formatVersion = 2
+
     private struct Contents: Codable {
         static let format = "cram-backup"
         var format = Self.format
-        var version = 1
+        var version = Backup.formatVersion
         var created: Date
         var people: [Person]
         var groups: [PersonGroup]
@@ -101,11 +104,12 @@ public struct Backup: Equatable, Sendable {
         }
 
         /// The version comes before the records, which a newer Cram may write in another way.
+        /// Version 1 still opens; a newer one is refused.
         init(from decoder: any Decoder) throws {
             let container = try decoder.container(keyedBy: CodingKeys.self)
             guard (try? container.decode(String.self, forKey: .format)) == Self.format else { throw BackupError.notABackup }
             let version = try container.decode(Int.self, forKey: .version)
-            guard version <= 1 else { throw BackupError.newerVersion(version) }
+            guard version <= Backup.formatVersion else { throw BackupError.newerVersion(version) }
             self.version = version
             created = try container.decode(Date.self, forKey: .created)
             people = try container.decode([Person].self, forKey: .people)

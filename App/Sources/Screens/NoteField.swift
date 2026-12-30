@@ -291,7 +291,7 @@ struct LiveAnnouncement: ViewModifier {
 
     func body(content: Content) -> some View {
         content.onChange(of: message) { _, new in
-            if enabled { AccessibilityNotification.Announcement(new).post() }
+            if enabled, !new.isEmpty { AccessibilityNotification.Announcement(new).post() }
         }
     }
 }
