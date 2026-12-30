@@ -184,7 +184,7 @@ struct FamilyEditor: View {
                     .onChange(of: month) { _, _ in impossibleDate = false }
                     .onChange(of: year) { _, _ in impossibleDate = false }
                 if impossibleDate {
-                    Text("That day does not exist.").font(.small).foregroundStyle(Palette.late)
+                    BirthdayHint(day: day, month: month, year: year)
                 }
                 FlowField("Note", text: $note, placeholder: "Starts school in September", onSubmit: save)
             }
@@ -386,14 +386,18 @@ struct BirthdayField: View {
         day: String, month: Int, year: String, today: CalendarDay
     ) -> (birthday: Birthday?, exists: Bool) {
         let day = day.trimmingCharacters(in: .whitespacesAndNewlines)
-        let year = year.trimmingCharacters(in: .whitespacesAndNewlines)
-        if day.isEmpty, month == 0, year.isEmpty { return (nil, true) }
-        let number = Int(year)
-        // "25" is not a year.
-        let yearCounts = number.map { (1850...(today.year + 1)).contains($0) } ?? year.isEmpty
-        guard yearCounts, let day = Int(day),
-              let birthday = Birthday(day: day, month: month, year: number) else { return (nil, false) }
+        let typed = Self.readYear(year, today: today)
+        if day.isEmpty, month == 0, typed.number == nil, typed.counts { return (nil, true) }
+        guard typed.counts, let day = Int(day),
+              let birthday = Birthday(day: day, month: month, year: typed.number) else { return (nil, false) }
         return (birthday, true)
+    }
+
+    /// The year, nil when none was written. "25" is not a year.
+    static func readYear(_ text: String, today: CalendarDay) -> (number: Int?, counts: Bool) {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let number = Int(text)
+        return (number, number.map { (1850...(today.year + 1)).contains($0) } ?? text.isEmpty)
     }
 
     @Binding var day: String
@@ -456,4 +460,29 @@ struct BirthdayField: View {
         calendar.locale = Locale(identifier: "en_GB")
         return calendar.monthSymbols
     }()
+}
+
+/// What a birthday still needs, or why it cannot be. Half a date is no mistake while it is written,
+/// so only a day that never comes is red.
+struct BirthdayHint: View {
+    @Environment(AppModel.self) private var model
+    let day: String
+    let month: Int
+    let year: String
+
+    var body: some View {
+        if !BirthdayField.read(day: day, month: month, year: year, today: model.today).exists {
+            Text(words).font(.small).foregroundStyle(words == Self.never ? Palette.late : Palette.secondary)
+        }
+    }
+
+    private var words: String {
+        if Int(day.trimmingCharacters(in: .whitespacesAndNewlines)) == nil || month == 0 {
+            return "A birthday needs a day and a month."
+        }
+        return BirthdayField.readYear(year, today: model.today).counts
+            ? Self.never : "Write the year in full, or leave it out."
+    }
+
+    private static let never = "That day does not exist."
 }

@@ -33,6 +33,9 @@ struct MainWindowView: View {
                 PersonPageView(person: person, focus: $focus)
             }
         }
+        // Where the keyboard goes at launch, and whenever the part that had it leaves the screen.
+        // macOS would choose the sidebar.
+        .defaultFocus($focus, model.todayPage == nil ? .list : .person)
         .frame(minWidth: 960, minHeight: 600)
         .background(Palette.background)
         .overlay(alignment: .bottom) { NoticeBar() }
@@ -85,9 +88,11 @@ struct MainWindowView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .cramWillQuit)) { _ in dropDrafts() }
         .onKeyPress(.escape) {
-            guard focus == .search, model.search.isEmpty, window.beforeSearch?.filter == .today else {
-                return .ignored
+            if model.todayPage != nil {
+                model.pageInToday = nil
+                return .handled
             }
+            guard model.search.isEmpty, window.beforeSearch?.filter == .today else { return .ignored }
             endSearch()
             return .handled
         }
@@ -103,6 +108,8 @@ struct MainWindowView: View {
     /// Today has no list, so a search that begins there goes on in Everyone.
     private func searchFromToday() {
         guard model.filter == .today else { return }
+        // The note of the line that is open goes away, and the next page must not take the keyboard.
+        window.noteFocused = false
         window.beforeSearch = WindowState.SearchMemory(filter: .today, selection: nil)
         window.picked = model.selection
         model.filter = .everyone

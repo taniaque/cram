@@ -99,8 +99,7 @@ struct SidebarView: View {
     }
 
     private func moveToPage() {
-        let pageOpen = model.filter == .today && model.pageInToday.flatMap({ model.library.person($0) }) != nil
-        focus = pageOpen ? .person : .list
+        focus = model.todayPage == nil ? .list : .person
     }
 
     private func moveGroup(_ group: PersonGroup, by amount: Int) {

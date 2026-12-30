@@ -18,13 +18,10 @@ struct TodayView: View {
     private var day: DayPlan { model.day }
 
     var body: some View {
-        if let id = model.pageInToday, let person = model.library.person(id) {
+        if let person = model.todayPage {
             PersonPageView(person: person, focus: $focus, onBack: { model.pageInToday = nil })
-                .onAppear { focus = .person }
-                .onKeyPress(.escape) {
-                    model.pageInToday = nil
-                    return .handled
-                }
+                // A moment after it appears: a view that is just coming up does not take the keyboard.
+                .task { focus = .person }
         } else {
             screen
         }

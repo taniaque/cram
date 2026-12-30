@@ -215,7 +215,19 @@ private final class EditorContainer: NSView {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        if window != nil, focusRequested { window?.makeFirstResponder(textView) }
+        guard window != nil, focusRequested else { return }
+        // SwiftUI is still putting the note in its place here, and would take the keyboard back.
+        DispatchQueue.main.async { [weak self] in
+            guard let self, focusRequested else { return }
+            takeKeyboard()
+        }
+    }
+
+    private func takeKeyboard() {
+        guard let window, let textView, window.firstResponder !== textView else { return }
+        window.makeFirstResponder(textView)
+        // Only when the keyboard brings the focus; a click keeps the place that was clicked.
+        textView.setSelectedRange(NSRange(location: textView.string.utf16.count, length: 0))
     }
 
     func setFocus(_ value: Bool) {
@@ -223,13 +235,7 @@ private final class EditorContainer: NSView {
         guard value != focusRequested else { return }
         focusRequested = value
         guard let window, value != (window.firstResponder === textView) else { return }
-        if value {
-            window.makeFirstResponder(textView)
-            // Only when the keyboard brings the focus; a click keeps the place that was clicked.
-            textView?.setSelectedRange(NSRange(location: textView?.string.utf16.count ?? 0, length: 0))
-        } else {
-            window.makeFirstResponder(nil)
-        }
+        if value { takeKeyboard() } else { window.makeFirstResponder(nil) }
     }
 }
 

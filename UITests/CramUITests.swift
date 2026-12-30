@@ -283,7 +283,8 @@ final class CramUITests: XCTestCase {
             app.sheets.firstMatch.scrollViews.firstMatch.scroll(byDeltaX: 0, deltaY: -300)
         }
         replaceText(day, with: "15")
-        let month = app.buttons["Month, Month"].firstMatch
+        see("A birthday needs a day and a month.")
+        let month = app.menuButtons["Month, Month"].firstMatch
         see(month)
         month.click()
         app.menuItems["January"].firstMatch.click()
@@ -620,9 +621,9 @@ final class CramUITests: XCTestCase {
     }
 
     private func title(_ words: String, line: UInt = #line) {
-        // Asked of the window rather than of the element: on Today the title is a heading, and there
-        // XCTest answers the second with neither its label nor its value.
-        let titles = app.staticTexts.matching(identifier: "list-title")
+        // Asked of the window rather than of the element, and for any kind of element: on Today the
+        // title is a heading, which XCTest does not always count among the texts.
+        let titles = app.windows.descendants(matching: .any).matching(identifier: "list-title")
         let found = titles.matching(NSPredicate(format: "label == %@ OR value == %@", words, words)).firstMatch
         if !found.waitForExistence(timeout: 5) {
             let shown = titles.firstMatch

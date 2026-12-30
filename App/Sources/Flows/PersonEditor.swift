@@ -122,9 +122,7 @@ struct PersonEditor: View {
                     duplicateNotice
 
                     BirthdayField(day: $birthdayDay, month: $birthdayMonth, year: $birthdayYear, onSubmit: save)
-                    if !typedBirthday.exists {
-                        Text("That day does not exist.").font(.small).foregroundStyle(Palette.late)
-                    }
+                    BirthdayHint(day: birthdayDay, month: birthdayMonth, year: birthdayYear)
 
                     DisclosureGroup("Contact details", isExpanded: $showingContacts) {
                         VStack(alignment: .leading, spacing: 20) {

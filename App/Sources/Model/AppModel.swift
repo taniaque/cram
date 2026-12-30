@@ -52,6 +52,7 @@ final class AppModel {
         didSet { if let openInToday { selection = openInToday } }
     }
     /// The person whose whole page is shown instead of the Today screen.
+    var todayPage: Person? { filter == .today ? pageInToday.flatMap { library.person($0) } : nil }
     var pageInToday: Person.ID? {
         didSet {
             if let pageInToday { selection = pageInToday }
