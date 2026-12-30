@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- An open circle, and someone coming back into it. -->
+  <defs>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#1A2136" flood-opacity="0.22"/>
+    </filter>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="#FFFFFF" filter="url(#shadow)"/>
+  <path d="M 662 360 A 215 215 0 1 0 662 664" fill="none" stroke="#2563EB" stroke-width="108" stroke-linecap="round"/>
+  <circle cx="725" cy="512" r="62" fill="#D98A00"/>
+</svg>

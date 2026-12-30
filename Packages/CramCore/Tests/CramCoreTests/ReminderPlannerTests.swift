@@ -82,6 +82,19 @@ private func person(
     #expect(orgOnly.body == "Paper Mill.")
 }
 
+@Test(arguments: [
+    ("The figures.", "You promised: The figures."),
+    ("Ready?", "You promised: Ready?"),
+    ("Well done!", "You promised: Well done!"),
+    ("Line one\r\nLine two", "You promised: Line one\r\nLine two."),
+])
+func promisesDoNotGatherExtraFullStops(promise: String, expected: String) {
+    let reminder = ReminderPlanner.plan(
+        [person("Mei Chen", promised: promise, followUp: day("2027-01-13"))],
+        today: day("2027-01-12"), currentHour: 8)[0]
+    #expect(reminder.body == expected)
+}
+
 @Test func twoPeopleUseFirstNamesInTitle() {
     let people = [
         person("Mei Chen", followUp: day("2027-01-13")),
@@ -142,6 +155,28 @@ private func person(
     ]
     let reminder = ReminderPlanner.plan(people, today: day("2027-01-12"), currentHour: 8)[0]
     #expect(reminder.body == "Amara Diallo, émile Bernard, Zoe Zhang")
+}
+
+@Test func todayPassedCountsAsLateInTomorrowsReminder() {
+    let people = [
+        person("Today Tia", followUp: day("2027-01-13")),
+        person("Tomorrow Theo", followUp: day("2027-01-14")),
+    ]
+    let reminders = ReminderPlanner.plan(people, today: day("2027-01-13"), currentHour: 12)
+    #expect(reminders.count == 1)
+    #expect(reminders[0].body == "1 other is late.")
+    #expect(reminders[0].people == [people[1].id])
+}
+
+@Test func todayStillWaitingDoesNotCountAsLateInTomorrowsReminder() {
+    let people = [
+        person("Today Tia", followUp: day("2027-01-13")),
+        person("Tomorrow Theo", followUp: day("2027-01-14")),
+    ]
+    let reminders = ReminderPlanner.plan(people, today: day("2027-01-13"), currentHour: 8)
+    #expect(reminders[0].day == day("2027-01-13"))
+    #expect(reminders[0].body.isEmpty)
+    #expect(reminders[1].body.isEmpty)
 }
 
 @Test func negativeLimitReturnsNoReminders() {

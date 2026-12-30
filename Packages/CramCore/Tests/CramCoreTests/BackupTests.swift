@@ -47,6 +47,16 @@ private func backupFixture() -> Backup {
     }
 }
 
+@Test func backupReadsDatesWithoutFractionalSeconds() throws {
+    let data = Data("""
+        {"format":"cram-backup","version":1,"created":"2026-12-21T10:00:00Z","people":[{"id":"22222222-2222-2222-2222-222222222222","name":"Amina Okello","created":"2026-12-20T09:00:00Z","modified":"2026-12-21T10:00:00Z","history":[{"id":"77777777-7777-7777-7777-777777777777","day":"2026-12-19","text":"Call","kind":"call","created":"2026-12-19T12:00:00Z"}]}],"groups":[]}
+        """.utf8)
+    let backup = try Backup(data: data)
+    #expect(backup.created == Date(timeIntervalSince1970: 1_797_847_200))
+    #expect(backup.people[0].created == Date(timeIntervalSince1970: 1_797_757_200))
+    #expect(backup.people[0].history[0].created == Date(timeIntervalSince1970: 1_797_681_600))
+}
+
 @Test func fileNameUsesTheDay() {
     #expect(Backup.fileName(for: day("2026-12-30")) == "Cram backup 2026-12-30.crambackup")
 }

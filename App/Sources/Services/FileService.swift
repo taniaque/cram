@@ -16,9 +16,8 @@ enum FileService {
     }
 
     static func saveBackup(_ backup: Backup, today: CalendarDay) async -> URL? {
-        guard let panel = savePanel(
-            title: "Save a Backup", name: Backup.fileName(for: today), types: [backupType]
-        ), await panel.begin() == .OK, let url = panel.url else { return nil }
+        let panel = savePanel(title: "Save a Backup", name: Backup.fileName(for: today), types: [backupType])
+        guard await panel.begin() == .OK, let url = panel.url else { return nil }
         do {
             try backup.data().write(to: url, options: .atomic)
             return url

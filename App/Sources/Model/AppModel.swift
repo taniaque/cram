@@ -77,7 +77,7 @@ final class AppModel {
 
     static func live() -> AppModel {
         guard let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
-            let model = AppModel(library: Library(), saver: nil, today: CalendarDay.today)
+            let model = AppModel(library: Library(), saver: nil, today: { CalendarDay.today() })
             model.isReadOnly = true
             model.alert = AppAlert(
                 title: "Your library could not be opened",
@@ -93,7 +93,7 @@ final class AppModel {
             let loaded = try folder.load()
             let model = AppModel(
                 library: Library(people: loaded.people, groups: loaded.groups),
-                saver: nil, today: CalendarDay.today
+                saver: nil, today: { CalendarDay.today() }
             )
             model.saver = LibrarySaver(folder: folder) { [weak model] message in
                 model?.alert = AppAlert(title: "Your library was not saved", message: message)
@@ -110,7 +110,7 @@ final class AppModel {
             }
             return model
         } catch {
-            let model = AppModel(library: Library(), saver: nil, today: CalendarDay.today)
+            let model = AppModel(library: Library(), saver: nil, today: { CalendarDay.today() })
             model.isReadOnly = true
             model.alert = AppAlert(
                 title: "Your library could not be opened",
@@ -239,16 +239,20 @@ final class AppModel {
         change("Move groups", { $0.moveGroups(ids, now: now) })
     }
 
-    func apply(_ plan: ImportPlan, decisions: [Int: ImportPlan.Decision]) {
+    /// New people join `group`. The whole import is one change, so one undo takes it back.
+    func apply(_ plan: ImportPlan, decisions: [Int: ImportPlan.Decision], group: PersonGroup.ID? = nil) {
         guard !isReadOnly else { refuseChange(); return }
         let now = Date()
         let existingIDs = Set(library.people.map(\.id))
         var imported = 0
         guard change("Import people", { library in
-            for person in plan.apply(decisions, existing: library.people, now: now)
+            for var person in plan.apply(decisions, existing: library.people, now: now)
             where library.person(person.id) != person {
+                if !existingIDs.contains(person.id) {
+                    person.groupID = group
+                    imported += 1
+                }
                 library.put(person, now: now)
-                if !existingIDs.contains(person.id) { imported += 1 }
             }
         }) else { return }
         notice = imported == 1 ? "Imported 1 person." : "Imported \(imported) people."
