@@ -82,12 +82,9 @@ public enum FollowUpParser {
     ]
 
     private static func hasRefusalSuffix(_ words: [String]) -> Bool {
-        let refusals = [["do", "not"], ["does", "not"], ["did", "not"], ["would", "not"],
-                        ["can", "not"], ["could", "not"], ["should", "not"], ["will", "not"],
-                        ["don't"], ["don’t"], ["no", "need", "to"], ["never"], ["not"]]
-        return refusals.contains { refusal in
-            words.count >= refusal.count && words.suffix(refusal.count) == refusal
-        }
+        guard let last = words.last else { return false }
+        return ["not", "never", "cannot"].contains(last) || last.hasSuffix("n't") || last.hasSuffix("n’t")
+            || words.suffix(3) == ["no", "need", "to"]
     }
 
     /// Uncued text only sets a date when it ends in a relative phrase, such as "in 2 weeks".
@@ -132,15 +129,17 @@ public enum FollowUpParser {
         case marker(String, target: String)
     }
 
+    // [^\S\r\n] is any space, also a no-break one, but no line break: a date never runs on into the next line.
+    // A single "m" or "y" can be money or metres, so it counts only where the phrase plainly ends.
     private static let month = #"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?"#
-    private static let amount = #"(?:[1-9][0-9]{0,2}-[1-9][0-9]{0,2}|[1-9][0-9]{0,2}|an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|a\s+couple(?:\s+of)?|couple(?:\s+of)?|a\s+few)"#
-    private static let unit = #"(?:months?|years?|weeks?|days?|mths?|wks?|mth|wk|[dwmy](?=\s*(?:$|[\p{P}\r\n]|(?:with|about|on|to)\b)))"#
-    private static let cueRegex = try! NSRegularExpression(pattern: #"(?<![\p{L}\p{N}])(?:follow[\s-]*up|remind\s+me|check\s+in|check\s+back|catch\s+up|ping|call\s+back|get\s+back|talk\s+again|speak\s+again|circle\s+back|touch\s+base|reconnect|chase|nudge|f/u|fu|again)(?![\p{L}\p{N}-])"#, options: [.caseInsensitive])
+    private static let amount = #"(?:[1-9][0-9]{0,2}-[1-9][0-9]{0,2}|[1-9][0-9]{0,2}|an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|a[^\S\r\n]+couple(?:[^\S\r\n]+of)?|couple(?:[^\S\r\n]+of)?|a[^\S\r\n]+few)"#
+    private static let unit = #"(?:months?|years?|weeks?|days?|mths?|wks?|mth|wk|[dw]|[my](?=\s*(?:$|[\p{P}\r\n]|(?:about|after|and|at|for|from|if|on|or|please|then|time|to|when|with)\b)))"#
+    private static let cueRegex = try! NSRegularExpression(pattern: #"(?<![\p{L}\p{N}])(?:follow(?:[^\S\r\n]|-)*up|remind[^\S\r\n]+me|check[^\S\r\n]+in|check[^\S\r\n]+back|catch[^\S\r\n]+up|ping|call[^\S\r\n]+back|get[^\S\r\n]+back|talk[^\S\r\n]+again|speak[^\S\r\n]+again|circle[^\S\r\n]+back|touch[^\S\r\n]+base|reconnect|chase|nudge|f/u|fu|again)(?![\p{L}\p{N}-])"#, options: [.caseInsensitive])
     private static let relativeRegex = try! NSRegularExpression(pattern:
-        #"(?<![\p{L}\p{N}])(?:tomorrow|next\s+(?:week|month|year)|the\s+week\s+after\s+next|in\s+a\s+fortnight|in\s+half\s+a\s+year|in\s+"# + amount + #"\s*"# + unit + #"(?:'s?)?\s+time|in\s+"# + amount + #"\s*"# + unit + #"|"# + amount + #"\s+"# + unit + #"\s+from\s+now)(?![\p{L}\p{N}])"#, options: [.caseInsensitive])
-    private static let weekdayRegex = try! NSRegularExpression(pattern: #"(?<![\p{L}\p{N}])(?:(?:on|next|this)\s+)?(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Mon|Tues?|Wed|Thurs?|Fri|Sat|Sun)(?![\p{L}\p{N}])"#, options: [.caseInsensitive])
-    private static let absoluteRegex = try! NSRegularExpression(pattern: #"(?<![\p{L}\p{N}])(?:(?:on\s+)?(?:(?:[0-9]{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?"# + month + #"(?:\s*,?\s+[0-9]{4})?|"# + month + #"\s+(?:[0-9]{1,2})(?:st|nd|rd|th)?(?:\s*,?\s+[0-9]{4})?|[0-9]{4}-[0-9]{2}-[0-9]{2}|[0-9]{1,2}[./][0-9]{1,2}[./][0-9]{4}|[0-9]{4}[./][0-9]{1,2}[./][0-9]{1,2}))(?![\p{L}\p{N}])"#, options: [.caseInsensitive])
-    private static let markerRegex = try! NSRegularExpression(pattern: #"(?<![\p{L}\p{N}])(?:(end|start|beginning|early|mid|middle)[\s-]*(?:of\s+)?(the\s+month|next\s+month|the\s+year|next\s+"# + month + #"|"# + month + #")|(eom|eow|eoy))(?![\p{L}\p{N}])"#, options: [.caseInsensitive])
+        #"(?<![\p{L}\p{N}])(?:tomorrow|next[^\S\r\n]+(?:week|month|year)|the[^\S\r\n]+week[^\S\r\n]+after[^\S\r\n]+next|in[^\S\r\n]+a[^\S\r\n]+fortnight|in[^\S\r\n]+half[^\S\r\n]+a[^\S\r\n]+year|in[^\S\r\n]+"# + amount + #"[^\S\r\n]*"# + unit + #"(?:'s?)?[^\S\r\n]+time|in[^\S\r\n]+"# + amount + #"[^\S\r\n]*"# + unit + #"|"# + amount + #"[^\S\r\n]+"# + unit + #"[^\S\r\n]+from[^\S\r\n]+now)(?![\p{L}\p{N}])"#, options: [.caseInsensitive])
+    private static let weekdayRegex = try! NSRegularExpression(pattern: #"(?<![\p{L}\p{N}])(?:(?:on|next|this)[^\S\r\n]+)?(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Mon|Tues?|Wed|Thurs?|Fri|Sat|Sun)(?![\p{L}\p{N}])"#, options: [.caseInsensitive])
+    private static let absoluteRegex = try! NSRegularExpression(pattern: #"(?<![\p{L}\p{N}])(?:(?:on[^\S\r\n]+)?(?:(?:[0-9]{1,2})(?:st|nd|rd|th)?[^\S\r\n]+(?:of[^\S\r\n]+)?"# + month + #"(?:[^\S\r\n]*,?[^\S\r\n]+[0-9]{4})?|"# + month + #"[^\S\r\n]+(?:[0-9]{1,2})(?:st|nd|rd|th)?(?:[^\S\r\n]*,?[^\S\r\n]+[0-9]{4})?|[0-9]{4}-[0-9]{2}-[0-9]{2}|[0-9]{1,2}[./][0-9]{1,2}[./][0-9]{4}|[0-9]{4}[./][0-9]{1,2}[./][0-9]{1,2}))(?![\p{L}\p{N}])"#, options: [.caseInsensitive])
+    private static let markerRegex = try! NSRegularExpression(pattern: #"(?<![\p{L}\p{N}])(?:(end|start|beginning|early|mid|middle)(?:[^\S\r\n]|-)*(?:of[^\S\r\n]+)?(the[^\S\r\n]+month|next[^\S\r\n]+month|the[^\S\r\n]+year|next[^\S\r\n]+"# + month + #"|"# + month + #")|(eom|eow|eoy))(?![\p{L}\p{N}])"#, options: [.caseInsensitive])
     private static let unitAtEndRegex = try! NSRegularExpression(pattern: #"(months?|years?|weeks?|days?|mths?|wks?|mth|wk|[dwmy])$"#, options: [.caseInsensitive])
 
     private static let weekdayNumbers = ["sunday": 1, "monday": 2, "tuesday": 3, "wednesday": 4,
@@ -269,7 +268,8 @@ public enum FollowUpParser {
         if let day = CalendarDay(phrase.split(whereSeparator: \.isWhitespace).last.map(String.init) ?? "") {
             return day
         }
-        let numericParts = phrase.split(whereSeparator: { $0 == "/" || $0 == "." }).map(String.init)
+        let numericParts = (phrase.split(whereSeparator: \.isWhitespace).last ?? "")
+            .split(whereSeparator: { $0 == "/" || $0 == "." }).map(String.init)
         if numericParts.count == 3, let first = Int(numericParts[0]),
            let second = Int(numericParts[1]), let third = Int(numericParts[2]) {
             if numericParts[0].count == 4 {

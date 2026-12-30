@@ -11,7 +11,7 @@ public enum KindDetector {
 
     private static let patterns: [(NSRegularExpression, InteractionKind)] = [
         (try! NSRegularExpression(pattern: #"(?<![\p{L}\p{N}])(?:coffees?|lunch(?:es)?|dinners?|drinks?|breakfast|brunch|teas?|beers?|supper|wine|aperitif)(?![\p{L}\p{N}])"#, options: [.caseInsensitive]), .meal),
-        (try! NSRegularExpression(pattern: #"(?<![\p{L}\p{N}])(?:call(?:s|ed|ing)?|phones?|phoned|phoning|video|zoom|rang|spoke|facetime|teams|whatsapp|google\s+meet)(?![\p{L}\p{N}])"#, options: [.caseInsensitive]), .call),
+        (try! NSRegularExpression(pattern: #"(?<![\p{L}\p{N}])(?:call(?:s|ed|ing)?|phone|phoned|phoning|video|zoom|rang|spoke|facetime|teams|whatsapp|google\s+meet)(?![\p{L}\p{N}])"#, options: [.caseInsensitive]), .call),
         (try! NSRegularExpression(pattern: #"(?<![\p{L}\p{N}])(?:email(?:s|ed|ing)?|e-mail(?:ed|ing)?|mail(?:ed|ing)?|wrote|replied|forwarded)(?![\p{L}\p{N}])"#, options: [.caseInsensitive]), .email),
         (try! NSRegularExpression(pattern: #"(?<![\p{L}\p{N}])(?:met|meetings?|meet|saw|met\s+up|visits?|visited|visiting|walk|together|workshop|conference|pitch|panel|event|demo|interviews?)(?![\p{L}\p{N}])"#, options: [.caseInsensitive]), .meeting)
     ]

@@ -238,3 +238,34 @@ private func day(_ text: String) -> CalendarDay { CalendarDay(text)! }
     #expect(FollowUpParser.parse("Follow up in 6m on the plan", today: monday)?.day == day("2027-09-01"))
     #expect(FollowUpParser.parse("Follow up in 6m to discuss", today: monday)?.day == day("2027-09-01"))
 }
+
+@Test func shortUnitsWorkInTheMiddleOfASentence() {
+    let today = CalendarDay("2027-03-01")!
+    for (text, day) in [
+        ("Follow up in 2w and send the deck", "2027-03-15"), ("Ping in 3d if she is silent", "2027-03-04"),
+        ("Follow up in 2w time", "2027-03-15"), ("Follow up in 6m please", "2027-09-01")
+    ] {
+        #expect(FollowUpParser.parse(text, today: today)?.day == CalendarDay(day), "\(text)")
+    }
+}
+
+@Test func aDateEndsWithItsLine() {
+    let today = CalendarDay("2027-03-01")!
+    #expect(FollowUpParser.parse("Follow up 14 March\n2000 euros are due", today: today)?.day == CalendarDay("2027-03-14"))
+    #expect(FollowUpParser.parse("Follow up in 2\nweeks were lost", today: today) == nil)
+}
+
+@Test func aWeekdayWithADateInFigures() {
+    let today = CalendarDay("2027-03-01")!
+    #expect(FollowUpParser.parse("Follow up on Sunday 14/03/2027", today: today)?.day == CalendarDay("2027-03-14"))
+}
+
+@Test func everyFormOfNoIsARefusalButAnOrdinaryNotIsNot() {
+    let today = CalendarDay("2027-03-01")!
+    for text in ["Won't follow up in 2 weeks", "She said we can’t chase in 2 weeks", "Cannot call back in 2 weeks"] {
+        #expect(FollowUpParser.parse(text, today: today) == nil, "\(text)")
+    }
+    for text in ["If not, follow up in 2 weeks", "Do not forget to follow up in 2 weeks", "Not sure yet, ping in 2 weeks"] {
+        #expect(FollowUpParser.parse(text, today: today)?.day == CalendarDay("2027-03-15"), "\(text)")
+    }
+}
