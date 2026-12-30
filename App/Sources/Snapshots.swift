@@ -113,9 +113,9 @@ private enum SnapshotContent {
         let model = AppModel(library: sample, saver: nil, today: { SampleData.day })
         let amina = model.library.people.first(where: { $0.name == "Amina Okello" })?.id
         switch mode {
-        case .today, .todayOpen, .todayCard, .todayDone, .todayPage, .caughtUp, .notSuggested:
+        case .today, .todayOpen, .todayCard, .todayDone, .todayPage, .caughtUp:
             break
-        case .person, .composing, .introducing, .introduced, .everyone, .everyoneDue, .search, .searchNotes, .notice:
+        case .person, .composing, .introducing, .introduced, .everyone, .everyoneDue, .notSuggested, .search, .searchNotes, .notice:
             model.filter = .everyone
             model.selection = amina
         case .manyLate:

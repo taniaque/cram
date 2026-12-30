@@ -26,20 +26,22 @@ struct FollowUpLine: View {
             DayCalendar(title: "Follow-up", day: person.followUp ?? model.today) {
                 model.setFollowUp($0, for: person.id)
             }
-            if person.followUp != nil {
-                Button("No follow-up") {
-                    model.setFollowUp(nil, for: person.id)
+            VStack(spacing: 8) {
+                if person.followUp != nil {
+                    Button("No follow-up") {
+                        model.setFollowUp(nil, for: person.id)
+                        pickingDate = false
+                    }
+                }
+                Button(person.isQuiet ? "Suggest again" : "Don’t suggest") {
+                    model.setQuiet(!person.isQuiet, for: person.id)
                     pickingDate = false
                 }
-                .padding(.bottom, person.isQuiet ? 0 : 20)
+                .help(person.isQuiet
+                    ? "Lets Cram bring up \(person.firstName) again"
+                    : "Keeps \(person.firstName) and the whole history. No suggestions, birthday notices or reminders.")
             }
-            Button(person.isQuiet ? "Suggest again" : "Don’t suggest") {
-                model.setQuiet(!person.isQuiet, for: person.id)
-                pickingDate = false
-            }
-            .buttonStyle(.plain)
             .padding(.bottom, 20)
-            .help(person.isQuiet ? "" : "Keeps \(person.firstName) and the whole history. No suggestions, birthday notices or reminders.")
         }
     }
 
@@ -49,7 +51,7 @@ struct FollowUpLine: View {
                 Image(systemName: "calendar").font(.system(size: 17, weight: .medium))
                     .foregroundStyle(notSuggested ? Palette.secondary : Palette.rose).accessibilityHidden(true)
                 Text(notSuggested ? "Not suggested" : person.followUp.map { DueText.long($0, today: model.today) } ?? "Set a follow-up")
-                    .foregroundStyle(notSuggested || late ? Palette.secondary : Palette.ink)
+                    .foregroundStyle(late ? Palette.late : notSuggested ? Palette.secondary : Palette.ink)
                     .fixedSize(horizontal: false, vertical: true)
                     .multilineTextAlignment(.leading)
             }

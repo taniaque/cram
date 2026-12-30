@@ -175,12 +175,13 @@ public struct Library: Sendable, Equatable {
     }
 
     /// After a note without a date a follow-up that is due moves on by a month, a later one stays.
-    /// A quiet person's due or missing follow-up stays empty instead.
+    /// For a quiet person nothing is planned, and the day that is due has served.
     private static func nextFollowUp(_ person: Person, today: CalendarDay) -> CalendarDay? {
-        if person.isQuiet, person.followUp.map({ $0 <= today }) != false { return nil }
-        return person.followUp.map { $0 <= today ? today.adding(months: 1) : $0 }
+        guard let due = person.followUp, due <= today else { return person.followUp }
+        return person.isQuiet ? nil : today.adding(months: 1)
     }
 
+    /// "Don’t suggest" and "Suggest again". The first also clears the follow-up.
     public mutating func setQuiet(_ quiet: Bool, for id: Person.ID, now: Date) {
         guard var person = peopleByID[id], person.deleted == nil, person.isQuiet != quiet else { return }
         person.isQuiet = quiet
