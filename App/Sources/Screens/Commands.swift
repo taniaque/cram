@@ -1,4 +1,5 @@
 import CramCore
+import Foundation
 import Observation
 import SwiftUI
 
@@ -30,6 +31,26 @@ final class WindowState {
     var sheet: EditorRoute?
     var focusRequest: WindowFocus?
     var noteDrafts: [Person.ID: String] = [:]
+
+    private static let draftsKey = "noteDrafts"
+
+    init() {
+        let stored = UserDefaults.standard.dictionary(forKey: Self.draftsKey) ?? [:]
+        noteDrafts = stored.reduce(into: [Person.ID: String]()) { drafts, entry in
+            guard let id = UUID(uuidString: entry.key), let text = entry.value as? String, !text.isEmpty
+            else { return }
+            drafts[id] = text
+        }
+    }
+
+    /// Written when the app quits or loses focus, so a half-typed note survives both.
+    func persistDrafts() {
+        let stored = noteDrafts.reduce(into: [String: String]()) { result, entry in
+            guard !entry.value.isEmpty else { return }
+            result[entry.key.uuidString] = entry.value
+        }
+        UserDefaults.standard.set(stored, forKey: Self.draftsKey)
+    }
 }
 
 struct ScreenCommands: Commands {

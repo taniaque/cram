@@ -1,3 +1,4 @@
+import AppKit
 import CramCore
 import Observation
 import SwiftUI
@@ -11,6 +12,7 @@ struct MainWindowView: View {
     @Environment(WindowState.self) private var window
     @Environment(\.undoManager) private var undoManager
     @FocusState private var focus: WindowFocus?
+    @State private var selectionBeforeSearch: Person.ID?
 
     private var person: Person? {
         guard let id = model.selection else { return nil }
@@ -42,14 +44,19 @@ struct MainWindowView: View {
             if let alert = model.alert { Text(alert.message) }
         }
         .onAppear {
-            model.undoManager = undoManager
+            if let undoManager { model.undoManager = undoManager }
             ensureSelection(selectingPlace: false)
-        }
-        .onChange(of: undoManager) { _, new in
-            model.undoManager = new
+            focus = .list
         }
         .onChange(of: model.filter) { _, _ in ensureSelection(selectingPlace: true) }
-        .onChange(of: model.search) { _, _ in ensureSelection(selectingPlace: true) }
+        .onChange(of: model.search) { old, new in
+            if old.isEmpty, !new.isEmpty { selectionBeforeSearch = model.selection }
+            if new.isEmpty, let remembered = selectionBeforeSearch {
+                selectionBeforeSearch = nil
+                model.selection = remembered
+            }
+            ensureSelection(selectingPlace: true)
+        }
         .onChange(of: model.library.people) { _, people in
             if let id = model.selection, !people.contains(where: { $0.id == id }) {
                 model.selection = nil
@@ -66,6 +73,12 @@ struct MainWindowView: View {
                 focus = request
             }
             window.focusRequest = nil
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
+            window.persistDrafts()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
+            window.persistDrafts()
         }
     }
 

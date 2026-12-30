@@ -12,7 +12,7 @@ struct HistoryList: View {
             if person.history.isEmpty {
                 Text("Your first note will appear here.").font(.bodyText).foregroundStyle(Palette.secondary)
             }
-            VStack(alignment: .leading, spacing: 0) {
+            LazyVStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(person.history.enumerated()), id: \.element.id) { index, entry in
                     HistoryRow(entry: entry, person: person, connectsToNext: index < person.history.count - 1)
                 }
@@ -66,16 +66,19 @@ private struct HistoryRow: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .background {
+        .background(alignment: .topLeading) {
             if connectsToNext {
-                GeometryReader { geometry in
-                    Rectangle().fill(Palette.line)
-                        .frame(width: 2, height: max(0, geometry.size.height - 17))
-                        .offset(x: 16, y: 17)
-                }
+                // Runs from this icon's centre to the next one's, so the circles read as joined.
+                Rectangle().fill(Palette.line).frame(width: 2).offset(x: 16, y: 17)
             }
         }
         .contextMenu {
+            Button("Edit entry") { begin() }
+            Button("Delete entry", role: .destructive) {
+                model.delete(interaction: entry.id, person: person.id)
+            }
+        }
+        .accessibilityActions {
             Button("Edit entry") { begin() }
             Button("Delete entry", role: .destructive) {
                 model.delete(interaction: entry.id, person: person.id)

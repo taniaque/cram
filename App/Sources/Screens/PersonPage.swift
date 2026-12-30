@@ -37,6 +37,6 @@ struct PersonPageView: View {
     }
 
     private var noteFocus: Binding<Bool> {
-        Binding(get: { focus == .note }, set: { if $0 { focus = .note } else if focus == .note { focus = nil } })
+        Binding(get: { focus == .note }, set: { if $0 { focus = .note } else if focus == .note { focus = .list } })
     }
 }

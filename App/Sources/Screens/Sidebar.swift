@@ -37,6 +37,10 @@ struct SidebarView: View {
                         Button("Edit group") { window.sheet = .group(group) }
                         Button("Delete group", role: .destructive) { model.delete(group: group.id) }
                     }
+                    .accessibilityActions {
+                        Button("Edit group") { window.sheet = .group(group) }
+                        Button("Delete group", role: .destructive) { model.delete(group: group.id) }
+                    }
                     .opacity(dragged == group.id ? 0.45 : 1)
                 }
                 Button { window.sheet = .group(nil) } label: {

@@ -25,6 +25,7 @@ struct PersonRowView: View {
                     Text(DueText.short(due, today: model.today))
                         .font(.tiny).foregroundStyle(late ? Palette.late : Palette.secondary)
                         .lineLimit(1)
+                        .layoutPriority(2)
                 }
             }
             .padding(.horizontal, 8)

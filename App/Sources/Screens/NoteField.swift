@@ -7,10 +7,12 @@ struct NoteField: View {
     var placeholder: String
     var isFocused: Binding<Bool> = .constant(false)
     var label = "Note"
+    /// The person the text belongs to, so each one keeps its own typing undo. Nil shares one stack.
+    var undoKey: Person.ID?
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            GrowingTextView(text: $text, isFocused: isFocused)
+            GrowingTextView(text: $text, isFocused: isFocused, undoKey: undoKey)
                 .frame(minHeight: 56, maxHeight: 190)
                 .font(.note)
                 .foregroundStyle(Palette.ink)
@@ -30,6 +32,7 @@ struct NoteField: View {
 private struct GrowingTextView: NSViewRepresentable {
     @Binding var text: String
     @Binding var isFocused: Bool
+    var undoKey: Person.ID?
 
     func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
 
@@ -71,10 +74,14 @@ private struct GrowingTextView: NSViewRepresentable {
     }
 
     func updateNSView(_ container: EditorContainer, context: Context) {
-        context.coordinator.parent = self
+        let coordinator = context.coordinator
+        let switched = coordinator.parent.undoKey != undoKey
+        coordinator.parent = self
         container.setFocus(isFocused)
         guard let editor = container.textView, editor.string != text else { return }
-        context.coordinator.undoManager.removeAllActions()
+        // Never assign over typing still on the stack: the next Command-Z would replay stale ranges.
+        // A set within the same person (a saved note) clears it; a switch keeps each person's own stack.
+        if !switched { coordinator.stack.removeAllActions() }
         editor.string = text
         container.invalidateIntrinsicContentSize()
         container.needsLayout = true
@@ -93,9 +100,19 @@ private struct GrowingTextView: NSViewRepresentable {
     final class Coordinator: NSObject, NSTextViewDelegate {
         var parent: GrowingTextView
         weak var container: EditorContainer?
-        let undoManager = UndoManager()
+        private var stacks: [Person.ID: UndoManager] = [:]
+        private let sharedStack = UndoManager()
 
         init(parent: GrowingTextView) { self.parent = parent }
+
+        /// The stack for the person whose text is showing, so typing undo survives switching persons.
+        var stack: UndoManager {
+            guard let key = parent.undoKey else { return sharedStack }
+            if let stack = stacks[key] { return stack }
+            let stack = UndoManager()
+            stacks[key] = stack
+            return stack
+        }
 
         func textDidChange(_ notification: Notification) {
             guard let editor = notification.object as? NSTextView else { return }
@@ -104,7 +121,7 @@ private struct GrowingTextView: NSViewRepresentable {
             container?.needsLayout = true
         }
 
-        func undoManager(for view: NSTextView) -> UndoManager? { undoManager }
+        func undoManager(for view: NSTextView) -> UndoManager? { stack }
     }
 }
 
@@ -201,7 +218,7 @@ private struct LiveAnnouncement: ViewModifier {
     let message: String
 
     func body(content: Content) -> some View {
-        content.onChange(of: message, initial: true) { _, new in
+        content.onChange(of: message) { _, new in
             AccessibilityNotification.Announcement(new).perform()
         }
     }
