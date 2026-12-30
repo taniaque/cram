@@ -14,7 +14,7 @@ public struct Backup: Equatable, Sendable {
 
     /// Readable JSON with sorted keys, dates in ISO 8601 exact to the millisecond.
     public func data() throws -> Data {
-        return try RecordCoding.encoder.encode(Contents(format: "cram-backup", version: 1, created: created, people: people, groups: groups))
+        return try RecordCoding.encoder.encode(Contents(format: "cram-backup", version: Self.formatVersion, created: created, people: people, groups: groups))
     }
 
     public init(data: Data) throws {
@@ -22,7 +22,7 @@ public struct Backup: Equatable, Sendable {
               let format = object["format"] as? String, format == "cram-backup"
         else { throw BackupError.notABackup }
         guard let version = object["version"] as? Int else { throw BackupError.damaged }
-        guard version <= 1 else { throw BackupError.newerVersion(version) }
+        guard version <= Self.formatVersion else { throw BackupError.newerVersion(version) }
         let decoder = RecordCoding.decoder
         do {
             let contents = try decoder.decode(Contents.self, from: data)
@@ -66,6 +66,9 @@ public struct Backup: Equatable, Sendable {
         }
         return Array(result.values)
     }
+
+    /// The backup format this Cram writes. An older backup still restores; a newer one is refused.
+    private static let formatVersion = 2
 
     private struct Contents: Codable {
         var format: String

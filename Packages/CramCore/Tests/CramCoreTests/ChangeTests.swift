@@ -10,6 +10,7 @@ private let british = Locale(identifier: "en_GB")
         (.gotInTouch, "Got in touch"),
         (.addEntry, "Add history entry"),
         (.changeFollowUp, "Change follow-up"),
+        (.changeRhythm, "Rhythm"),
         (.changeEntryKind, "Change history type"),
         (.editEntry, "Edit history entry"),
         (.deleteEntry, "Delete history entry"),
@@ -42,6 +43,12 @@ private let british = Locale(identifier: "en_GB")
     #expect(Change.changeFollowUp.notice(today: today, locale: british) == "Follow-up cleared.")
     let followUp = CalendarDay("2027-01-17")!
     #expect(Change.changeFollowUp.notice(today: today, followUp: followUp, locale: british) == "Saved. Next follow-up 17 Jan")
+}
+
+@Test func changingARhythmSaysWhatItBecame() {
+    #expect(Change.changeRhythm.notice(today: today, rhythm: Rhythm(count: 3, unit: .months)) == "Every 3 months.")
+    #expect(Change.changeRhythm.notice(today: today, rhythm: Rhythm(count: 1, unit: .weeks)) == "Every week.")
+    #expect(Change.changeRhythm.notice(today: today) == "No rhythm.")
 }
 
 @Test func aCorrectedTypeIsSaidWithItsArticle() {

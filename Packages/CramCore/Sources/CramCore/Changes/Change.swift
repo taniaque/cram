@@ -6,6 +6,7 @@ public enum Change: Sendable {
     case gotInTouch
     case addEntry
     case changeFollowUp
+    case changeRhythm
     case changeEntryKind
     case editEntry
     case deleteEntry
@@ -23,6 +24,7 @@ public enum Change: Sendable {
         case .gotInTouch: return "Got in touch"
         case .addEntry: return "Add history entry"
         case .changeFollowUp: return "Change follow-up"
+        case .changeRhythm: return "Rhythm"
         case .changeEntryKind: return "Change history type"
         case .editEntry: return "Edit history entry"
         case .deleteEntry: return "Delete history entry"
@@ -37,10 +39,10 @@ public enum Change: Sendable {
     }
 
     /// The words shown once the change is saved, or nil when the change says nothing, as moving
-    /// groups does. `followUp` is the person's next follow-up after the change, `kind` the type
-    /// of a history entry, and `imported` how many people an import added.
+    /// groups does. `followUp` is the person's next follow-up after the change, `rhythm` their
+    /// rhythm, `kind` the type of a history entry, and `imported` how many people an import added.
     public func notice(
-        today: CalendarDay, followUp: CalendarDay? = nil,
+        today: CalendarDay, followUp: CalendarDay? = nil, rhythm: Rhythm? = nil,
         kind: InteractionKind? = nil, imported: Int = 0, locale: Locale = .current
     ) -> String? {
         switch self {
@@ -50,6 +52,8 @@ public enum Change: Sendable {
         case .changeFollowUp:
             guard let followUp else { return "Follow-up cleared." }
             return "Saved. Next follow-up \(DueText.date(followUp, today: today, locale: locale))"
+        case .changeRhythm:
+            return rhythm.map { "\($0.title)." } ?? "No rhythm."
         case .changeEntryKind, .editEntry:
             guard let kind else { return nil }
             return "Saved as \(kind == .email ? "an" : "a") \(kind.rawValue)."

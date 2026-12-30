@@ -17,7 +17,7 @@ private func remove(_ folder: LibraryFolder) {
     try? FileManager.default.removeItem(at: folder.url)
 }
 
-@Test func missingFolderIsCreatedWithVersionOne() throws {
+@Test func missingFolderIsCreatedWithTheCurrentVersion() throws {
     let folder = temporaryFolder()
     defer { remove(folder) }
     #expect(!FileManager.default.fileExists(atPath: folder.url.path))
@@ -28,7 +28,7 @@ private func remove(_ folder: LibraryFolder) {
     #expect(FileManager.default.fileExists(atPath: folder.url.path))
     let data = try Data(contentsOf: folder.url.appendingPathComponent("library.json"))
     let metadata = try JSONSerialization.jsonObject(with: data) as? [String: Int]
-    #expect(metadata == ["version": 1])
+    #expect(metadata == ["version": 2])
 }
 
 @Test func everyFieldSurvivesARoundTripIncludingDeletedRecords() throws {
@@ -136,6 +136,43 @@ private func remove(_ folder: LibraryFolder) {
         with: Data(contentsOf: folder.url.appendingPathComponent("Unreadable/\(valid.id)-1.json"))
     ) as? [String: Any]
     #expect(invalid?["followUp"] as? String == "2027-02-30")
+}
+
+@Test func versionOneOpensAndIsRaisedToTheCurrentVersion() throws {
+    let folder = temporaryFolder()
+    defer { remove(folder) }
+    _ = try folder.load()
+    let id = UUID()
+    let record = """
+        {"id": "\(id.uuidString)", "name": "Amina Okello", "followUp": "2027-01-13",
+        "created": "2026-09-21T14:13:20.000Z", "modified": "2026-09-21T14:13:20.000Z"}
+        """
+    try Data(record.utf8).write(to: folder.url.appendingPathComponent("People/\(id.uuidString).json"))
+    try Data(#"{"version": 1}"#.utf8).write(to: folder.url.appendingPathComponent("library.json"))
+
+    let result = try folder.load()
+    #expect(result.unreadable.isEmpty)
+    #expect(result.people.first?.name == "Amina Okello")
+    #expect(result.people.first?.followUp == day("2027-01-13"))
+    #expect(result.people.first?.rhythm == nil)
+    let data = try Data(contentsOf: folder.url.appendingPathComponent("library.json"))
+    let metadata = try JSONSerialization.jsonObject(with: data) as? [String: Int]
+    #expect(metadata == ["version": 2])
+
+    // And it saves on from there.
+    try folder.save(Person(name: "Jonas", created: Date(timeIntervalSince1970: 1_790_000_000)))
+    #expect(try folder.load().people.count == 2)
+}
+
+@Test func versionThreeIsRefusedAsNewer() throws {
+    let folder = temporaryFolder()
+    defer { remove(folder) }
+    _ = try folder.load()
+    try Data(#"{"version": 3}"#.utf8).write(to: folder.url.appendingPathComponent("library.json"))
+    #expect(throws: LibraryError.newerVersion(3)) { try folder.load() }
+    #expect(throws: LibraryError.newerVersion(3)) {
+        try folder.save(Person(name: "Amina", created: Date(timeIntervalSince1970: 1)))
+    }
 }
 
 @Test func newerVersionThrowsWithoutChangingAnything() throws {

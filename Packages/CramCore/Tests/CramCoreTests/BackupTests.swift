@@ -35,7 +35,7 @@ private func backupFixture() -> Backup {
 @Test func backupIsReadableJsonWithSortedKeysAndMillisecondDates() throws {
     let text = String(data: try backupFixture().data(), encoding: .utf8)!
     #expect(text.contains("\"format\" : \"cram-backup\""))
-    #expect(text.contains("\"version\" : 1"))
+    #expect(text.contains("\"version\" : 2"))
     #expect(text.contains(".250Z"))
     #expect(text.contains(".500Z"))
     let keys = ["created", "format", "groups", "people", "version"]
@@ -68,9 +68,22 @@ private func backupFixture() -> Backup {
     #expect(throws: BackupError.notABackup) { try Backup(data: Data("[1, 2]".utf8)) }
 }
 
+@Test func versionOneBackupStillRestores() throws {
+    let id = UUID(uuidString: "22222222-2222-2222-2222-222222222222")!
+    let data = Data("""
+        {"format":"cram-backup","version":1,"created":"2026-12-21T10:00:00Z","people":[{"id":"\(id.uuidString)","name":"Amina Okello","created":"2026-12-20T09:00:00Z","modified":"2026-12-21T10:00:00Z"}],"groups":[]}
+        """.utf8)
+    let backup = try Backup(data: data)
+    #expect(backup.people.first?.name == "Amina Okello")
+    #expect(backup.people.first?.rhythm == nil)
+    var library = Library()
+    library.restore(backup)
+    #expect(library.person(id)?.name == "Amina Okello")
+}
+
 @Test func newerVersionWhenVersionIsHigher() {
-    let data = Data("{\"format\": \"cram-backup\", \"version\": 2}".utf8)
-    #expect(throws: BackupError.newerVersion(2)) { try Backup(data: data) }
+    let data = Data("{\"format\": \"cram-backup\", \"version\": 3}".utf8)
+    #expect(throws: BackupError.newerVersion(3)) { try Backup(data: data) }
 }
 
 @Test func damagedWhenTheRestCannotBeDecoded() {

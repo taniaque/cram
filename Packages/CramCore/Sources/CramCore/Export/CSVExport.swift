@@ -3,7 +3,7 @@ import Foundation
 /// For spreadsheets: a byte order mark so Excel reads accents correctly, CRLF, quoting per RFC 4180.
 public enum CSVExport {
     public static func people(_ people: [Person], groups: [PersonGroup]) -> String {
-        let header = ["Name", "Role", "Organisation", "Emails", "Phones", "LinkedIn", "Group", "Tags", "Follow up", "Cares about", "You promised", "Last contact"]
+        let header = ["Name", "Role", "Organisation", "Emails", "Phones", "LinkedIn", "Group", "Tags", "Follow up", "Rhythm", "Cares about", "You promised", "Last contact"]
         let groupNames = Dictionary(groups.map { ($0.id, $0) }, uniquingKeysWith: { current, incoming in
             incoming.modified > current.modified ? incoming : current
         }).mapValues(\.name)
@@ -18,6 +18,7 @@ public enum CSVExport {
                 person.groupID.flatMap { groupNames[$0] } ?? "",
                 person.tags.joined(separator: "; "),
                 person.followUp.map { $0.description } ?? "",
+                person.rhythm.map { $0.title } ?? "",
                 person.caresAbout,
                 person.promised,
                 person.lastInteraction.map { $0.day.description } ?? "",

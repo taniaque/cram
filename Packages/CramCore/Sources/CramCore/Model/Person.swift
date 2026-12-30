@@ -16,6 +16,8 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
     public var groupID: PersonGroup.ID?
     public var tags: [String]
     public var followUp: CalendarDay?
+    /// How often to follow up, or nil when the owner has not chosen a rhythm.
+    public var rhythm: Rhythm?
     public var caresAbout: String
     public var promised: String
     /// Always newest first.
@@ -29,6 +31,7 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
         id: UUID = UUID(), name: String, role: String = "", organisation: String = "",
         emails: [String] = [], phones: [String] = [], linkedIn: String = "",
         groupID: PersonGroup.ID? = nil, tags: [String] = [], followUp: CalendarDay? = nil,
+        rhythm: Rhythm? = nil,
         caresAbout: String = "", promised: String = "", history: [Interaction] = [],
         created: Date = Date(), modified: Date? = nil, deleted: Date? = nil
     ) {
@@ -42,6 +45,7 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
         self.groupID = groupID
         self.tags = tags
         self.followUp = followUp
+        self.rhythm = rhythm
         self.caresAbout = caresAbout
         self.promised = promised
         self.history = history.sorted(by: Interaction.newestFirst)
@@ -62,6 +66,8 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
         groupID = try container.decodeIfPresent(UUID.self, forKey: .groupID)
         tags = try container.decodeIfPresent([String].self, forKey: .tags) ?? []
         followUp = try container.decodeIfPresent(CalendarDay.self, forKey: .followUp)
+        // A rhythm in words we do not know means no rhythm, never an unreadable record.
+        rhythm = (try? container.decodeIfPresent(Rhythm.self, forKey: .rhythm)) ?? nil
         caresAbout = try container.decodeIfPresent(String.self, forKey: .caresAbout) ?? ""
         promised = try container.decodeIfPresent(String.self, forKey: .promised) ?? ""
         let decodedHistory = try container.decodeIfPresent([Interaction].self, forKey: .history) ?? []
@@ -76,7 +82,7 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case id, name, role, organisation, emails, phones, linkedIn, groupID, tags, followUp
-        case caresAbout, promised, history, created, modified, deleted
+        case rhythm, caresAbout, promised, history, created, modified, deleted
     }
 
     public var initials: String { Initials.from(name) }

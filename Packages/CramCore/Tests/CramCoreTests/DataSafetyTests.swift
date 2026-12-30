@@ -187,6 +187,7 @@ func randomEditsSurviveSavingAndLoading(seed: Int) throws {
         groupID: group.id,
         tags: ["=SUM(A1)", "+44 20", "-5", "@mention", "plain, tag"],
         followUp: day("2027-01-13"),
+        rhythm: Rhythm(count: 6, unit: .weeks),
         caresAbout: "line one\nline two",
         promised: "\"quoted\"",
         history: [
@@ -200,7 +201,7 @@ func randomEditsSurviveSavingAndLoading(seed: Int) throws {
     let people = [nasty, plain, deleted]
 
     let rows = CSV.parse(CSVExport.people(people, groups: [group]))
-    #expect(rows.first == ["Name", "Role", "Organisation", "Emails", "Phones", "LinkedIn", "Group", "Tags", "Follow up", "Cares about", "You promised", "Last contact"])
+    #expect(rows.first == ["Name", "Role", "Organisation", "Emails", "Phones", "LinkedIn", "Group", "Tags", "Follow up", "Rhythm", "Cares about", "You promised", "Last contact"])
     #expect(rows.count == 3) // header plus the two live people; the deleted one is left out
     let row = try #require(rows.first { $0[0] == "Amina \"Boss\" Okello, Jr." })
     #expect(row == [
@@ -213,12 +214,13 @@ func randomEditsSurviveSavingAndLoading(seed: Int) throws {
         "Friends, close",
         "'=SUM(A1); +44 20; -5; @mention; plain, tag",
         "2027-01-13",
+        "Every 6 weeks",
         "line one\nline two",
         "\"quoted\"",
         "2026-12-29",
     ])
     let plainRow = try #require(rows.first { $0[0] == "Jonas Lindqvist" })
-    #expect(plainRow == ["Jonas Lindqvist"] + [String](repeating: "", count: 11))
+    #expect(plainRow == ["Jonas Lindqvist"] + [String](repeating: "", count: 12))
 
     let historyRows = CSV.parse(CSVExport.history(people))
     #expect(historyRows.first == ["Date", "Name", "Organisation", "Type", "Note"])
