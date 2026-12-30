@@ -9,9 +9,7 @@ struct Brief: View {
     @State private var promised = ""
     @State private var editing: Field?
     @State private var editingPersonID: Person.ID?
-    @State private var keepingPromise = false
     @FocusState private var focused: Field?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private enum Field: Hashable { case caresAbout, promised }
 
@@ -48,7 +46,7 @@ struct Brief: View {
                 } else {
                     HStack(alignment: .top, spacing: 8) {
                         if !promised.isEmpty && !model.isReadOnly {
-                            keepButton
+                            PromiseKeepButton(person: person)
                         }
                         EditableText(value: promised.isEmpty ? "Add what you promised" : promised,
                                  empty: promised.isEmpty, strong: !promised.isEmpty) { begin(.promised) }
@@ -94,34 +92,6 @@ struct Brief: View {
                 .fixedSize(horizontal: false, vertical: true)
             content().frame(maxWidth: .infinity, alignment: .leading)
         }
-    }
-
-    private var keepButton: some View {
-        Button {
-            keepingPromise = true
-            let promise = person.promised
-            Task {
-                try? await Task.sleep(for: .milliseconds(350))
-                model.keepPromise(promise, for: person.id)
-                keepingPromise = false
-            }
-        } label: {
-            ZStack {
-                Circle().stroke(Palette.secondary, lineWidth: 1.5)
-                if keepingPromise {
-                    Circle().fill(Palette.done)
-                    Image(systemName: "checkmark")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(.white)
-                }
-            }
-            .frame(width: 16, height: 16)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(keepingPromise)
-        .accessibilityLabel("Mark as kept")
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: keepingPromise)
     }
 
     private func field(_ title: String, text: Binding<String>, field: Field) -> some View {

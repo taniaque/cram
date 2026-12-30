@@ -61,6 +61,43 @@ struct FollowUpLine: View {
     }
 }
 
+/// The circle beside an open promise: a click marks it as kept. Shared by the person's page and
+/// the line on the Today screen.
+struct PromiseKeepButton: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let person: Person
+    @State private var keeping = false
+
+    var body: some View {
+        Button {
+            keeping = true
+            let promise = person.promised
+            Task {
+                try? await Task.sleep(for: .milliseconds(350))
+                model.keepPromise(promise, for: person.id)
+                keeping = false
+            }
+        } label: {
+            ZStack {
+                Circle().stroke(Palette.secondary, lineWidth: 1.5)
+                if keeping {
+                    Circle().fill(Palette.done)
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(.white)
+                }
+            }
+            .frame(width: 16, height: 16)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(keeping)
+        .accessibilityLabel("Mark as kept")
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: keeping)
+    }
+}
+
 /// A month to pick a day from: any day for a follow-up, today or earlier for something that happened.
 struct DayCalendar: View {
     @Environment(AppModel.self) private var model
