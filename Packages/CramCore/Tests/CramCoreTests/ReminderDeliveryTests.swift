@@ -108,3 +108,19 @@ private func notification(_ reminder: Reminder) -> DeliveredReminder {
         today: day("2027-01-12"), enabled: true
     ) == [notifications[2].id])
 }
+
+@Test func aDeliveredReminderThatAlsoCountsLatePeopleStays() {
+    let mei = person("Mei Chen", followUp: day("2027-01-04"))
+    let jonas = person("Jonas Lindqvist", followUp: day("2027-01-05"))
+    for role in ["", "Director"] {
+        let amina = person("Amina Okello", role: role, followUp: day("2027-01-13"))
+        let reminder = ReminderPlanner.plan([amina, mei, jonas], today: day("2027-01-12"), currentHour: 8)[0]
+        #expect(reminder.body.hasSuffix("2 others are late."))
+        #expect(ReminderPlanner.deliveredToRemove(
+            [notification(reminder)], people: [amina, mei, jonas], today: day("2027-01-13"), enabled: true
+        ).isEmpty)
+        #expect(ReminderPlanner.deliveredToRemove(
+            [notification(reminder)], people: [mei, jonas], today: day("2027-01-13"), enabled: true
+        ) == [reminder.id])
+    }
+}

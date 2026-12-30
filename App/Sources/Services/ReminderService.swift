@@ -77,7 +77,7 @@ final class ReminderService {
 
     private func deliveredNotifications() async -> [DeliveredReminder] {
         await withCheckedContinuation { continuation in
-            center.getDeliveredNotifications { notifications in
+            center.getDeliveredNotifications { @Sendable notifications in
                 continuation.resume(returning: notifications.map {
                     DeliveredReminder(
                         id: $0.request.identifier,
@@ -130,7 +130,7 @@ final class ReminderService {
             )
             let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
             let request = UNNotificationRequest(identifier: reminder.id, content: content, trigger: trigger)
-            center.add(request)
+            center.add(request, withCompletionHandler: nil)
         }
     }
 }
