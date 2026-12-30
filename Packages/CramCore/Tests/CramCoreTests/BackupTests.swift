@@ -34,8 +34,8 @@ private func backupFixture() -> Backup {
 
 @Test func backupIsReadableJsonWithSortedKeysAndMillisecondDates() throws {
     let text = String(data: try backupFixture().data(), encoding: .utf8)!
-    #expect(text.contains("\"format\" : \"cram-backup\""))
-    #expect(text.contains("\"version\" : 2"))
+    #expect(text.contains("\"format\":\"cram-backup\""))
+    #expect(text.contains("\"version\":2"))
     #expect(text.contains(".250Z"))
     #expect(text.contains(".500Z"))
     let keys = ["created", "format", "groups", "people", "version"]

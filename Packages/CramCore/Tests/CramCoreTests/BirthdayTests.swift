@@ -465,7 +465,7 @@ private func member(
     let amina = person("Amina Okello", birthday: Birthday(day: 3, month: 11, year: 2025))
     let backup = Backup(created: fixed, people: [amina], groups: [])
     let data = try backup.data()
-    #expect(String(data: data, encoding: .utf8)!.contains("\"version\" : 2"))
+    #expect(String(data: data, encoding: .utf8)!.contains("\"version\":2"))
     let restored = try Backup(data: data)
     #expect(restored.people.first?.birthday == amina.birthday)
 
