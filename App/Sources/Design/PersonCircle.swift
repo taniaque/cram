@@ -12,6 +12,7 @@ struct PersonCircle: View {
             .font(.system(size: size * 0.355, weight: .semibold))
             .foregroundStyle(.white)
             .lineLimit(1)
+            .minimumScaleFactor(0.5)
             .frame(width: size, height: size)
             .background(colour?.fill ?? GroupColour.slate.fill, in: .circle)
             .accessibilityHidden(true)

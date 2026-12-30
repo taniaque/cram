@@ -29,6 +29,7 @@ private struct SolidFace: View {
     let font: Font
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @FocusState private var focused: Bool
 
     private var anim: Animation? { reduceMotion ? nil : .easeInOut(duration: 0.15) }
 
@@ -45,6 +46,12 @@ private struct SolidFace: View {
                 }
             }
             .opacity(isEnabled ? 1 : 0.4)
+            .overlay {
+                if focused {
+                    RoundedRectangle(cornerRadius: radius).stroke(Palette.ink, lineWidth: 2)
+                }
+            }
+            .focused($focused)
             .animation(anim, value: configuration.isPressed)
             .animation(anim, value: isEnabled)
     }
@@ -55,6 +62,7 @@ private struct PillFace: View {
     @State private var hovering = false
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @FocusState private var focused: Bool
 
     private var anim: Animation? { reduceMotion ? nil : .easeInOut(duration: 0.15) }
     private var ink: Color { hovering ? Palette.action : Palette.ink }
@@ -72,6 +80,12 @@ private struct PillFace: View {
                 }
             }
             .opacity(isEnabled ? 1 : 0.4)
+            .overlay {
+                if focused {
+                    Capsule().stroke(Palette.ink, lineWidth: 2)
+                }
+            }
+            .focused($focused)
             .onHover { hovering = $0 }
             .animation(anim, value: hovering)
             .animation(anim, value: configuration.isPressed)

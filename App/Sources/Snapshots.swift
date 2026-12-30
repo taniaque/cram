@@ -15,7 +15,7 @@ enum Snapshots {
             else { continue }
             view.cacheDisplay(in: view.bounds, to: bitmap)
             try? bitmap.representation(using: .png, properties: [:])?
-                .write(to: folder.appending(path: "hello-\(name).png"))
+                .write(to: folder.appending(path: "gallery-\(name).png"))
         }
         print("snapshots: \(folder.path(percentEncoded: false))")
         NSApp.terminate(nil)

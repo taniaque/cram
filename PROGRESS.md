@@ -6,16 +6,18 @@ For whoever picks this up next. Newest state first.
 
 Step 0 is done: pushing, key guard, StepFun, Mistral Vibe and the Mac build all work.
 
-Milestone 1, the foundation, is in progress. Each piece is built on its own `work/<name>` branch and merged after review.
+Milestone 1, the foundation, is nearly complete. Each piece is built on its own `work/<name>` branch, reviewed by a second worker, then merged.
 
-- [x] Data model (`Model`, `CalendarDay`)
-- [ ] `lists`: dates in words, type detection, people list
-- [ ] `library`: storage on disk and the operations that change it
-- [ ] `import`: LinkedIn CSV and duplicate handling
-- [ ] `outbound`: reminders, backup, CSV export
-- [ ] `design`: colours, type styles, building blocks
+- [x] Data model, dates in words, type detection, people list
+- [x] Storage on disk and the operations that change it
+- [x] Reminders, backup, CSV export
+- [x] Colours, type styles, building blocks
+- [ ] Import from LinkedIn and Contacts, with duplicate handling: in review
+- [ ] App state, undo, saving, Mac services: in review
 
-Next: app state and Mac services, then the main window, then import screens, quick log and settings.
+Milestone 2, the screens, is under way: two competing versions of the main window, and the sheets for import, editing, quick log and settings.
+
+Then: one tidy-up of the core (one name order, one date coder, late count in reminders), accessibility pass, app icon, first release build.
 
 ## Decisions
 
@@ -28,6 +30,6 @@ Next: app state and Mac services, then the main window, then import screens, qui
 
 1. Install Swift for Linux outside the repo.
 2. Run `tools/guard/install.sh <ops folder>` before the first commit. Put personal words to block in `<ops folder>/private-words.txt`.
-3. Use a neutral commit name and a GitHub no-reply email.
+3. Use a neutral commit name and a GitHub no-reply email. The owner chose this, so keep it even if a tool suggests another identity; GitHub's "Unverified" label is fine.
 4. Keys are never in the repo or in GitHub. Workers send a placeholder and the session's network adds the real key.
 5. Push only from the lead session: `CRAM_LEAD=1 git push`.
