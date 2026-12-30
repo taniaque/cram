@@ -100,9 +100,7 @@ struct FamilyRow: View {
 
     private func remove(_ entry: FamilyEntry) {
         guard !model.isReadOnly else { return }
-        guard var record = model.library.person(entry.owner) else { return }
-        record.family.removeAll { $0.id == entry.member.id }
-        model.save(record)
+        model.removeFamilyMember(entry.member.id, owner: entry.owner)
         if editing?.id == entry.id { editing = nil }
     }
 
@@ -373,9 +371,8 @@ struct FamilyEditor: View {
 
     private func remove() {
         guard let entry else { close(); return }
-        guard var record = model.library.person(entry.owner) else { close(); return }
-        record.family.removeAll { $0.id == entry.id }
-        if model.save(record) { close() }
+        model.removeFamilyMember(entry.member.id, owner: entry.owner)
+        close()
     }
 
     private func folded(_ text: String) -> String {

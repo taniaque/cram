@@ -337,6 +337,10 @@ struct ImportFlow: View {
             guard let id, let person = peopleByID[id] else { continue }
             var decision = decisions[item.id] ?? .skip
             if decisions[item.id] == nil, case .same = item.outcome { decision = .merge(person.id) }
+            if case .skip = decision {
+                details[item.id] = filledDetails(person: person, merged: person)
+                continue
+            }
             let rowPlan = ImportPlan(candidates: [item.candidate], existing: [person])
             let merged = rowPlan.apply([0: decision], existing: [person], now: now).first ?? person
             details[item.id] = filledDetails(person: person, merged: merged)

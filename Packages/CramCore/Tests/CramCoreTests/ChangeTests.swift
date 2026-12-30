@@ -78,3 +78,11 @@ private let british = Locale(identifier: "en_GB")
     #expect(Change.importPeople.notice(today: today, imported: 2) == "Imported 2 people.")
     #expect(Change.importPeople.notice(today: today, imported: 0) == "Imported 0 people.")
 }
+
+@Test func anImportThatOnlyUpdatesPeopleSaysSo() {
+    #expect(Change.importPeople.notice(today: today, imported: 0, updated: 50) == "Updated 50 people.")
+    #expect(Change.importPeople.notice(today: today, imported: 0, updated: 1) == "Updated 1 person.")
+    #expect(Change.importPeople.notice(today: today, imported: 3, updated: 50) == "Imported 3 people and updated 50.")
+    #expect(Change.importPeople.notice(today: today, imported: 1, updated: 1) == "Imported 1 person and updated 1.")
+    #expect(Change.importPeople.notice(today: today, imported: 0, updated: 0) == "Imported 0 people.")
+}
