@@ -7,7 +7,7 @@ public enum CSVExport {
         let groupNames = Dictionary(groups.map { ($0.id, $0) }, uniquingKeysWith: { current, incoming in
             incoming.modified > current.modified ? incoming : current
         }).mapValues(\.name)
-        let rows = people.filter { $0.deleted == nil }.sorted { nameFirst($0.name, $1.name) }.map { person -> [String] in
+        let rows = people.filter { $0.deleted == nil }.sorted { Text.compare($0.name, $1.name) == .orderedAscending }.map { person -> [String] in
             [
                 person.name,
                 person.role,
@@ -75,11 +75,5 @@ public enum CSVExport {
         let rest = value.dropFirst()
         guard !rest.isEmpty, rest.allSatisfy({ $0.isNumber || " ()-.".contains($0) }) else { return false }
         return rest.contains { $0.isNumber }
-    }
-
-    private static func nameFirst(_ a: String, _ b: String) -> Bool {
-        let foldedA = a.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
-        let foldedB = b.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
-        return foldedA != foldedB ? foldedA < foldedB : a < b
     }
 }

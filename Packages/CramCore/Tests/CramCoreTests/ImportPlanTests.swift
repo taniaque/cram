@@ -141,7 +141,7 @@ import Testing
         }
     }
 
-    @Test(arguments: [("Dan", "Daniel"), ("Daniel", "Dan"), ("D", "Daniel"), ("Daniel", "D")])
+    @Test(arguments: [("Dan", "Daniel"), ("Ana", "Anastasia"), ("Daniel", "Dan"), ("Anastasia", "Ana")])
     func shortFirstNamesArePossibleMatches(first: String, second: String) {
         let original = Person(name: "\(second) Okello", organisation: "Baobab", created: created)
         let candidate = ImportCandidate(name: "\(first) Okello", organisation: "Baobab Ltd")
@@ -154,6 +154,24 @@ import Testing
             existing: [notAPrefix]
         ).items[0].outcome else {
             Issue.record("A two-letter prefix is not a common short form"); return
+        }
+    }
+
+    @Test(arguments: [("Dana", "Daniel"), ("Daniel", "Dana")])
+    func differentNamesSharingThreeLettersAreNew(first: String, second: String) {
+        let original = Person(name: "\(second) Kim", organisation: "Baobab", created: created)
+        let candidate = ImportCandidate(name: "\(first) Kim", organisation: "Baobab")
+        guard case .new = ImportPlan(candidates: [candidate], existing: [original]).items[0].outcome else {
+            Issue.record("Names that are not prefixes must not be short forms"); return
+        }
+    }
+
+    @Test(arguments: [("D", "Daniel"), ("Daniel", "D")])
+    func singleInitialsRemainPossibleMatches(first: String, second: String) {
+        let original = Person(name: "\(second) Kim", organisation: "Baobab", created: created)
+        let candidate = ImportCandidate(name: "\(first) Kim", organisation: "Baobab")
+        guard case .perhaps = ImportPlan(candidates: [candidate], existing: [original]).items[0].outcome else {
+            Issue.record("A single initial should remain a possible match"); return
         }
     }
 
