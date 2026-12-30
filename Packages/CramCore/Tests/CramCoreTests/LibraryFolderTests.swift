@@ -172,6 +172,64 @@ private func remove(_ folder: LibraryFolder) {
     #expect(result.unreadable == ["library.json"])
     #expect(!FileManager.default.fileExists(atPath: metadata.path))
     #expect(try String(contentsOf: folder.url.appendingPathComponent("Unreadable/library.json"), encoding: .utf8) == "not json")
+    let added = Person(name: "Jonas", created: Date(timeIntervalSince1970: 1_790_000_100))
+    try folder.save(added)
+    let reloaded = try folder.load()
+    #expect(Set(reloaded.people) == Set([person, added]))
+    #expect(reloaded.unreadable.isEmpty)
+}
+
+@Test func missingMetadataIsRecreatedWithoutLosingPeople() throws {
+    let folder = temporaryFolder()
+    defer { remove(folder) }
+    _ = try folder.load()
+    let person = Person(name: "Amina", created: Date(timeIntervalSince1970: 1_790_000_000))
+    try folder.save(person)
+    try FileManager.default.removeItem(at: folder.url.appendingPathComponent("library.json"))
+    let loaded = try folder.load()
+    #expect(loaded.people == [person])
+    #expect(loaded.unreadable.isEmpty)
+    let added = Person(name: "Jonas", created: Date(timeIntervalSince1970: 1_790_000_100))
+    try folder.save(added)
+    #expect(Set(try folder.load().people) == Set([person, added]))
+}
+
+@Test func decodingNeedsOnlyRequiredFieldsAndDefaultsFutureFields() throws {
+    let folder = temporaryFolder()
+    defer { remove(folder) }
+    _ = try folder.load()
+    let minimalID = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
+    let modifiedID = UUID(uuidString: "00000000-0000-0000-0000-000000000002")!
+    let groupID = UUID(uuidString: "00000000-0000-0000-0000-000000000003")!
+    let interactionID = UUID(uuidString: "00000000-0000-0000-0000-000000000004")!
+    let minimal: [String: Any] = [
+        "id": minimalID.uuidString, "name": "Amina",
+        "history": [["id": interactionID.uuidString, "day": "2027-01-31", "text": "Hello", "kind": "future-kind"]]
+    ]
+    let withModified: [String: Any] = [
+        "id": modifiedID.uuidString, "name": "Jonas", "modified": "2026-09-21T14:13:20.123Z"
+    ]
+    let group: [String: Any] = ["id": groupID.uuidString, "name": "Friends", "colour": "future-colour"]
+    let people = folder.url.appendingPathComponent("People")
+    let groups = folder.url.appendingPathComponent("Groups")
+    try JSONSerialization.data(withJSONObject: minimal).write(to: people.appendingPathComponent("\(minimalID.uuidString).json"))
+    try JSONSerialization.data(withJSONObject: withModified).write(to: people.appendingPathComponent("\(modifiedID.uuidString).json"))
+    try JSONSerialization.data(withJSONObject: group).write(to: groups.appendingPathComponent("\(groupID.uuidString).json"))
+
+    let result = try folder.load()
+    #expect(result.unreadable.isEmpty)
+    let decodedMinimal = result.people.first { $0.id == minimalID }
+    #expect(decodedMinimal?.created == Date(timeIntervalSince1970: 0))
+    #expect(decodedMinimal?.modified == Date(timeIntervalSince1970: 0))
+    #expect(decodedMinimal?.history.first?.kind == .note)
+    #expect(decodedMinimal?.history.first?.kindIsChosen == false)
+    let decodedModified = result.people.first { $0.id == modifiedID }
+    #expect(decodedModified?.created == Date(timeIntervalSince1970: 1_790_000_000.123))
+    #expect(decodedModified?.modified == Date(timeIntervalSince1970: 1_790_000_000.123))
+    let decodedGroup = result.groups.first { $0.id == groupID }
+    #expect(decodedGroup?.colour == .slate)
+    #expect(decodedGroup?.order == 0)
+    #expect(decodedGroup?.modified == Date(timeIntervalSince1970: 0))
 }
 
 @Test func loadsFiveThousandPeople() throws {
@@ -192,7 +250,12 @@ private func remove(_ folder: LibraryFolder) {
         let data = try JSONSerialization.data(withJSONObject: object)
         try data.write(to: people.appendingPathComponent("\(id.uuidString).json"))
     }
+    let started = ContinuousClock.now
     let result = try folder.load()
+    let elapsed = started.duration(to: .now)
+#if !DEBUG
+    #expect(elapsed < .seconds(1))
+#endif
     #expect(result.people.count == 5_000)
     #expect(result.unreadable.isEmpty)
     #expect(result.people.contains { $0.name == "Person 4999" })
