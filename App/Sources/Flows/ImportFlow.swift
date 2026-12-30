@@ -21,6 +21,7 @@ struct ImportFlow: View {
     @State private var result = ""
     @State private var showingLeaveConfirmation = false
     @State private var summary: ImportSummary?
+    @State private var unnamedCards = 0
     @State private var filledDetails: [Int: String] = [:]
     @State private var hasReviewChanges = false
     @FocusState private var searchFocused: Bool
@@ -278,7 +279,7 @@ struct ImportFlow: View {
                 if let plan {
                     ImportReview(
                         plan: plan, existing: existing, decisions: decisionsBinding, source: source,
-                        search: search, filledDetails: filledDetails
+                        search: search, filledDetails: filledDetails, unnamedCards: unnamedCards
                     )
                         .padding(24)
                 }
@@ -409,9 +410,9 @@ struct ImportFlow: View {
     private func importContacts(_ id: UUID) async {
         defer { finishReading(id) }
         do {
-            let candidates = try await ContactsService().importCandidates()
+            let imported = try await ContactsService().importCandidates()
             guard readID == id else { return }
-            await finishReading(candidates, source: .contacts, id: id)
+            await finishReading(imported.candidates, source: .contacts, id: id, unnamedCards: imported.unnamedCards)
         } catch ContactsService.ContactsError.denied {
             if readID == id { problem = .contactsDenied }
         } catch ContactsService.ContactsError.restricted {
@@ -466,7 +467,7 @@ struct ImportFlow: View {
     }
 
     private func finishReading(
-        _ candidates: [ImportCandidate], source: Source, id: UUID
+        _ candidates: [ImportCandidate], source: Source, id: UUID, unnamedCards: Int = 0
     ) async {
         // Match against the library as it is when the file has been read.
         let people = model.library.people
@@ -482,6 +483,7 @@ struct ImportFlow: View {
             return false
         }.map { ($0.id, ImportPlan.Decision.skip) }) : [:]
         search = ""
+        self.unnamedCards = unnamedCards
         hasReviewChanges = false
         step = .review
         refreshSummary()
@@ -539,6 +541,7 @@ private struct ImportReview: View {
     let source: ImportFlow.Source
     let search: String
     let filledDetails: [Int: String]
+    let unnamedCards: Int
 
     var body: some View {
         let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -584,6 +587,13 @@ private struct ImportReview: View {
             if items.isEmpty {
                 Text(query.isEmpty ? "There is nobody in this file." : "No one matches “\(query)”.")
                     .font(.bodyText).foregroundStyle(Palette.secondary)
+            }
+            if source == .contacts, unnamedCards > 0 {
+                Text(unnamedCards == 1
+                     ? "1 card without a person's name was left out."
+                     : "\(unnamedCards) cards without a person's name were left out.")
+                    .font(.small)
+                    .foregroundStyle(Palette.secondary)
             }
         }
     }
@@ -732,39 +742,18 @@ private struct ImportReview: View {
         !ImportPlan.differences(candidate, person).isEmpty
     }
 
-    /// One differing field as it is written on one side, a missing one named as absent.
-    private func fieldText(_ difference: ImportPlan.Difference, of person: Person) -> String {
-        switch difference {
-        case .role:
-            let role = person.role.trimmingCharacters(in: .whitespacesAndNewlines)
-            return role.isEmpty ? "No role" : role
-        case .organisation:
-            let organisation = person.organisation.trimmingCharacters(in: .whitespacesAndNewlines)
-            return organisation.isEmpty ? "No organisation" : organisation
-        case .linkedIn:
-            let profile = person.linkedIn.trimmingCharacters(in: .whitespacesAndNewlines)
-            return profile.isEmpty ? "No LinkedIn address" : linkedInText(profile)
-        case .birthday:
-            guard let birthday = person.birthday else { return "No birthday" }
-            return birthdayText(birthday)
-        }
-    }
-
-    private func fieldText(_ difference: ImportPlan.Difference, of candidate: ImportCandidate) -> String {
-        switch difference {
-        case .role:
-            let role = candidate.role.trimmingCharacters(in: .whitespacesAndNewlines)
-            return role.isEmpty ? "No role" : role
-        case .organisation:
-            let organisation = candidate.organisation.trimmingCharacters(in: .whitespacesAndNewlines)
-            return organisation.isEmpty ? "No organisation" : organisation
-        case .linkedIn:
-            let profile = candidate.linkedIn.trimmingCharacters(in: .whitespacesAndNewlines)
-            return profile.isEmpty ? "No LinkedIn address" : linkedInText(profile)
-        case .birthday:
-            guard let birthday = candidate.birthday else { return "No birthday" }
-            return birthdayText(birthday)
-        }
+    /// The differing fields as one side writes them: "Director, OldCo, 3 May 1985".
+    private func written(
+        _ differences: [ImportPlan.Difference], role: String, organisation: String, linkedIn: String, birthday: Birthday?
+    ) -> String {
+        differences.map { difference in
+            switch difference {
+            case .role: role.trimmingCharacters(in: .whitespacesAndNewlines)
+            case .organisation: organisation.trimmingCharacters(in: .whitespacesAndNewlines)
+            case .linkedIn: linkedInText(linkedIn.trimmingCharacters(in: .whitespacesAndNewlines))
+            case .birthday: birthday.map(birthdayText) ?? ""
+            }
+        }.joined(separator: ", ")
     }
 
     /// A LinkedIn address without its scheme and www.
@@ -794,8 +783,10 @@ private struct ImportReview: View {
         _ candidate: ImportCandidate, person: Person, usesFile: Bool, action: @escaping () -> Void
     ) -> some View {
         let differences = ImportPlan.differences(candidate, person)
-        let inCram = differences.map { fieldText($0, of: person) }.joined(separator: ", ")
-        let inFile = differences.map { fieldText($0, of: candidate) }.joined(separator: ", ")
+        let inCram = written(differences, role: person.role, organisation: person.organisation,
+                             linkedIn: person.linkedIn, birthday: person.birthday)
+        let inFile = written(differences, role: candidate.role, organisation: candidate.organisation,
+                             linkedIn: candidate.linkedIn, birthday: candidate.birthday)
         return VStack(alignment: .leading, spacing: 6) {
             Text("In Cram: \(inCram).")
                 .font(.small)

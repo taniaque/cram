@@ -805,3 +805,13 @@ import Testing
     #expect(ImportPlan(candidates: both, existing: []).items.count == 2)
     #expect(ImportPlan(candidates: both, existing: [anna]).items.map(\.outcome) == [.unchanged(anna.id), .perhaps(anna.id)])
 }
+
+@Test func onlyFieldsThatBothSidesFillAreDifferences() {
+    let person = Person(name: "Amina Okello", role: "", organisation: "OldCo", linkedIn: "https://www.linkedin.com/in/amina")
+    let candidate = ImportCandidate(
+        name: "Amina Okello", role: "Director", organisation: " OldCo ",
+        linkedIn: "linkedin.com/in/amina/", birthday: Birthday(day: 3, month: 5)
+    )
+    // An empty field is simply filled in, and two spellings of one address are the same.
+    #expect(ImportPlan.differences(candidate, person).isEmpty)
+}

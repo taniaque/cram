@@ -56,16 +56,14 @@ public struct ImportPlan: Sendable {
 
     /// The fields that both fill and do not agree on, so the owner can see them and "use the file" can take them.
     public static func differences(_ candidate: ImportCandidate, _ person: Person) -> [Difference] {
+        func differ(_ first: String, _ second: String) -> Bool {
+            let first = first.trimmingCharacters(in: .whitespacesAndNewlines)
+            let second = second.trimmingCharacters(in: .whitespacesAndNewlines)
+            return !first.isEmpty && !second.isEmpty && first != second
+        }
         var result: [Difference] = []
-        let role = candidate.role.trimmingCharacters(in: .whitespacesAndNewlines)
-        let organisation = candidate.organisation.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !role.isEmpty, role != person.role.trimmingCharacters(in: .whitespacesAndNewlines) {
-            result.append(.role)
-        }
-        if !organisation.isEmpty,
-           organisation != person.organisation.trimmingCharacters(in: .whitespacesAndNewlines) {
-            result.append(.organisation)
-        }
+        if differ(candidate.role, person.role) { result.append(.role) }
+        if differ(candidate.organisation, person.organisation) { result.append(.organisation) }
         if ImportKeys.linkedInProfilesConflict(person.linkedIn, candidate.linkedIn) {
             result.append(.linkedIn)
         }
