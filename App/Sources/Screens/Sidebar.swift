@@ -8,8 +8,8 @@ struct SidebarView: View {
     @FocusState.Binding var focus: WindowFocus?
     /// True while the sidebar itself has the keyboard, so the current row shows an outline.
     let keyboardFocus: Bool
-    @State private var dragged: PersonGroup.ID?
-    @State private var personDropTarget: PersonGroup.ID?
+    /// The group a dragged person would join.
+    @State private var dropTarget: PersonGroup.ID?
 
     private var groups: [PersonGroup] { model.library.groups }
 
@@ -34,14 +34,13 @@ struct SidebarView: View {
                     destination(group.name, icon: nil, colour: group.colour.dot,
                                 count: model.list.count(.group(group.id)),
                                 selected: model.filter == .group(group.id),
-                                dropHighlight: personDropTarget == group.id) {
+                                dropHighlight: dropTarget == group.id) {
                         model.filter = .group(group.id)
                         focus = .list
                     }
-                    .onDrag { dragged = group.id; return NSItemProvider(object: group.id.uuidString as NSString) }
-                    .onDrop(of: [PeopleDrag.personType, .text], delegate: GroupDrop(
-                        model: model, target: group.id, dragged: $dragged, personDropTarget: $personDropTarget
-                    ))
+                    .onDrag { CramDrag.start(group.id, as: CramDrag.group) }
+                    .onDrop(of: [CramDrag.person, CramDrag.group],
+                            delegate: GroupDrop(model: model, target: group.id, dropTarget: $dropTarget))
                     .contextMenu {
                         Button("Edit group") { window.sheet = .group(group) }
                         Button("Delete group", role: .destructive) { window.groupToDelete = group }
@@ -50,7 +49,6 @@ struct SidebarView: View {
                         Button("Edit group") { window.sheet = .group(group) }
                         Button("Delete group", role: .destructive) { window.groupToDelete = group }
                     }
-                    .opacity(dragged == group.id ? 0.45 : 1)
                 }
                 Button { window.sheet = .group(nil) } label: {
                     HStack(spacing: 11) {
@@ -168,37 +166,28 @@ struct SidebarView: View {
 private struct GroupDrop: DropDelegate {
     let model: AppModel
     let target: PersonGroup.ID
-    @Binding var dragged: PersonGroup.ID?
-    @Binding var personDropTarget: PersonGroup.ID?
+    @Binding var dropTarget: PersonGroup.ID?
 
-    func validateDrop(info: DropInfo) -> Bool {
-        if info.hasItemsConforming(to: [PeopleDrag.personType]) {
-            personDropTarget = target
-            return PeopleDrag.personID != nil
-        }
-        return dragged != nil && !info.hasItemsConforming(to: [PeopleDrag.personType])
+    private func holdsPerson(_ info: DropInfo) -> Bool { info.hasItemsConforming(to: [CramDrag.person]) }
+
+    func dropEntered(info: DropInfo) {
+        if holdsPerson(info) { dropTarget = target }
     }
 
     func dropExited(info: DropInfo) {
-        personDropTarget = nil
+        if dropTarget == target { dropTarget = nil }
     }
 
     func performDrop(info: DropInfo) -> Bool {
-        defer {
-            dragged = nil
-            personDropTarget = nil
-            PeopleDrag.personID = nil
+        dropTarget = nil
+        guard let id = CramDrag.id else { return false }
+        if holdsPerson(info) {
+            model.setGroup(target, for: id)
+        } else {
+            let ids = model.library.groups.map(\.id)
+            let sorted = reorderedGroupIDs(ids, dragged: id, over: target)
+            if sorted != ids { model.moveGroups(sorted) }
         }
-        if info.hasItemsConforming(to: [PeopleDrag.personType]) {
-            guard let personID = PeopleDrag.personID else { return false }
-            model.setGroup(target, for: personID)
-            return true
-        }
-        guard let id = dragged else { return false }
-        let ids = model.library.groups.map(\.id)
-        let reordered = reorderedGroupIDs(ids, dragged: id, over: target)
-        guard reordered != ids else { return false }
-        model.moveGroups(reordered)
         return true
     }
 }

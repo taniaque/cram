@@ -7,9 +7,10 @@ struct PeopleColumnView: View {
     @Environment(AppModel.self) private var model
     @Environment(WindowState.self) private var window
     @FocusState.Binding var focus: WindowFocus?
-    var onOpenPerson: (Person.ID) -> Void = { _ in }
-    var clearSearch: () -> Void = {}
-    var moveAfterRemoval: (ListDirection) -> Bool = { _ in false }
+    var onChoose: () -> Void = {}
+    var onEndSearch: () -> Void = {}
+    /// The list as it was when the open person left it, so the arrow keys go on from there.
+    @State private var beforeRemoval: [Person.ID] = []
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Under Reduce Motion rows fade in and out instead of sliding to their new place.
@@ -19,6 +20,7 @@ struct PeopleColumnView: View {
 
     private var searching: Bool { !model.search.trimmingCharacters(in: .whitespaces).isEmpty }
     private var sections: [PeopleSection] { model.list.sections(model.filter, search: model.search) }
+    private var ids: [Person.ID] { sections.flatMap(\.people).map(\.id) }
     private var rows: [ListRow] {
         sections.flatMap { section in
             [ListRow.heading(section.id)] + section.people.map(ListRow.person)
@@ -75,8 +77,16 @@ struct PeopleColumnView: View {
                         // No anchor: the shortest scroll that shows the row, never a jump to the centre.
                         if let id { proxy.scrollTo(ListRow.scrollID(for: id), anchor: nil) }
                     }
+                    .onChange(of: ids) { old, new in
+                        guard let id = model.selection, old.contains(id), !new.contains(id) else { return }
+                        beforeRemoval = old
+                    }
                     .onMoveCommand { direction in
-                        moveSelection(direction)
+                        switch direction {
+                        case .up: move(.up)
+                        case .down: move(.down)
+                        default: break
+                        }
                     }
                     .onKeyPress(.home) { selectEnd(of: proxy, first: true); return .handled }
                     .onKeyPress(.end) { selectEnd(of: proxy, first: false); return .handled }
@@ -101,76 +111,78 @@ struct PeopleColumnView: View {
             focus = .sidebar
             return .handled
         }
-        .onKeyPress(.rightArrow) {
-            guard focus == .list, let id = model.selection else { return .ignored }
-            onOpenPerson(id)
-            focus = .note
-            return .handled
-        }
-        .onKeyPress(.return) {
-            guard focus == .list, let id = model.selection else { return .ignored }
-            onOpenPerson(id)
-            focus = .note
-            return .handled
-        }
+        .onKeyPress(.rightArrow) { writeNote() }
+        .onKeyPress(.return) { writeNote() }
     }
 
-    private func moveSelection(_ direction: MoveDirection) {
-        guard focus == .list else { return }
-        let directionAfterRemoval: ListDirection
-        switch direction {
-        case .up: directionAfterRemoval = .up
-        case .down: directionAfterRemoval = .down
-        default: return
+    private func choose(_ id: Person.ID) {
+        model.selection = id
+        onChoose()
+    }
+
+    private func writeNote() -> KeyPress.Result {
+        guard focus == .list, let id = model.selection else { return .ignored }
+        choose(id)
+        focus = .note
+        return .handled
+    }
+
+    private func move(_ direction: ListDirection) {
+        let ids = ids
+        if direction == .up, searching, let first = ids.first, first == model.selection {
+            focus = .search
+            return
         }
-        if moveAfterRemoval(directionAfterRemoval) { return }
-        let ids = sections.flatMap(\.people).map(\.id)
-        guard !ids.isEmpty else { return }
-        let current = model.selection.flatMap { ids.firstIndex(of: $0) } ?? -1
-        let next: Int
-        switch direction {
-        case .up:
-            if current == 0, searching { focus = .search }
-            next = max(0, current - 1)
-        case .down: next = current < 0 ? 0 : min(ids.count - 1, current + 1)
-        default: return
+        let current = model.selection.flatMap { ids.firstIndex(of: $0) }
+        let next: Person.ID?
+        if let current {
+            next = ids[max(0, min(ids.count - 1, current + (direction == .up ? -1 : 1)))]
+        } else if let gap = model.selection.flatMap({ beforeRemoval.firstIndex(of: $0) }) {
+            next = nextListSelection(before: beforeRemoval, after: ids, lastPosition: gap, direction: direction)
+        } else {
+            next = ids.first
         }
-        model.selection = ids[next]
+        if let next { choose(next) }
+        focus = .list
     }
 
     private func selectEnd(of proxy: ScrollViewProxy, first: Bool) {
-        guard focus == .list else { return }
-        let ids = sections.flatMap(\.people).map(\.id)
         guard let id = first ? ids.first : ids.last else { return }
-        model.selection = id
+        choose(id)
         proxy.scrollTo(ListRow.scrollID(for: id), anchor: .center)
     }
 
     private func movePage(in height: CGFloat, by direction: Int) {
-        guard focus == .list else { return }
-        let ids = sections.flatMap(\.people).map(\.id)
+        let ids = ids
         guard !ids.isEmpty else { return }
-        let current = model.selection.flatMap { ids.firstIndex(of: $0) } ?? -1
-        let page = max(1, Int(height / 52))
-        let next = max(0, min(ids.count - 1, current + direction * page))
-        model.selection = ids[next]
+        let current = model.selection.flatMap { ids.firstIndex(of: $0) } ?? 0
+        let page = max(1, Int(height / 56) - 1)
+        choose(ids[max(0, min(ids.count - 1, current + direction * page))])
     }
 
     private func resetSearch() {
         model.search = ""
-        clearSearch()
+        onEndSearch()
         focus = .list
+    }
+
+    private func openFirstResult() -> KeyPress.Result {
+        guard let id = ids.first else { return .handled }
+        choose(id)
+        focus = .list
+        return .handled
     }
 
     private func personRow(_ person: Person) -> some View {
         PersonRowView(focus: $focus, person: person, late: person.followUp.map { $0 < model.today } == true) {
-            onOpenPerson(person.id)
+            choose(person.id)
+            focus = .list
         }
             .accessibilityElement(children: .ignore)
             .accessibilityAddTraits(model.selection == person.id ? [.isButton, .isSelected] : .isButton)
             .accessibilityLabel(rowLabel(person))
             .accessibilityAction {
-                onOpenPerson(person.id)
+                choose(person.id)
                 focus = .list
             }
             .accessibilityActions {
@@ -227,19 +239,14 @@ struct PeopleColumnView: View {
     private func searchField(text: Binding<String>) -> some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass").accessibilityHidden(true)
-            SearchField(text: text, focus: $focus)
-                .onKeyPress(.downArrow) {
-                    guard let id = sections.flatMap(\.people).first?.id else { return .handled }
-                    model.selection = id
-                    focus = .list
-                    return .handled
-                }
-                .onKeyPress(.return) {
-                    guard let id = sections.flatMap(\.people).first?.id else { return .handled }
-                    model.selection = id
-                    focus = .list
-                    return .handled
-                }
+            TextField("Find someone", text: text)
+                .textFieldStyle(.plain)
+                .font(.bodyText)
+                .foregroundStyle(Palette.ink)
+                .focused($focus, equals: .search)
+                .accessibilityLabel("Find someone")
+                .onKeyPress(.downArrow) { openFirstResult() }
+                .onSubmit { _ = openFirstResult() }
                 .onKeyPress(.escape) { resetSearch(); return .handled }
             if !model.search.isEmpty {
                 Button {
@@ -284,73 +291,35 @@ struct PeopleColumnView: View {
     }
 }
 
-private struct SearchField: NSViewRepresentable {
-    @Binding var text: String
-    @Binding var focus: WindowFocus?
-
-    func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
-
-    func makeNSView(context: Context) -> FocusedSearchField {
-        let field = FocusedSearchField()
-        field.placeholderString = "Find someone"
-        field.font = .systemFont(ofSize: 13)
-        field.textColor = NSColor(Palette.ink)
-        field.isBezeled = false
-        field.drawsBackground = false
-        field.focusRingType = .none
-        field.delegate = context.coordinator
-        field.setAccessibilityLabel("Find someone")
-        return field
-    }
-
-    func updateNSView(_ field: FocusedSearchField, context: Context) {
-        context.coordinator.parent = self
-        if field.string != text { field.string = text }
-        guard let window = field.window else { return }
-        if focus == .search {
-            if field.currentEditor() == nil { window.makeFirstResponder(field) }
-        } else if window.firstResponder === field || field.currentEditor() != nil {
-            window.makeFirstResponder(nil)
-        }
-    }
-
-    final class Coordinator: NSObject, NSTextFieldDelegate {
-        var parent: SearchField
-        init(parent: SearchField) { self.parent = parent }
-
-        func controlTextDidChange(_ notification: Notification) {
-            guard let field = notification.object as? NSTextField else { return }
-            parent.text = field.string
-        }
-    }
-}
-
-private final class FocusedSearchField: NSTextField {
-    override func becomeFirstResponder() -> Bool {
-        guard super.becomeFirstResponder() else { return false }
-        // A newly focused Mac text field selects its text. Put the caret back at the end.
-        DispatchQueue.main.async { [weak self] in
-            guard let self, let editor = self.currentEditor() else { return }
-            editor.setSelectedRange(NSRange(location: (self.stringValue as NSString).length, length: 0))
-        }
-        return true
-    }
-}
-
+/// Typing in the sidebar or the list starts the search with what was typed.
 private struct TypeToSearch: ViewModifier {
     @Environment(AppModel.self) private var model
     @FocusState.Binding var focus: WindowFocus?
-    private static let keys = (Array("abcdefghijklmnopqrstuvwxyz0123456789").map { KeyEquivalent($0) })
 
     func body(content: Content) -> some View {
-        content.onKeyPress(keys: Self.keys) { press in
-            guard focus == .list || focus == .sidebar,
-                  press.modifiers.subtracting(.shift).isEmpty,
-                  let character = press.characters.first,
-                  character.isLetter || character.isNumber else { return .ignored }
-            model.search += press.characters
-            focus = .search
-            return .handled
+        content.onKeyPress(characters: .alphanumerics, action: startSearch)
+    }
+
+    private func startSearch(_ press: KeyPress) -> KeyPress.Result {
+        guard focus == .list || focus == .sidebar,
+              press.modifiers.isDisjoint(with: [.command, .control, .option] as EventModifiers)
+        else { return .ignored }
+        model.search += press.characters
+        focus = .search
+        Task { await putCursorAtEnd() }
+        return .handled
+    }
+
+    /// A text field on the Mac selects all its text when it gets the keyboard, so the next letter
+    /// would replace the first. The field's editor appears a moment after the focus is asked for.
+    private func putCursorAtEnd() async {
+        for _ in 0..<10 {
+            let responder: NSResponder? = NSApp.keyWindow?.firstResponder
+            if let editor = responder as? NSTextView, editor.string == model.search {
+                editor.setSelectedRange(NSRange(location: editor.string.utf16.count, length: 0))
+                return
+            }
+            try? await Task.sleep(for: .milliseconds(10))
         }
     }
 }
