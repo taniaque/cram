@@ -2,7 +2,8 @@ import AppKit
 import CramCore
 import SwiftUI
 
-/// Every colour in the app. Each one switches between light and dark by itself.
+/// Every colour in the app. Each one switches between light and dark by itself, on whichever thread
+/// SwiftUI asks for it, so the functions below must not belong to the main actor.
 enum Palette {
     static let background = lightDark("background", light: 0xFFFFFF, dark: 0x1B1F2C)
     static let sidebar = lightDark("sidebar", light: 0xEEF2FB, dark: 0x141824)
@@ -67,14 +68,14 @@ private nonisolated func nsHex(_ value: Int) -> NSColor {
              alpha: 1)
 }
 
-private func lightDark(_ name: String, light: Int, dark: Int) -> Color {
+private nonisolated func lightDark(_ name: String, light: Int, dark: Int) -> Color {
     Color(nsColor: NSColor(name: "cram.\(name)") { appearance in
         appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? nsHex(dark) : nsHex(light)
     })
 }
 
 /// Stronger shades when the system Increase Contrast setting is on.
-private func contrastAware(_ name: String, light: Int, dark: Int, lightStrong: Int, darkStrong: Int) -> Color {
+private nonisolated func contrastAware(_ name: String, light: Int, dark: Int, lightStrong: Int, darkStrong: Int) -> Color {
     Color(nsColor: NSColor(name: "cram.\(name)") { appearance in
         switch appearance.bestMatch(from: [.aqua, .accessibilityHighContrastAqua, .darkAqua, .accessibilityHighContrastDarkAqua]) {
         case .accessibilityHighContrastAqua: return nsHex(lightStrong)
@@ -85,6 +86,6 @@ private func contrastAware(_ name: String, light: Int, dark: Int, lightStrong: I
     })
 }
 
-private func flat(_ value: Int) -> Color {
+private nonisolated func flat(_ value: Int) -> Color {
     Color(nsColor: nsHex(value))
 }
