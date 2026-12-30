@@ -1,6 +1,13 @@
+import Accessibility
 import CramCore
 import SwiftUI
 import UniformTypeIdentifiers
+
+/// A spoken list selection uses exactly the words of its row.
+func announceListSelection(_ words: @autoclosure () -> String, from before: Person.ID?, to after: Person.ID?) {
+    guard before != after else { return }
+    AccessibilityNotification.Announcement(words()).post()
+}
 
 /// What can be dragged inside Cram. People and groups have their own types, so dropping a person on a
 /// group never sorts the groups, and neither leaves text behind in a note or another app.

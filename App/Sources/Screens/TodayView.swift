@@ -1,3 +1,4 @@
+import Accessibility
 import CramCore
 import SwiftUI
 
@@ -94,12 +95,16 @@ struct TodayView: View {
     private func move(by step: Int) {
         let ids = shownWaiting.map(\.id)
         guard hasKeyboard, !ids.isEmpty else { return }
+        let before = model.selection
         if let current = model.selection.flatMap({ ids.firstIndex(of: $0) }) {
             model.selection = ids[max(0, min(ids.count - 1, current + step))]
         } else if let place = model.placeInToday {
             model.selection = ids[max(0, min(ids.count - 1, step > 0 ? place : place - 1))]
         } else {
             model.selection = step > 0 ? ids.first : ids.last
+        }
+        if let after = model.selection, let waiting = day.waiting.first(where: { $0.id == after }) {
+            announceListSelection(WaitingLine.label(for: waiting), from: before, to: after)
         }
     }
 
@@ -190,7 +195,7 @@ struct TodayView: View {
                                 onLeaveNote: { window.focusRequest = .list })
                         .id(waitingLine(waiting.id))
                 }
-                showAll(day.waiting.count, over: 7, $allWaiting)
+                showAll(day.waiting.count, over: 7, $allWaiting, focusList: true)
             }
         }
     }
@@ -226,7 +231,13 @@ struct TodayView: View {
             let shown = day.hellos.dropFirst(start).prefix(3)
             part("Worth a hello", trailing: {
                 if day.hellos.count > 3 {
-                    Button("Others") { skippedHellos = start + 3 }
+                    Button("Others") {
+                        skippedHellos = start + 3
+                        let names = day.hellos.dropFirst(start + 3).prefix(3).map { $0.person.name }
+                        if !names.isEmpty {
+                            AccessibilityNotification.Announcement(names.joined(separator: ", ")).post()
+                        }
+                    }
                         .buttonStyle(.plain).font(.small).foregroundStyle(Palette.action)
                         .accessibilityLabel("Show others worth a hello")
                 }
@@ -316,9 +327,14 @@ struct TodayView: View {
         .id(id)
     }
 
-    @ViewBuilder private func showAll(_ count: Int, over limit: Int, _ all: Binding<Bool>) -> some View {
+    @ViewBuilder private func showAll(
+        _ count: Int, over limit: Int, _ all: Binding<Bool>, focusList: Bool = false
+    ) -> some View {
         if count > limit, !all.wrappedValue {
-            Button("Show all \(count)") { all.wrappedValue = true }
+            Button("Show all \(count)") {
+                all.wrappedValue = true
+                if focusList { window.focusRequest = .list }
+            }
                 .buttonStyle(.plain).font(.small).foregroundStyle(Palette.action)
                 .padding(.top, 10)
         }
@@ -443,8 +459,11 @@ private struct WaitingLine: View {
         return words
     }
 
-    private var label: String {
-        [person.name, person.organisation, waiting.late ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")
+    private var label: String { Self.label(for: waiting) }
+
+    static func label(for waiting: DayPlan.Waiting) -> String {
+        [waiting.person.name, waiting.person.organisation, waiting.late ?? ""]
+            .filter { !$0.isEmpty }.joined(separator: ", ")
     }
 }
 

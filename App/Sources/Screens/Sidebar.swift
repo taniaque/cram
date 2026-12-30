@@ -1,3 +1,4 @@
+import Accessibility
 import CramCore
 import SwiftUI
 import UniformTypeIdentifiers
@@ -108,6 +109,7 @@ struct SidebarView: View {
         var reordered = ids
         reordered.swapAt(index, index + amount)
         model.moveGroups(reordered)
+        AccessibilityNotification.Announcement("\(group.name), \(index + amount + 1) of \(groups.count)").post()
     }
 
     private var deleteGroupTitle: String {
