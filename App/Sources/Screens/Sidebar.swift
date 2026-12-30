@@ -19,7 +19,8 @@ struct SidebarView: View {
     }
 
     var body: some View {
-        ScrollView {
+        ScrollViewReader { proxy in
+            ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 destinations
                     .padding(.top, 54)
@@ -61,6 +62,8 @@ struct SidebarView: View {
                 .focusable(false)
             }
             .padding(.bottom, 20)
+            }
+            .onChange(of: model.filter) { _, filter in proxy.scrollTo(filter, anchor: nil) }
         }
         .frame(width: Metrics.sidebarWidth)
         .frame(maxHeight: .infinity, alignment: .top)
@@ -95,6 +98,7 @@ struct SidebarView: View {
 
     /// Up and down walk the rows; the list follows the new filter at once.
     private func moveFilter(_ amount: Int) {
+        model.search = ""
         let all = filters
         guard let current = all.firstIndex(of: model.filter) else { return }
         let next = max(0, min(all.count - 1, current + amount))
@@ -155,6 +159,7 @@ struct SidebarView: View {
             }
             .contentShape(Rectangle())
         }
+        .id(filter)
         .buttonStyle(.plain)
         .focusable(false)
         .accessibilityLabel(title)

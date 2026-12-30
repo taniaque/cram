@@ -12,7 +12,6 @@ struct MainWindowView: View {
     @Environment(WindowState.self) private var window
     @Environment(\.undoManager) private var undoManager
     @FocusState private var focus: WindowFocus?
-    @State private var selectionBeforeSearch: Person.ID?
 
     private var person: Person? {
         guard let id = model.selection else { return nil }
@@ -23,16 +22,7 @@ struct MainWindowView: View {
         @Bindable var window = window
         HStack(spacing: 0) {
             SidebarView(focus: $focus, keyboardFocus: focus == .sidebar)
-            PeopleColumnView(
-                focus: $focus,
-                // Someone chosen from the results stays open when the search ends.
-                onChoose: { selectionBeforeSearch = nil },
-                onEndSearch: {
-                    guard let remembered = selectionBeforeSearch else { return }
-                    selectionBeforeSearch = nil
-                    model.selection = remembered
-                }
-            )
+            PeopleColumnView(focus: $focus)
             PersonPageView(person: person, focus: $focus)
         }
         .frame(minWidth: 960, minHeight: 600)
@@ -60,16 +50,19 @@ struct MainWindowView: View {
             focus = .list
         }
         .onChange(of: model.filter) { _, _ in ensureSelection(selectingPlace: true) }
-        .onChange(of: model.search) { old, new in
-            if old.isEmpty, !new.isEmpty { selectionBeforeSearch = model.selection }
-            ensureSelection(selectingPlace: true)
-        }
+        .onChange(of: model.search) { _, _ in ensureSelection(selectingPlace: true) }
+        .onChange(of: model.today) { _, _ in ensureSelection(selectingPlace: true) }
         .onChange(of: model.noteResults.map(\.id)) { _, _ in ensureSelection(selectingPlace: true) }
         .onChange(of: model.library.people) { _, people in
-            window.dropDrafts(of: model.library.allPeople)
             if let id = model.selection, !people.contains(where: { $0.id == id }) {
                 model.selection = nil
             }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .cramWillQuit)) { _ in
+            window.dropDrafts(of: model.library.allPeople)
+        }
+        .onChange(of: window.sheet) { _, sheet in
+            if sheet == nil { window.sheetHasUnsavedChanges = false }
         }
         .onChange(of: window.focusRequest) { _, request in
             guard let request else { return }
@@ -126,7 +119,11 @@ private struct NoticeBar: View {
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: visible)
         .padding(.bottom, 20)
         .onChange(of: model.notice) { _, new in
-            guard let new, new.showsInWindow else { return }
+            guard let new, new.showsInWindow else {
+                current = nil
+                visible = false
+                return
+            }
             current = new
             visible = true
             AccessibilityNotification.Announcement(new.text).post()

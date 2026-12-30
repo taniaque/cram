@@ -1,8 +1,10 @@
+import AppKit
 import CramCore
 import SwiftUI
 
 struct PersonEditor: View {
     @Environment(AppModel.self) private var model
+    @Environment(WindowState.self) private var window
     @Environment(\.dismiss) private var dismiss
 
     @State private var draft: Person
@@ -160,14 +162,19 @@ struct PersonEditor: View {
                 .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
             showingContacts = !draft.emails.isEmpty || !draft.phones.isEmpty || !draft.linkedIn.isEmpty
             focused = .name
+            window.sheetHasUnsavedChanges = hasChanges
         }
+        .onChange(of: hasChanges) { _, changed in window.sheetHasUnsavedChanges = changed }
+        .onChange(of: window.discardRequest) { requestCancel() }
         .onExitCommand { requestCancel() }
         .confirmationDialog(confirmationTitle, isPresented: $showingConfirmation, titleVisibility: .visible) {
             if confirmation != .delete {
                 Button("Discard changes", role: .destructive) {
-                    if confirmation == .showDuplicate { showDuplicate() } else { dismiss() }
+                    if confirmation == .showDuplicate { showDuplicate() }
+                    else if window.quitsAfterDiscard { NSApp.terminate(nil) }
+                    else { dismiss() }
                 }
-                Button("Keep editing", role: .cancel) {}
+                Button("Keep editing", role: .cancel) { window.quitsAfterDiscard = false }
             } else if confirmation == .delete {
                 Button("Delete", role: .destructive) {
                     model.delete(person: draft.id)
@@ -329,6 +336,7 @@ struct PersonEditor: View {
         draft.tags = cleanedTags(draft.tags)
         addTag()
         guard model.save(draft) else { return }
+        window.sheetHasUnsavedChanges = false
         if isNew {
             // A search shows its results, not the library view the new person must appear in.
             model.search = ""

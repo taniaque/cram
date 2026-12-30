@@ -39,6 +39,7 @@ final class AppModel {
     private(set) var library: Library {
         didSet {
             guard library != oldValue else { return }
+            if case .group(let id) = filter, library.group(id) == nil { filter = .everyone }
             rebuildList()
             replanReminders()
             libraryChangedDuringSearch()
@@ -402,6 +403,11 @@ final class AppModel {
         }
         undoManager.setActionName(action.actionName)
         if ownsGroup { undoManager.endUndoGrouping() }
+    }
+
+    func canExport() -> Bool {
+        guard !isReadOnly else { refuseChange(); return false }
+        return true
     }
 
     private func refuseChange() {

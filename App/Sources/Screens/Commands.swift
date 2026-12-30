@@ -29,17 +29,59 @@ struct EditorRoute: Identifiable, Hashable {
 @MainActor
 final class WindowState {
     var sheet: EditorRoute?
+    /// Editors report their unsaved changes here, so Command-Q can ask before discarding them.
+    var sheetHasUnsavedChanges = false
+    /// Set only for the quit that follows choosing "Discard changes".
+    var quitsAfterDiscard = false
+    private(set) var discardRequest = 0
+    func requestDiscard() {
+        quitsAfterDiscard = true
+        discardRequest += 1
+    }
     var focusRequest: WindowFocus?
     /// Whether the cursor stands in the note. The note is an AppKit text view, which SwiftUI's own
     /// focus does not know, so asking SwiftUI to focus it would leave the cursor nowhere.
     var noteFocused = false
     struct Draft: Codable {
-        var person: Person?
+        var personID: Person.ID?
         var personText = ""
         var note = ""
         /// Words that look like a date but are not meant as one.
         var ignoredPhrase: String?
+
+        enum CodingKeys: String, CodingKey { case person, personID, personText, note, ignoredPhrase }
+
+        init(personID: Person.ID? = nil, personText: String = "", note: String = "", ignoredPhrase: String? = nil) {
+            self.personID = personID
+            self.personText = personText
+            self.note = note
+            self.ignoredPhrase = ignoredPhrase
+        }
+
+        init(from decoder: any Decoder) throws {
+            let box = try decoder.container(keyedBy: CodingKeys.self)
+            // Older drafts held the whole person, including private history.
+            guard !box.contains(.person) else {
+                throw DecodingError.dataCorruptedError(forKey: .personID, in: box,
+                    debugDescription: "An old quick-note draft cannot be read")
+            }
+            personID = try box.decodeIfPresent(Person.ID.self, forKey: .personID)
+            personText = try box.decodeIfPresent(String.self, forKey: .personText) ?? ""
+            note = try box.decodeIfPresent(String.self, forKey: .note) ?? ""
+            ignoredPhrase = try box.decodeIfPresent(String.self, forKey: .ignoredPhrase)
+        }
+
+        func encode(to encoder: any Encoder) throws {
+            var box = encoder.container(keyedBy: CodingKeys.self)
+            try box.encodeIfPresent(personID, forKey: .personID)
+            try box.encode(personText, forKey: .personText)
+            try box.encode(note, forKey: .note)
+            try box.encodeIfPresent(ignoredPhrase, forKey: .ignoredPhrase)
+        }
     }
+
+    /// A new quick-note person has no library id to restore yet, and is never written to defaults.
+    var unsavedQuickPerson: Person?
 
     /// The same for the note box of each person. Forgotten when Cram quits.
     var ignoredPhrases: [Person.ID: String] = [:]
@@ -48,7 +90,25 @@ final class WindowState {
         didSet { persistDrafts() }
     }
     var quickLogDraft = Draft() {
-        didSet { persistDrafts() }
+        didSet {
+            if quickLogDraft.personID != oldValue.personID { unsavedQuickPerson = nil }
+            persistDrafts()
+        }
+    }
+
+    func quickLogPerson(in library: Library) -> Person? {
+        if let id = quickLogDraft.personID { return library.person(id) }
+        return unsavedQuickPerson
+    }
+
+    func chooseQuickLogPerson(_ person: Person, in library: Library) {
+        unsavedQuickPerson = library.person(person.id) == nil ? person : nil
+        quickLogDraft.personID = library.person(person.id) == nil ? nil : person.id
+    }
+
+    func clearQuickLogDraft() {
+        unsavedQuickPerson = nil
+        quickLogDraft = Draft()
     }
     /// A group waiting for the delete question, from the menu, the context menu or VoiceOver.
     var groupToDelete: PersonGroup?
@@ -73,14 +133,14 @@ final class WindowState {
         if let quick, let draft = try? JSONDecoder().decode(Draft.self, from: quick) { quickLogDraft = draft }
     }
 
-    /// Forgets the drafts of people who were deleted. The quick note may be for someone who is not saved yet.
+    /// Forgets drafts of deleted or missing people, at launch and when quitting so undo can restore both.
     func dropDrafts(of people: [Person]) {
-        let deleted = Set(people.filter { $0.deleted != nil }.map(\.id))
-        guard !deleted.isEmpty else { return }
-        if noteDrafts.keys.contains(where: deleted.contains) {
-            noteDrafts = noteDrafts.filter { !deleted.contains($0.key) }
+        let living = Set(people.filter { $0.deleted == nil }.map(\.id))
+        noteDrafts = noteDrafts.filter { living.contains($0.key) }
+        if let id = quickLogDraft.personID, !living.contains(id) {
+            unsavedQuickPerson = nil
+            quickLogDraft = Draft()
         }
-        if let id = quickLogDraft.person?.id, deleted.contains(id) { quickLogDraft = Draft() }
     }
 
     /// Every change is written at once, so quitting never depends on a window still being open.
