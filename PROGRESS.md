@@ -30,8 +30,10 @@ Milestone 2, the screens, is merged. Cram builds, starts and quits on a real Mac
 - [x] Today is about people, not tasks. The owner said on 30 December 2026: "Dont make it a todo app. Strictly relationship management." So the circles to tick, the list "You promised" and "Done today" are gone. Each person shows what was last talked about and how long ago, a promise is part of that line, up to three people are worth a hello, and "In touch today" closes the page. This rule holds for every screen: no checkboxes, no task lists, no "done"
 - [x] Corrections from two more checks of the whole app: keyboard and search on Today, saving at once, reminders that open a closed window, family links. The sun is always full and turns when somebody was reached; it no longer measures the day
 - [x] A guide for the owner in `docs/GUIDE.md`, written against the code
-- [ ] The clicking tests froze from the first version with cards on Today: any question for the whole accessibility tree never returned. Main suspect was `WeekStrip`, whose columns hid buttons with popovers from VoiceOver; now each circle is a button of its own. `scripts/test-mac.sh` records what the app does meanwhile (`sample-*.txt` in the failures)
-- [ ] Second versions kept for a comparison by picture: `work/window-b`, `work/import-b`
+- [x] The freeze of the clicking tests is gone since each circle in the week is a button of its own. On the Intel builder the icon service of macOS can stop answering, which looks the same: `scripts/test-mac.sh` restarts it and records what the app does (`sample-*.txt`, `icons.txt`, `processes.txt` in the failures)
+- [x] Two people who share an email address and only half of a name are asked about at import, never joined silently. One page's words about a family member stay off the other page. Only one copy of Cram runs at a time
+- [ ] The import shows everything it joins, changes or leaves out (`work/import-care`): joined entries, who somebody is in Cram with "Not the same person", different LinkedIn addresses and birthdays, a file that was cut off, cards without a name
+- [ ] The keyboard on Today: the note, the search and the list get it at the right moment, no typed letter is lost. Repaired after the clicking tests; the Mac build must still confirm it
 
 Milestone 3, the first version on the owner's Mac: accessibility pass, keyboard only, 5,000 people, first release build.
 
