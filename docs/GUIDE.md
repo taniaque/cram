@@ -6,8 +6,8 @@ Cram keeps your people, notes and follow-ups on your Mac. All names here are mad
 Cram needs macOS 14 or later. It runs on Apple silicon and Intel Macs.
 1. Sign in to GitHub; downloading artifacts needs a login. Open the Cram project's **Actions** tab.
 2. Open the newest successful **Build and test** run.
-3. Under **Artifacts**, download the Cram artifact from a successful **Mac app** job. It holds a zip whose name starts with `Cram-macos`. Each of them works on both kinds of Mac. GitHub downloads a zip.
-4. Unpack the download, then unpack the Cram zip inside it. Drag `Cram.app` to **Applications**.
+3. Under **Artifacts**, download one whose name starts with `Cram-macos`. Each of them works on both kinds of Mac.
+4. Open the zip to unpack it; Safari may already have done so. Drag `Cram.app` to **Applications**.
 5. Open Cram. The first time, macOS may say: “Apple could not verify ‘Cram’ is free of malware that may harm your Mac or compromise your privacy.” This is expected; the build has no signature from a paid Apple developer account.
 6. Open **System Settings > Privacy & Security**. Find the message about Cram. Click **Open Anyway**, then confirm.
 

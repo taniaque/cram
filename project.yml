@@ -33,6 +33,11 @@ targets:
         INFOPLIST_FILE: App/Info.plist
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
         INFOPLIST_KEY_NSContactsUsageDescription: Cram copies the people you choose from Contacts, with their photos. They stay on this Mac.
+      configs:
+        # No other program may look inside the app its owner uses, or load code into it.
+        Release:
+          CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
+          ENABLE_HARDENED_RUNTIME: YES
   CramUITests:
     type: bundle.ui-testing
     platform: macOS

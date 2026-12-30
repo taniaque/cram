@@ -16,6 +16,11 @@ limit 780 xcodebuild -project Cram.xcodeproj -scheme Cram -configuration Release
   -quiet build
 app=build/Build/Products/Release/Cram.app
 codesign --verify --deep --strict "$app"
+# The app its owner uses is closed to other programs: no debugger rights, and the hardened runtime is on.
+rights=$(codesign -d --entitlements - --xml "$app" 2>/dev/null)
+signature=$(codesign -d --verbose=2 "$app" 2>&1)
+grep -q app-sandbox <<< "$rights" && ! grep -q get-task-allow <<< "$rights" && grep -q 'flags=.*runtime' <<< "$signature" \
+  || { echo "error: the app is not closed to other programs"; echo "$rights"; echo "$signature"; exit 1; }
 lipo -archs "$app/Contents/MacOS/Cram"
 ditto -c -k --keepParent "$app" out/Cram.zip
 
@@ -30,7 +35,7 @@ done < build/lines > out/snapshots.log 2>&1 &
 reader=$!
 "$app/Contents/MacOS/Cram" -AppleShowScrollBars WhenScrolling --snapshots > build/lines 2>&1 &
 pid=$!
-( sleep 150; limit 40 sample "$pid" 3 -file out/screenshots/hang.txt >/dev/null 2>&1; kill -9 "$pid" 2>/dev/null ) &
+( sleep 150; limit 40 sudo -n sample "$pid" 3 -file out/screenshots/hang.txt >/dev/null 2>&1; kill -9 "$pid" 2>/dev/null ) &
 watch=$!
 finished=yes; wait "$pid" || finished=no
 kill "$watch" 2>/dev/null || true
@@ -47,6 +52,6 @@ limit 30 osascript -e 'tell application id "io.github.taniaque.cram" to quit' ||
 quits=no
 for _ in $(seq 1 20); do pgrep -x Cram >/dev/null || { quits=yes; break; }; sleep 0.5; done
 stage done
-[ "$quits" = yes ] || { limit 40 sample Cram 3 -file out/screenshots/hang-quit.txt >/dev/null 2>&1 || true; pkill -9 -x Cram || true; }
+[ "$quits" = yes ] || { limit 40 sudo -n sample Cram 3 -file out/screenshots/hang-quit.txt >/dev/null 2>&1 || true; pkill -9 -x Cram || true; }
 echo "pictures finished: $finished, quits when asked: $quits"
 [ "$finished" = yes ] && [ "$quits" = yes ]

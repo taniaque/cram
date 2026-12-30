@@ -56,7 +56,7 @@ Rule for the stored files: any new field, type or date format raises `version` i
 - Who does what: workers on the Mistral API write the code first, StepFun where the API cannot, the other one reviews, the lead writes the specs, reviews, corrects and merges. Vibe is not used beyond 96% of its allowance. On 30 December 2026 both the Mistral API allowance and the StepFun credits were used up, so no worker runs before the Mistral API resets on 1 January 2027, and "No reply" and "Jonas introduced us" were reviewed by the lead alone.
 - `Packages/CramCore` holds all logic and is tested on Linux. `App` holds only interface code and Apple-only services.
 - The Xcode project is generated from `project.yml` with XcodeGen and is not committed.
-- macOS 14 or later, for Intel and Apple silicon. Sandboxed, signed ad hoc, no paid developer account.
+- macOS 14 or later, for Intel and Apple silicon. Sandboxed, signed ad hoc, no paid developer account. The Release build runs with the hardened runtime and without debugger rights, so other programs cannot look inside it; `scripts/build-mac.sh` stops if that changes.
 - `Cram --snapshots` saves pictures of the main screens in light and dark mode. Every Mac build runs it. Each screen is shown in a real window and `scripts/build-mac.sh` photographs it. The build machine has no Retina screen, so the pictures are at single resolution.
 
 - Mac builds run on three Macs at GitHub (macOS 26, macOS 15 and macOS 26 on Intel), because any of them can be without free machines. The first two run the clicking tests. `[skip ci]` in the last commit message pushes without starting a build.
