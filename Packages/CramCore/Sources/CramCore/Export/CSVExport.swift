@@ -3,11 +3,13 @@ import Foundation
 /// For spreadsheets: a byte order mark so Excel reads accents correctly, CRLF, quoting per RFC 4180.
 public enum CSVExport {
     public static func people(_ people: [Person], groups: [PersonGroup]) -> String {
-        let header = ["Name", "Role", "Organisation", "Emails", "Phones", "LinkedIn", "Group", "Tags", "Follow up", "Cares about", "You promised", "Last contact"]
+        let header = ["Name", "Role", "Organisation", "Emails", "Phones", "LinkedIn", "Group", "Tags", "Follow up", "Cares about", "You promised", "Family", "Last contact"]
         let groupNames = Dictionary(groups.map { ($0.id, $0) }, uniquingKeysWith: { current, incoming in
             incoming.modified > current.modified ? incoming : current
         }).mapValues(\.name)
-        let rows = people.filter { $0.deleted == nil }.sorted { Text.compare($0.name, $1.name) == .orderedAscending }.map { person -> [String] in
+        let living = people.filter { $0.deleted == nil }
+        let familyIndex = FamilyIndex(people: living)
+        let rows = living.sorted { Text.compare($0.name, $1.name) == .orderedAscending }.map { person -> [String] in
             [
                 person.name,
                 person.role,
@@ -20,10 +22,22 @@ public enum CSVExport {
                 person.followUp.map { $0.description } ?? "",
                 person.caresAbout,
                 person.promised,
+                Self.familyCell(familyIndex.entries(for: person.id)),
                 person.lastInteraction.map { $0.day.description } ?? "",
             ]
         }
         return csv(header: header, rows: rows)
+    }
+
+    /// "Leo (child, 2025-11-03); Jonas Lindqvist (partner)": the person's own members and the
+    /// links that point at them, not the children seen through a partner.
+    private static func familyCell(_ entries: [FamilyEntry]) -> String {
+        entries.filter { $0.through == nil }.map { entry in
+            var parts = [entry.relation.rawValue]
+            if let birthday = entry.member.birthday { parts.append(birthday.description) }
+            if !entry.member.note.isEmpty { parts.append(entry.member.note) }
+            return "\(entry.name) (\(parts.joined(separator: ", ")))"
+        }.joined(separator: "; ")
     }
 
     /// One row per interaction across all people, newest first.

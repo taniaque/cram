@@ -18,6 +18,8 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
     public var followUp: CalendarDay?
     public var caresAbout: String
     public var promised: String
+    /// The family members on this person's record.
+    public var family: [FamilyMember]
     /// Always newest first.
     public private(set) var history: [Interaction]
     public var created: Date
@@ -29,7 +31,8 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
         id: UUID = UUID(), name: String, role: String = "", organisation: String = "",
         emails: [String] = [], phones: [String] = [], linkedIn: String = "",
         groupID: PersonGroup.ID? = nil, tags: [String] = [], followUp: CalendarDay? = nil,
-        caresAbout: String = "", promised: String = "", history: [Interaction] = [],
+        caresAbout: String = "", promised: String = "", family: [FamilyMember] = [],
+        history: [Interaction] = [],
         created: Date = Date(), modified: Date? = nil, deleted: Date? = nil
     ) {
         self.id = id
@@ -44,6 +47,7 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
         self.followUp = followUp
         self.caresAbout = caresAbout
         self.promised = promised
+        self.family = family
         self.history = history.sorted(by: Interaction.newestFirst)
         self.created = created
         self.modified = modified ?? created
@@ -64,6 +68,8 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
         followUp = try container.decodeIfPresent(CalendarDay.self, forKey: .followUp)
         caresAbout = try container.decodeIfPresent(String.self, forKey: .caresAbout) ?? ""
         promised = try container.decodeIfPresent(String.self, forKey: .promised) ?? ""
+        // A missing list reads as []; one damaged member is skipped, never fatal.
+        family = (try? container.decode([LossyFamilyMember].self, forKey: .family))?.compactMap(\.member) ?? []
         let decodedHistory = try container.decodeIfPresent([Interaction].self, forKey: .history) ?? []
         history = decodedHistory.sorted(by: Interaction.newestFirst)
         let decodedCreated = try container.decodeIfPresent(Date.self, forKey: .created)
@@ -76,7 +82,7 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case id, name, role, organisation, emails, phones, linkedIn, groupID, tags, followUp
-        case caresAbout, promised, history, created, modified, deleted
+        case caresAbout, promised, family, history, created, modified, deleted
     }
 
     public var initials: String { Initials.from(name) }
@@ -187,4 +193,13 @@ public struct PersonGroup: Identifiable, Hashable, Codable, Sendable {
 /// Named rather than stored as numbers, so light and dark mode can each use a tuned shade.
 public enum GroupColour: String, CaseIterable, Codable, Sendable {
     case violet, teal, coral, blue, green, amber, rose, slate
+}
+
+/// One member of a family list that may be damaged: a bad member decodes to nil and is skipped.
+private struct LossyFamilyMember: Decodable {
+    let member: FamilyMember?
+
+    init(from decoder: any Decoder) throws {
+        member = try? FamilyMember(from: decoder)
+    }
 }
