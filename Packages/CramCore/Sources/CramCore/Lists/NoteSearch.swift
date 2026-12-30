@@ -119,7 +119,12 @@ public enum NoteSearch {
                 }
                 if remaining.isEmpty { break }
             }
-            for text in [person.caresAbout, person.promised] {
+            // A family member who is not a contact is searched by name and note; a contact is
+            // found by their own name, so they are left out here.
+            let familyTexts = person.family.filter { $0.personID == nil }.map { member in
+                member.note.isEmpty ? member.name : "\(member.name), \(member.note)"
+            }
+            for text in [person.caresAbout, person.promised] + familyTexts {
                 let candidates = candidateWords(remaining.isEmpty ? Set(typedWords) : remaining, needles: needles, in: text)
                 guard !candidates.isEmpty else { continue }
                 let words = NoteSearch.words(text)
