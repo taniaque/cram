@@ -18,7 +18,7 @@ struct PersonCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 14) {
-                PersonCircle(initials: person.initials, colour: model.library.group(person.groupID)?.colour, size: 52)
+                PersonCircle(person: person, size: 52)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(person.name).font(.system(size: 19, weight: .semibold)).foregroundStyle(Palette.ink)
                     if !subtitle.isEmpty {

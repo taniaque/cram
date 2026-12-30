@@ -19,8 +19,7 @@ struct PersonHeader: View {
     }
 
     private var circle: some View {
-        PersonCircle(initials: person.initials, colour: model.library.group(person.groupID)?.colour,
-                     size: Metrics.circleLarge)
+        PersonCircle(person: person, size: Metrics.circleLarge)
     }
 
     private var words: some View {

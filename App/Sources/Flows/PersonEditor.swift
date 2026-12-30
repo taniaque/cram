@@ -64,9 +64,20 @@ struct PersonEditor: View {
             header
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
-                    FlowField("Name", text: $draft.name, placeholder: "Full name", onSubmit: save)
-                        .focused($focused, equals: .name)
-                        .submitLabel(.done)
+                    HStack(alignment: .top, spacing: 14) {
+                        if draft.photo != nil {
+                            VStack(alignment: .leading, spacing: 6) {
+                                PersonCircle(person: draft, size: 52)
+                                Button("Remove photo") { draft.photo = nil }
+                                    .buttonStyle(.plain)
+                                    .font(.small)
+                                    .foregroundStyle(Palette.action)
+                            }
+                        }
+                        FlowField("Name", text: $draft.name, placeholder: "Full name", onSubmit: save)
+                            .focused($focused, equals: .name)
+                            .submitLabel(.done)
+                    }
                     FlowField("Role", text: $draft.role, placeholder: "What they do", onSubmit: save)
                         .focused($focused, equals: .role)
                     FlowField("Organisation", text: $draft.organisation, placeholder: "Where they work", onSubmit: save)
@@ -439,7 +450,7 @@ struct PersonEditor: View {
             || birthdayChanged
             || draft.tags != original.tags || emailRows.map(\.text) != original.emails
             || phoneRows.map(\.text) != original.phones || draft.groupID != original.groupID
-            || draft.followUp != original.followUp || !tagText.isEmpty
+            || draft.followUp != original.followUp || draft.photo != original.photo || !tagText.isEmpty
     }
 }
 

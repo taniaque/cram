@@ -40,7 +40,7 @@ struct PersonRowView: View {
     var body: some View {
         Button(action: openPerson) {
             HStack(spacing: 10) {
-                PersonCircle(initials: person.initials, colour: model.library.group(person.groupID)?.colour, size: Metrics.circleSmall)
+                PersonCircle(person: person, size: Metrics.circleSmall)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(person.name).font(.bodyStrong).foregroundStyle(Palette.ink).lineLimit(1)
                     if let snippet {

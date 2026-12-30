@@ -171,6 +171,7 @@ protocol ImportFields {
     var organisation: String { get set }
     var linkedIn: String { get set }
     var birthday: Birthday? { get set }
+    var photo: Data? { get set }
     var emails: [String] { get set }
     var phones: [String] { get set }
 }
@@ -181,6 +182,8 @@ extension ImportCandidate: ImportFields {}
 extension ImportFields {
     /// Fills blank fields from the candidate and adds the contacts it does not have yet.
     /// True when anything changed. A birthday is filled only where there is none, never replaced.
+    /// A photo does replace the one that is here: it can only come from Contacts, where the newer one
+    /// stands. A candidate without a photo never removes one.
     @discardableResult
     mutating func fill(from candidate: ImportCandidate) -> Bool {
         var changed = false
@@ -202,6 +205,10 @@ extension ImportFields {
         }
         if birthday == nil, candidate.birthday != nil {
             birthday = candidate.birthday
+            changed = true
+        }
+        if let photo = candidate.photo, photo != self.photo {
+            self.photo = photo
             changed = true
         }
         let emailCount = emails.count

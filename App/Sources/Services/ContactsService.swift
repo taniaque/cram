@@ -28,6 +28,7 @@ nonisolated final class ContactsService: @unchecked Sendable {
                 CNContactSocialProfilesKey as CNKeyDescriptor,
                 CNContactUrlAddressesKey as CNKeyDescriptor,
                 CNContactBirthdayKey as CNKeyDescriptor,
+                CNContactThumbnailImageDataKey as CNKeyDescriptor,
             ]
             let request = CNContactFetchRequest(keysToFetch: keys)
             var candidates: [ImportCandidate] = []
@@ -53,7 +54,8 @@ nonisolated final class ContactsService: @unchecked Sendable {
             emails: contact.emailAddresses.map { $0.value as String },
             phones: contact.phoneNumbers.map { $0.value.stringValue },
             linkedIn: linkedIn(in: contact),
-            birthday: contact.birthday.flatMap { Birthday($0) }
+            birthday: contact.birthday.flatMap { Birthday($0) },
+            photo: contact.thumbnailImageData.flatMap(PhotoData.square)
         )
     }
 
