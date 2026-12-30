@@ -196,35 +196,31 @@ public struct DayPlan: Sendable {
         var hellos: [Hello] = []
         if waiting.count <= 3 {
             let candidates = living.filter { person in
-                person.followUp == nil
-                    && !person.history.isEmpty
-                    && person.history[0].day.days(until: today) > 60
+                guard person.followUp == nil, !waitingIDs.contains(person.id), let last = person.history.first
+                else { return false }
+                return last.day.days(until: today) > 60
+            }
+            // The days around this date in earlier years, so that each entry needs only one look.
+            var anniversaries: [CalendarDay: (distance: Int, years: Int)] = [:]
+            for years in 1...20 {
+                let date = today.adding(months: -12 * years)
+                for offset in -3...3 { anniversaries[date.adding(days: offset)] = (abs(offset), years) }
             }
             var yearAgo: [(person: Person, entry: Interaction, distance: Int, years: Int)] = []
             for person in candidates {
-                var best: (entry: Interaction, distance: Int, years: Int)?
-                for entry in person.history {
-                    let years = today.year - entry.day.year
-                    guard years == 1 || years == 2,
-                          entry.text.trimmingCharacters(in: .whitespacesAndNewlines) != "Got in touch.",
-                          let anniversary = Self.anniversary(of: today, in: entry.day.year)
-                    else { continue }
-                    let distance = abs(entry.day.days(until: anniversary))
-                    guard distance <= 3 else { continue }
-                    if let current = best {
-                        if distance > current.distance || (distance == current.distance && years < current.years) { continue }
-                    }
-                    best = (entry, distance, years)
+                let found = person.history.compactMap { entry -> (entry: Interaction, distance: Int, years: Int)? in
+                    guard let match = anniversaries[entry.day], !Self.saysNothing(entry) else { return nil }
+                    return (entry, match.distance, match.years)
                 }
-                if let best { yearAgo.append((person, best.entry, best.distance, best.years)) }
+                guard let best = found.min(by: { ($0.distance, $0.years) < ($1.distance, $1.years) }) else { continue }
+                yearAgo.append((person, best.entry, best.distance, best.years))
             }
             yearAgo.sort { a, b in
-                if a.distance != b.distance { return a.distance < b.distance }
-                if a.years != b.years { return a.years > b.years }
+                if (a.distance, a.years) != (b.distance, b.years) { return (a.distance, a.years) < (b.distance, b.years) }
                 return Self.byName(a.person, b.person)
             }
             for item in yearAgo {
-                let label = item.years == 1 ? "A year ago" : "2 years ago"
+                let label = item.years == 1 ? "A year ago" : "\(item.years) years ago"
                 hellos.append(Hello(person: item.person, reason: "\(label): \(Self.oneLine(item.entry.text))"))
             }
             // The silent longest, at most twenty, starting at another one each day.
@@ -244,12 +240,8 @@ public struct DayPlan: Sendable {
                 for person in silent {
                     let last = person.history[0]
                     let when = DueText.date(last.day, today: today)
-                    let text = Self.oneLine(last.text)
-                    if last.text.trimmingCharacters(in: .whitespacesAndNewlines) == "Got in touch." {
-                        hellos.append(Hello(person: person, reason: "Last time, \(when)"))
-                    } else {
-                        hellos.append(Hello(person: person, reason: "Last time, \(when): \(text)"))
-                    }
+                    let words = Self.saysNothing(last) ? "" : ": \(Self.oneLine(last.text))"
+                    hellos.append(Hello(person: person, reason: "Last time, \(when)\(words)"))
                 }
             }
         }
@@ -359,16 +351,9 @@ public struct DayPlan: Sendable {
         return formatter.string(from: day.date(hour: 0, in: utc))
     }
 
-    /// Today's month and day in `year`, moved to 28 February when 29 February does not exist there.
-    private static func anniversary(of today: CalendarDay, in year: Int) -> CalendarDay? {
-        if today.month == 2, today.day == 29, !Self.isLeap(year) {
-            return CalendarDay(year: year, month: 2, day: 28)
-        }
-        return CalendarDay(year: year, month: today.month, day: today.day)
-    }
-
-    private static func isLeap(_ year: Int) -> Bool {
-        year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
+    /// The green button leaves only these words.
+    private static func saysNothing(_ entry: Interaction) -> Bool {
+        entry.text.trimmingCharacters(in: .whitespacesAndNewlines) == "Got in touch."
     }
 
     /// One line, line breaks as spaces, at most 120 characters, cut at a word with "…".

@@ -220,6 +220,23 @@ private func entry(_ text: String, on dayText: String, created: Date = fixed) ->
     #expect(plan.hellos.map(\.id) == plan.hellos.map(\.person.id))
 }
 
+@Test func aYearAgoReachesOverTheTurnOfTheYearAndFurtherBack() {
+    let plan = DayPlan(people: [
+        person("Eve E", history: [entry("Fireworks", on: "2025-12-31")]),
+        person("Old O", history: [entry("Long lunch", on: "2022-01-02")]),
+        person("Twice T", history: [entry("Newer", on: "2026-01-02"), entry("Older", on: "2025-01-02")]),
+    ], today: day("2027-01-02"))
+    #expect(plan.hellos.map(\.reason) == ["A year ago: Newer", "5 years ago: Long lunch", "A year ago: Fireworks"])
+}
+
+@Test func nobodyIsInTalkToAndWorthAHelloAtOnce() {
+    var mei = person("Mei Tanaka", history: [entry("Lunch", on: "2026-01-10")])
+    mei.birthday = Birthday(day: 10, month: 1, year: 1988)
+    let plan = DayPlan(people: [mei], today: today)
+    #expect(plan.waiting.map(\.person.name) == ["Mei Tanaka"])
+    #expect(plan.hellos.isEmpty)
+}
+
 @Test func threeWaitingKeepsHellosFourClearsThem() {
     let silent = person("Silent Sam", history: [entry("Long ago", on: "2026-09-01")])
     let three = DayPlan(people: [
