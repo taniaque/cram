@@ -41,11 +41,9 @@ struct TodayView: View {
                         sentence
                         WeekStrip(openPage: { openPage($0) })
                         talkTo
-                        // Once everybody is reached, who you saw stands first.
-                        if day.waiting.isEmpty { inTouchToday }
                         hello
                         birthdays
-                        if !day.waiting.isEmpty { inTouchToday }
+                        inTouchToday
                     }
                 }
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.3),
@@ -131,7 +129,7 @@ struct TodayView: View {
 
     private var title: some View {
         HStack(spacing: 14) {
-            DaySun(done: day.inTouch.count, total: day.waiting.count + day.inTouch.count)
+            DaySun(inTouch: day.inTouch.count)
             Text(DueText.dateWithWeekday(model.today, today: model.today))
                 .font(.pageTitle).foregroundStyle(Palette.ink).lineLimit(1)
                 .accessibilityAddTraits(.isHeader)
@@ -150,13 +148,12 @@ struct TodayView: View {
         .frame(height: 34)
     }
 
-    /// A greeting and the day in one sentence. Once the last person is reached, the sentence is the finish.
+    /// A greeting and the day in one sentence, with the same look whatever the day brings.
     private var sentence: some View {
-        let finished = day.waiting.isEmpty && !day.inTouch.isEmpty
-        return TimelineView(.everyMinute) { context in
-            Text(finished ? day.summary : "\(greeting(at: context.date)) \(day.summary)")
-                .font(.system(size: finished ? 19 : 17, weight: finished ? .semibold : .regular))
-                .foregroundStyle(finished ? Palette.ink : Palette.secondary)
+        TimelineView(.everyMinute) { context in
+            Text("\(greeting(at: context.date)) \(day.summary)")
+                .font(.system(size: 17, weight: .regular))
+                .foregroundStyle(Palette.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.top, 12).padding(.bottom, 26)
