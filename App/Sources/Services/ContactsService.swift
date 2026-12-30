@@ -5,7 +5,13 @@ import Foundation
 nonisolated final class ContactsService: @unchecked Sendable {
     enum ContactsError: Error { case denied, restricted }
 
-    func importCandidates() async throws -> [ImportCandidate] {
+    /// The people read from Contacts, and how many cards were left out for having no name.
+    struct Import: Sendable {
+        let candidates: [ImportCandidate]
+        let unnamedCards: Int
+    }
+
+    func importCandidates() async throws -> Import {
         if CNContactStore.authorizationStatus(for: .contacts) == .notDetermined {
             // A "Don't Allow" arrives as an error; the status below says the same in our own words.
             _ = try? await CNContactStore().requestAccess(for: .contacts)
@@ -21,6 +27,7 @@ nonisolated final class ContactsService: @unchecked Sendable {
             let keys: [CNKeyDescriptor] = [
                 CNContactGivenNameKey as CNKeyDescriptor,
                 CNContactFamilyNameKey as CNKeyDescriptor,
+                CNContactNicknameKey as CNKeyDescriptor,
                 CNContactJobTitleKey as CNKeyDescriptor,
                 CNContactOrganizationNameKey as CNKeyDescriptor,
                 CNContactEmailAddressesKey as CNKeyDescriptor,
@@ -32,20 +39,29 @@ nonisolated final class ContactsService: @unchecked Sendable {
             ]
             let request = CNContactFetchRequest(keysToFetch: keys)
             var candidates: [ImportCandidate] = []
+            var unnamedCards = 0
             try store.enumerateContacts(with: request) { contact, _ in
-                if let candidate = Self.candidate(contact) { candidates.append(candidate) }
+                if let candidate = Self.candidate(contact) {
+                    candidates.append(candidate)
+                } else if Self.hasSomeDetail(contact) {
+                    unnamedCards += 1
+                }
             }
-            return candidates.sorted {
-                $0.name.localizedStandardCompare($1.name) == .orderedAscending
-            }
+            return Import(
+                candidates: candidates.sorted {
+                    $0.name.localizedStandardCompare($1.name) == .orderedAscending
+                },
+                unnamedCards: unnamedCards
+            )
         }.value
     }
 
     private static func candidate(_ contact: CNContact) -> ImportCandidate? {
-        let name = [contact.givenName, contact.familyName]
+        let fullName = [contact.givenName, contact.familyName]
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
             .joined(separator: " ")
+        let name = fullName.isEmpty ? contact.nickname.trimmingCharacters(in: .whitespacesAndNewlines) : fullName
         guard !name.isEmpty else { return nil }
         return ImportCandidate(
             name: name,
@@ -57,6 +73,13 @@ nonisolated final class ContactsService: @unchecked Sendable {
             birthday: contact.birthday.flatMap { Birthday($0) },
             photo: contact.thumbnailImageData.flatMap(PhotoData.square)
         )
+    }
+
+    /// Whether a card without a name still has an email, a phone number or a company.
+    private static func hasSomeDetail(_ contact: CNContact) -> Bool {
+        !contact.emailAddresses.isEmpty
+            || !contact.phoneNumbers.isEmpty
+            || !contact.organizationName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     private static func linkedIn(in contact: CNContact) -> String {
