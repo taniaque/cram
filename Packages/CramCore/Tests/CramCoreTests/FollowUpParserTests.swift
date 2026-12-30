@@ -126,3 +126,13 @@ private func day(_ text: String) -> CalendarDay { CalendarDay(text)! }
     #expect(FollowUpParser.parse("🎉", today: today) == nil)
     #expect(FollowUpParser.parse("مرحبا", today: today) == nil)
 }
+
+@Test func veryLongNotesStaySafeAndQuick() {
+    let long = String(repeating: "Met Amina for coffee and talked about the roadmap. ", count: 1000) + "follow up in 2 weeks"
+    #expect(long.count > 50_000 / 2)
+    let match = FollowUpParser.parse(long, today: today)
+    #expect(match?.day == day("2027-01-13"))
+    #expect(match.map { long[$0.range] } == "in 2 weeks")
+    let longTrap = String(repeating: "raised in 6m tranches and ", count: 1500) + "sold"
+    #expect(FollowUpParser.parse(longTrap, today: today) == nil)
+}

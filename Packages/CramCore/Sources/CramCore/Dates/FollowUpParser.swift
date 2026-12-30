@@ -55,16 +55,24 @@ public enum FollowUpParser {
     }
 
     private static let month = #"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)"#
-    private static let cueRegex = try! NSRegularExpression(pattern: #"(?<![\p{L}\p{N}])(?:follow[ \t-]?up|remind[ \t]+me|check[ \t]+in|check[ \t]+back|catch[ \t]+up|ping|call[ \t]+back|get[ \t]+back|talk[ \t]+again|speak[ \t]+again|again)(?![\p{L}\p{N}])"#, options: [.caseInsensitive])
-    private static let relativeRegex = try! NSRegularExpression(pattern: #"(?<![\p{L}\p{N}])(?:tomorrow|in\s+(?:[1-9][0-9]{0,2}|an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(?:days?|weeks?|months?|years?)|next\s+(?:week|month|year))(?![\p{L}\p{N}])"#, options: [.caseInsensitive])
-    private static let weekdayRegex = try! NSRegularExpression(pattern: #"(?<![\p{L}\p{N}])(?:on|next|this)[ \t]+(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)(?![\p{L}\p{N}])"#, options: [.caseInsensitive])
+    private static let amount = #"(?:[1-9][0-9]{0,2}-[1-9][0-9]{0,2}|[1-9][0-9]{0,2}|an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|a[ \t]+couple[ \t]+of|couple[ \t]+of|a[ \t]+few)"#
+    private static let unit = #"(?:months?|years?|weeks?|days?|mths?|wks?|mth|wk|[dwmy])"#
+    private static let cueRegex = try! NSRegularExpression(pattern: #"(?<![\p{L}\p{N}])(?:follow[ \t-]?up|remind[ \t]+me|check[ \t]+in|check[ \t]+back|catch[ \t]+up|ping|call[ \t]+back|get[ \t]+back|talk[ \t]+again|speak[ \t]+again|circle[ \t]+back|touch[ \t]+base|reconnect|chase|nudge|f/u|fu|again)(?![\p{L}\p{N}])"#, options: [.caseInsensitive])
+    private static let relativeRegex = try! NSRegularExpression(pattern:
+        #"(?<![\p{L}\p{N}])(?:tomorrow|next[ \t]+(?:week|month|year)|the[ \t]+week[ \t]+after[ \t]+next|in[ \t]+a[ \t]+fortnight|in[ \t]+half[ \t]+a[ \t]+year|in[ \t]+"# + amount + #"[ \t]*"# + unit + #"(?:'s?)?[ \t]+time|in[ \t]+"# + amount + #"[ \t]*"# + unit + #"|"# + amount + #"[ \t]+"# + unit + #"[ \t]+from[ \t]+now)(?![\p{L}\p{N}])"#, options: [.caseInsensitive])
+    private static let weekdayRegex = try! NSRegularExpression(pattern: #"(?<![\p{L}\p{N}])(?:(?:on|next|this)[ \t]+)?(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Mon|Tues?|Wed|Thurs?|Fri|Sat|Sun)(?![\p{L}\p{N}])"#, options: [.caseInsensitive])
     private static let absoluteRegex = try! NSRegularExpression(pattern: #"(?<![\p{L}\p{N}])(?:(?:on[ \t]+)?(?:(?:[0-9]{1,2})(?:st|nd|rd|th)?[ \t]+(?:of[ \t]+)?"# + month + #"(?:[ \t]*,?[ \t]+[0-9]{4})?|"# + month + #"[ \t]+(?:[0-9]{1,2})(?:st|nd|rd|th)?(?:[ \t]*,?[ \t]+[0-9]{4})?|[0-9]{4}-[0-9]{2}-[0-9]{2}))(?![\p{L}\p{N}])"#, options: [.caseInsensitive])
+    private static let markerRegex = try! NSRegularExpression(pattern: #"(?<![\p{L}\p{N}])(end|start|beginning|early|mid|middle)[ \t-]*(?:of[ \t]+)?(the[ \t]+month|next[ \t]+month|the[ \t]+year|"# + month + #")(?![\p{L}\p{N}])"#, options: [.caseInsensitive])
+    private static let unitAtEndRegex = try! NSRegularExpression(pattern: #"(months?|years?|weeks?|days?|mths?|wks?|mth|wk|[dwmy])$"#, options: [.caseInsensitive])
 
     private static let weekdayNumbers = ["sunday": 1, "monday": 2, "tuesday": 3, "wednesday": 4,
-                                        "thursday": 5, "friday": 6, "saturday": 7]
+                                        "thursday": 5, "friday": 6, "saturday": 7,
+                                        "sun": 1, "mon": 2, "tue": 3, "tues": 3, "wed": 4,
+                                        "thu": 5, "thur": 5, "thurs": 5, "fri": 6, "sat": 7]
     private static let numberWords = ["a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4,
                                      "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
-                                     "ten": 10, "eleven": 11, "twelve": 12]
+                                     "ten": 10, "eleven": 11, "twelve": 12,
+                                     "a couple of": 2, "couple of": 2, "a few": 3]
     private static let monthNumbers = ["jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6,
                                       "jul": 7, "aug": 8, "sep": 9, "oct": 10, "nov": 11, "dec": 12]
 
@@ -97,29 +105,64 @@ public enum FollowUpParser {
                 result.append(candidate)
             }
         }
+        for match in matches(markerRegex, in: text) {
+            if let candidate = marker(match, in: text) {
+                result.append(candidate)
+            }
+        }
         return result.sorted { $0.range.lowerBound < $1.range.lowerBound }
     }
 
     private static func relative(_ nsRange: NSRange, in text: String) -> Candidate? {
         guard let range = range(nsRange, in: text) else { return nil }
-        let phrase = text[range].lowercased().split(whereSeparator: \.isWhitespace)
-        let relative = phrase.first == "tomorrow" || phrase.first == "in" || phrase.first == "next"
-        return Candidate(range: range, relative: relative) { today in
-            if phrase.first == "tomorrow" { return today.adding(days: 1) }
-            if phrase.first == "next" {
-                switch phrase[1] {
+        return Candidate(range: range, relative: true) { today in
+            var words = text[range].lowercased().split(whereSeparator: \.isWhitespace).map(String.init)
+            guard var first = words.first else { return nil }
+            if first == "in" { words.removeFirst(); first = words.first ?? "" }
+            switch first {
+            case "tomorrow": return today.adding(days: 1)
+            case "next":
+                guard words.count > 1 else { return nil }
+                switch words[1] {
                 case "week": return today.adding(days: 7)
                 case "month": return today.adding(months: 1)
                 default: return today.adding(months: 12)
                 }
+            case "the": return today.adding(days: 14)
+            default: break
             }
-            let number = numberWords[String(phrase[1])] ?? Int(phrase[1]) ?? 0
-            let unit = phrase[2].hasSuffix("s") ? phrase[2].dropLast() : phrase[2]
+            if words == ["a", "fortnight"] { return today.adding(days: 14) }
+            if words == ["half", "a", "year"] { return today.adding(months: 6) }
+            if words.count >= 2, words.suffix(2) == ["from", "now"] { words.removeLast(2) }
+            if words.last == "time" { words.removeLast() }
+            var body = words.joined(separator: " ")
+            if body.hasSuffix("'s") { body = String(body.dropLast(2)) }
+            else if body.hasSuffix("'") { body = String(body.dropLast()) }
+            let bodyRange = NSRange(body.startIndex..., in: body)
+            guard let unitMatch = unitAtEndRegex.matches(in: body, range: bodyRange).first,
+                  let unitRange = Range(unitMatch.range, in: body) else { return nil }
+            let unit = String(body[unitRange])
+            let amount = body[..<unitRange.lowerBound].split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            let number: Int
+            if let value = numberWords[amount] {
+                number = value
+            } else if let value = Int(amount.split(separator: "-").first.map(String.init) ?? "") {
+                number = value
+            } else {
+                return nil
+            }
             switch unit {
-            case "day": return today.adding(days: number)
-            case "week": return today.adding(days: number * 7)
-            case "month": return today.adding(months: number)
-            default: return today.adding(months: number * 12)
+            case "d": return today.adding(days: number)
+            case "w", "wk", "wks": return today.adding(days: number * 7)
+            case "m", "mth", "mths": return today.adding(months: number)
+            case "y": return today.adding(months: number * 12)
+            default:
+                switch unit.hasSuffix("s") ? unit.dropLast() : Substring(unit) {
+                case "day": return today.adding(days: number)
+                case "week": return today.adding(days: number * 7)
+                case "month": return today.adding(months: number)
+                default: return today.adding(months: number * 12)
+                }
             }
         }
     }
@@ -161,12 +204,73 @@ public enum FollowUpParser {
         }
     }
 
+    /// "end of March" is the last day of it, "start of March" and "early March" the first, "mid March" the 15th.
+    private static func marker(_ match: NSTextCheckingResult, in text: String) -> Candidate? {
+        guard let range = range(match.range, in: text),
+              let markerRange = group(1, of: match, in: text),
+              let targetRange = group(2, of: match, in: text) else { return nil }
+        let marker = text[markerRange].lowercased()
+        let target = text[targetRange].lowercased().split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        return Candidate(range: range, relative: false) { today in
+            let part: Int
+            switch marker {
+            case "end": part = -1
+            case "mid", "middle": part = 15
+            default: part = 1
+            }
+            if target == "the year" {
+                if part == 15 { return nil }
+                let month = part == 1 ? 1 : 12
+                let day = part == 1 ? 1 : 31
+                return Self.next(month: month, day: day, after: today)
+            }
+            let offset: Int
+            if target == "the month" { offset = 0 }
+            else if target == "next month" { offset = 1 }
+            else if let month = monthNumbers[String(target.prefix(3))] {
+                return Self.next(month: month, day: part == -1 ? 31 : part, after: today, lastDay: part == -1)
+            } else { return nil }
+            var total = today.year * 12 + (today.month - 1) + offset
+            var year = total / 12, month = total % 12 + 1
+            if part == -1, let last = Self.lastDay(year: year, month: month) {
+                if last > today { return last }
+                total += 1
+                year = total / 12
+                month = total % 12 + 1
+                return Self.lastDay(year: year, month: month)
+            }
+            if let day = CalendarDay(year: year, month: month, day: part), day > today { return day }
+            let nextTotal = total + 1
+            return CalendarDay(year: nextTotal / 12, month: nextTotal % 12 + 1, day: part)
+        }
+    }
+
+    /// The first day of `month`/`day` (or its last, when `lastDay`) that is after `today`.
+    private static func next(month: Int, day: Int, after today: CalendarDay, lastDay: Bool = false) -> CalendarDay? {
+        for year in today.year...(today.year + 8) {
+            let candidate = lastDay ? Self.lastDay(year: year, month: month) : CalendarDay(year: year, month: month, day: day)
+            if let candidate, candidate > today { return candidate }
+        }
+        return nil
+    }
+
+    private static func lastDay(year: Int, month: Int) -> CalendarDay? {
+        guard let first = CalendarDay(year: month == 12 ? year + 1 : year, month: month == 12 ? 1 : month + 1, day: 1) else {
+            return nil
+        }
+        return first.adding(days: -1)
+    }
+
     private static func matches(_ regex: NSRegularExpression, in text: String) -> [NSTextCheckingResult] {
         return regex.matches(in: text, range: NSRange(text.startIndex..., in: text))
     }
 
     private static func range(_ nsRange: NSRange, in text: String) -> Range<String.Index>? {
         Range(nsRange, in: text)
+    }
+
+    private static func group(_ index: Int, of match: NSTextCheckingResult, in text: String) -> Range<String.Index>? {
+        Range(match.range(at: index), in: text)
     }
 }
 

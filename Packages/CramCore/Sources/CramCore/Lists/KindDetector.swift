@@ -6,11 +6,14 @@ public enum KindDetector {
         let range: Range<String.Index>
     }
 
+    /// When one of these leads the note, a meal word later in the same clause wins: "Met Amina for lunch".
+    private static let mealAfter = ["met", "meet", "meeting", "met up", "saw"]
+
     private static let patterns: [(NSRegularExpression, InteractionKind)] = [
-        (try! NSRegularExpression(pattern: #"(?<![\p{L}\p{N}])(?:coffee|lunch|dinner|drinks|drink|breakfast|brunch|tea|beer)(?![\p{L}\p{N}])"#, options: [.caseInsensitive]), .meal),
-        (try! NSRegularExpression(pattern: #"(?<![\p{L}\p{N}])(?:call|called|phone|phoned|video|zoom|rang|spoke)(?![\p{L}\p{N}])"#, options: [.caseInsensitive]), .call),
-        (try! NSRegularExpression(pattern: #"(?<![\p{L}\p{N}])(?:email|emailed|e-mail|mail|mailed|wrote)(?![\p{L}\p{N}])"#, options: [.caseInsensitive]), .email),
-        (try! NSRegularExpression(pattern: #"(?<![\p{L}\p{N}])(?:met|meeting|met[ \t]+up|visit|visited|walk|together|workshop|conference)(?![\p{L}\p{N}])"#, options: [.caseInsensitive]), .meeting)
+        (try! NSRegularExpression(pattern: #"(?<![\p{L}\p{N}])(?:coffee|lunch|dinner|drinks|drink|breakfast|brunch|tea|beer|supper|wine|aperitif)(?![\p{L}\p{N}])"#, options: [.caseInsensitive]), .meal),
+        (try! NSRegularExpression(pattern: #"(?<![\p{L}\p{N}])(?:call|called|phone|phoned|video|zoom|rang|spoke|facetime|teams|whatsapp|google[ \t]+meet)(?![\p{L}\p{N}])"#, options: [.caseInsensitive]), .call),
+        (try! NSRegularExpression(pattern: #"(?<![\p{L}\p{N}])(?:email|emailed|e-mail|mail|mailed|wrote|replied|forwarded)(?![\p{L}\p{N}])"#, options: [.caseInsensitive]), .email),
+        (try! NSRegularExpression(pattern: #"(?<![\p{L}\p{N}])(?:met|meeting|meet|saw|met[ \t]+up|visit|visited|walk|together|workshop|conference|pitch|panel|event|demo|interview)(?![\p{L}\p{N}])"#, options: [.caseInsensitive]), .meeting)
     ]
 
     public static func detect(_ text: String) -> InteractionKind {
@@ -22,9 +25,25 @@ public enum KindDetector {
                 return Match(kind: kind, range: range)
             }
         }
-        return matches.min { a, b in
+        guard let first = matches.min(by: { a, b in
             if a.range.lowerBound != b.range.lowerBound { return a.range.lowerBound < b.range.lowerBound }
             return a.range.upperBound > b.range.upperBound
-        }?.kind ?? .note
+        }) else { return .note }
+        if first.kind == .meeting, mealAfter.contains(String(text[first.range]).lowercased()),
+           let meal = matches.first(where: {
+               $0.kind == .meal && $0.range.lowerBound >= first.range.upperBound
+                   && $0.range.lowerBound < text.clauseEnd(after: first.range.upperBound)
+           }) {
+            return meal.kind
+        }
+        return first.kind
+    }
+}
+
+private extension String {
+    /// Where the current clause ends: a comma or sentence break means the rest is a new thought.
+    func clauseEnd(after start: Index) -> Index {
+        guard let index = rangeOfCharacter(from: CharacterSet(charactersIn: ",.!?;\r\n"), range: start..<endIndex)?.lowerBound else { return endIndex }
+        return index
     }
 }
