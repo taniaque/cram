@@ -1,8 +1,9 @@
 import SwiftUI
 
 extension View {
-    /// The window's own background in a popover, its arrow included, instead of the grey of the system.
+    /// One colour for a popover and its arrow, instead of the grey of the system. In dark mode it is a
+    /// step lighter than the window, so the edge shows.
     func popoverSurface() -> some View {
-        background { Rectangle().fill(Palette.background).padding(-60) }
+        background { Rectangle().fill(Palette.field).padding(-60) }
     }
 }

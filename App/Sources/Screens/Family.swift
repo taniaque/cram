@@ -406,10 +406,11 @@ struct BirthdayField: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Birthday").font(.small).foregroundStyle(Palette.secondary)
-            HStack(spacing: 10) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
                 smallField("Day", text: $day, placeholder: "Day")
                 monthMenu
                 smallField("Year", text: $year, placeholder: "Year")
+                Spacer(minLength: 0)
             }
             .padding(.bottom, 5)
             .overlay(alignment: .bottom) { Rectangle().fill(Palette.line).frame(height: 1) }
@@ -444,8 +445,7 @@ struct BirthdayField: View {
                 Image(systemName: "chevron.up.chevron.down").font(.tiny).accessibilityHidden(true)
             }
             .font(.bodyText)
-            .padding(.vertical, 6)
-            .overlay(alignment: .bottom) { Rectangle().fill(Palette.line).frame(height: 1) }
+            .contentShape(Rectangle())
         }
         .menuStyle(.button)
         .buttonStyle(.plain)

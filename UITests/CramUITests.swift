@@ -319,9 +319,9 @@ final class CramUITests: XCTestCase {
         }
     }
 
-    /// A family line is a button whose combined label holds its name, relation and note.
+    /// A family line's combined label holds its name, relation and note. A contact's line is a link.
     private func familyLine(_ label: String) -> XCUIElement {
-        app.buttons.matching(NSPredicate(format: "label == %@", label)).firstMatch
+        app.windows.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
     }
 
     /// A family popover can be its own window or a child of the main window.
