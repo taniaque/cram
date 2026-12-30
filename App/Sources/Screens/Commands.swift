@@ -127,7 +127,10 @@ struct ScreenCommands: Commands {
                 .disabled(sheetOpen)
         }
         CommandGroup(before: .toolbar) {
-            Button("Today") { model.filter = .today }
+            Button("Today") {
+                model.filter = .today
+                model.pageInToday = nil
+            }
                 .keyboardShortcut("1", modifiers: .command)
                 .disabled(sheetOpen)
             Button("Upcoming") { model.filter = .upcoming }
@@ -164,12 +167,16 @@ struct ScreenCommands: Commands {
             Divider()
             Button("Spread out late people…") {
                 model.filter = .today
+                model.pageInToday = nil
                 model.search = ""
                 window.catchUpOpen = true
             }
             .disabled(lateCount < 2 || sheetOpen)
             Divider()
-            Button("Write a note") { window.noteFocused = true }
+            Button("Write a note") {
+                if model.filter == .today, model.pageInToday == nil { model.openInToday = model.selection }
+                window.noteFocused = true
+            }
                 .keyboardShortcut("l", modifiers: .command)
                 .disabled(model.selection == nil || sheetOpen)
             Button("Delete person…", role: .destructive) { deleteSelectedPerson() }
@@ -224,8 +231,8 @@ struct ScreenCommands: Commands {
         model.setFollowUp(day, for: id)
     }
 
-    /// Everyone the Late section of the Today list has.
+    /// The late people of the day's talk-to list.
     private var lateCount: Int {
-        model.list.sections(.today).first { $0.id == .late }?.people.count ?? 0
+        model.day.waiting.filter { $0.late != nil }.count
     }
 }

@@ -8,11 +8,16 @@ enum Snapshots {
     static func takeIfRequested() async {
         guard CommandLine.arguments.contains("--snapshots") else { return }
         let large = NSSize(width: 1180, height: 760)
+        let tall = NSSize(width: 1180, height: 1240)
         let cases: [(name: String, size: NSSize, view: @MainActor () -> AnyView)] = [
-            ("today", large, { SnapshotContent.mode(.today) }),
+            ("today", tall, { SnapshotContent.mode(.today) }),
+            ("today-open", tall, { SnapshotContent.mode(.todayOpen) }),
+            ("today-done", large, { SnapshotContent.mode(.todayDone) }),
+            ("today-page", large, { SnapshotContent.mode(.todayPage) }),
             ("person-late", large, { SnapshotContent.mode(.person) }),
             ("composing", large, { SnapshotContent.mode(.composing) }),
             ("everyone", large, { SnapshotContent.mode(.everyone) }),
+            ("everyone-due", large, { SnapshotContent.mode(.everyoneDue) }),
             ("search", large, { SnapshotContent.mode(.search) }),
             ("search-notes", large, { SnapshotContent.mode(.searchNotes) }),
             ("many-late", large, { SnapshotContent.mode(.manyLate) }),
@@ -62,7 +67,10 @@ enum Snapshots {
     }
 }
 
-private enum SnapshotMode { case today, person, composing, everyone, search, searchNotes, manyLate, empty, caughtUp, longList, notice }
+private enum SnapshotMode {
+    case today, todayOpen, todayDone, todayPage, person, composing, everyone, everyoneDue,
+         search, searchNotes, manyLate, empty, caughtUp, longList, notice
+}
 
 private enum SnapshotContent {
     @MainActor
@@ -84,16 +92,13 @@ private enum SnapshotContent {
     static func mode(_ mode: SnapshotMode) -> AnyView {
         let state = WindowState(keepsDrafts: false)
         let model = AppModel.sample()
-        model.selection = model.library.people.first(where: { $0.name == "Amina Okello" })?.id
+        let amina = model.library.people.first(where: { $0.name == "Amina Okello" })?.id
         switch mode {
-        case .today, .person, .composing:
-            model.filter = .today
-        case .everyone:
+        case .today, .todayOpen, .todayDone, .todayPage, .caughtUp:
+            break
+        case .person, .composing, .everyone, .everyoneDue, .search, .searchNotes, .notice:
             model.filter = .everyone
-        case .search:
-            model.search = "ba"
-        case .searchNotes:
-            model.search = "growth"
+            model.selection = amina
         case .manyLate:
             var library = SampleData.library
             let fixed = Date(timeIntervalSince1970: 1_800_000_000)
@@ -107,16 +112,37 @@ private enum SnapshotContent {
         case .empty:
             let empty = AppModel(library: Library(), saver: nil, today: { SampleData.day })
             return AnyView(MainWindowView().environment(empty).environment(state))
-        case .longList, .notice:
+        case .longList:
             break
-        case .caughtUp:
+        }
+        if mode == .everyoneDue {
+            model.filter = .due
+        } else if mode == .search {
+            model.search = "ba"
+        } else if mode == .searchNotes {
+            model.search = "growth"
+        }
+        if mode == .todayOpen, let amina {
+            model.openInToday = amina
+            state.noteDrafts[amina] = "Coffee, wants the term sheet. Follow up in 2 weeks"
+        }
+        if mode == .todayPage, let amina {
+            model.pageInToday = amina
+        }
+        if mode == .todayDone {
             var library = SampleData.library
             let fixed = Date(timeIntervalSince1970: 1_800_000_000)
             for person in library.people {
                 library.setFollowUp(SampleData.day.adding(days: 30), for: person.id, now: fixed)
             }
-            let caughtUp = AppModel(library: library, saver: nil, today: { SampleData.day })
-            return AnyView(MainWindowView().environment(caughtUp).environment(state))
+            if let amina, let jonas = library.people.first(where: { $0.name == "Jonas Lindqvist" })?.id {
+                library.log("Call. Likes the structure, worried about currency risk.", for: amina,
+                            today: SampleData.day, followUp: nil, kind: .call, now: fixed)
+                library.log("Coffee. Compared notes on the founders we both met at the summit.", for: jonas,
+                            today: SampleData.day, followUp: nil, kind: .meal, now: fixed)
+            }
+            let done = AppModel(library: library, saver: nil, today: { SampleData.day })
+            return AnyView(MainWindowView().environment(done).environment(state))
         }
         if mode == .longList {
             let people = (1...500).map { Person(name: "Person \(String(format: "%03d", $0)) Example", organisation: "Example Ltd") }
@@ -124,6 +150,15 @@ private enum SnapshotContent {
             long.filter = .everyone
             after { long.selection = people[399].id }
             return AnyView(MainWindowView().environment(long).environment(state))
+        }
+        if mode == .caughtUp {
+            var library = SampleData.library
+            let fixed = Date(timeIntervalSince1970: 1_800_000_000)
+            for person in library.people {
+                library.setFollowUp(SampleData.day.adding(days: 30), for: person.id, now: fixed)
+            }
+            let caughtUp = AppModel(library: library, saver: nil, today: { SampleData.day })
+            return AnyView(MainWindowView().environment(caughtUp).environment(state))
         }
         if mode == .notice, let id = model.selection {
             after { model.gotInTouch(id) }

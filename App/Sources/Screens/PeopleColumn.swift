@@ -46,7 +46,7 @@ struct PeopleColumnView: View {
         switch model.filter {
         case .today: return "Today"
         case .upcoming: return "Upcoming"
-        case .everyone: return "Everyone"
+        case .everyone, .due: return "Everyone"
         case .group(let id): return model.library.groups.first(where: { $0.id == id })?.name ?? "Group"
         }
     }
@@ -64,6 +64,13 @@ struct PeopleColumnView: View {
             .frame(height: 34)
             .padding(.horizontal, 20).padding(.top, 54).padding(.bottom, 18)
             searchField(text: $model.search).padding(.horizontal, 16).padding(.bottom, 18)
+            if !searching, model.filter == .everyone || model.filter == .due {
+                HStack(spacing: 4) {
+                    filterPill("All", chosen: model.filter == .everyone) { model.filter = .everyone }
+                    filterPill("Due", chosen: model.filter == .due) { model.filter = .due }
+                }
+                .padding(.horizontal, 16).padding(.bottom, 14)
+            }
             GeometryReader { geometry in
                 ScrollViewReader { proxy in
                     ScrollView {
@@ -120,6 +127,11 @@ struct PeopleColumnView: View {
         .overlay(alignment: .trailing) { Rectangle().fill(Palette.line).frame(width: 1) }
         .focusSection()
         .typeToSearch(focus: $focus)
+        .onChange(of: window.focusRequest, initial: true) { _, request in
+            guard request == .search else { return }
+            focus = .search
+            window.focusRequest = nil
+        }
         .onKeyPress(.escape) {
             guard !model.search.isEmpty else { return .ignored }
             resetSearch()
@@ -132,6 +144,19 @@ struct PeopleColumnView: View {
         }
         .onKeyPress(.rightArrow) { writeNote() }
         .onKeyPress(.return) { writeNote() }
+    }
+
+    /// "All" or "Due" under the search field of Everyone.
+    private func filterPill(_ title: String, chosen: Bool, action: @escaping () -> Void) -> some View {
+        Button(title, action: action)
+            .buttonStyle(.plain)
+            .font(.small)
+            .foregroundStyle(chosen ? Palette.ink : Palette.secondary)
+            .frame(height: 26)
+            .padding(.horizontal, 12)
+            .background(chosen ? Palette.selection : Color.clear, in: Capsule())
+            .contentShape(Capsule())
+            .accessibilityAddTraits(chosen ? .isSelected : [])
     }
 
     private func choose(_ id: Person.ID) {
@@ -208,13 +233,7 @@ struct PeopleColumnView: View {
             choose(person.id)
             focus = .list
         }
-        .accessibilityActions {
-            Button("Got in touch") { model.gotInTouch(person.id) }
-            Button("In a week") { model.setFollowUp(model.today.adding(days: 7), for: person.id) }
-            Button("In a month") { model.setFollowUp(model.today.adding(months: 1), for: person.id) }
-            Button("In 3 months") { model.setFollowUp(model.today.adding(months: 3), for: person.id) }
-            Button("Edit person") { window.sheet = .person(person) }
-        }
+        .personRowActions(person)
     }
 
     private var emptyContent: some View {
@@ -224,20 +243,13 @@ struct PeopleColumnView: View {
                 EmptyStateView(symbol: "magnifyingglass", title: "No one found",
                                message: "No one matches “\(text.prefix(40))”.")
             } else if model.list.count(.everyone) == 0 {
-                VStack(spacing: 14) {
-                    EmptyStateView(symbol: "person.2", title: "Start with the people you already know",
-                                   message: "Bring them in from Contacts or add someone yourself.")
-                    HStack(spacing: 10) {
-                        Button("Import") { window.sheet = .importPeople }
-                        Button("Add someone") { window.sheet = .person(nil) }
-                    }
-                    .buttonStyle(PillButtonStyle())
-                }
-            } else if model.filter == .today {
-                EmptyStateView(symbol: "sun.max", title: "All caught up", message: todayMessage)
+                LibraryWelcome()
             } else if case .group = model.filter {
                 EmptyStateView(symbol: "circle", title: "No one in this group yet",
                                message: "Drag someone here from the list, or edit them and choose this group.")
+            } else if model.filter == .due {
+                EmptyStateView(symbol: "checkmark", title: "Nobody is due",
+                               message: "Everyone with a follow-up still has time.")
             } else {
                 EmptyStateView(symbol: "calendar", title: "Nothing coming up",
                                message: "Open someone and choose when to talk next.")
@@ -245,12 +257,6 @@ struct PeopleColumnView: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.top, 48)
-    }
-
-    private var todayMessage: String {
-        guard let next = model.list.sections(.upcoming).flatMap(\.people).first,
-              let due = next.followUp else { return "Open someone and choose when to talk next." }
-        return "Next is \(next.name), on \(DueText.dateWithWeekday(due, today: model.today))."
     }
 
     private func searchField(text: Binding<String>) -> some View {
@@ -292,7 +298,7 @@ struct PeopleColumnView: View {
         switch model.filter {
         case .today: return AppIcon.today.symbol
         case .upcoming: return AppIcon.upcoming.symbol
-        case .everyone: return AppIcon.everyone.symbol
+        case .everyone, .due: return AppIcon.everyone.symbol
         case .group: return "circle.fill"
         }
     }
@@ -302,7 +308,7 @@ struct PeopleColumnView: View {
         switch model.filter {
         case .today: return AppIcon.today.colour
         case .upcoming: return AppIcon.upcoming.colour
-        case .everyone: return AppIcon.everyone.colour
+        case .everyone, .due: return AppIcon.everyone.colour
         case .group(let id): return model.library.groups.first(where: { $0.id == id })?.colour.dot ?? Palette.secondary
         }
     }
@@ -311,14 +317,10 @@ struct PeopleColumnView: View {
         var parts = [person.name]
         if let snippet {
             parts.append(snippet.text)
-        } else if model.filter == .today, let birthday = model.list.birthday(for: person.id) {
-            parts.append(birthday)
         } else if !person.organisation.isEmpty {
             parts.append(person.organisation)
         }
-        if model.filter == .today, model.list.isHereForBirthday(person.id) {
-            parts.append("Today")
-        } else if let due = person.followUp {
+        if let due = person.followUp {
             parts.append(DueText.short(due, today: model.today))
         }
         if let group = person.groupID.flatMap({ model.library.group($0) }) {
@@ -328,9 +330,27 @@ struct PeopleColumnView: View {
     }
 }
 
+/// The welcome an empty library shows, on the Today screen and in the list.
+struct LibraryWelcome: View {
+    @Environment(WindowState.self) private var window
+
+    var body: some View {
+        VStack(spacing: 14) {
+            EmptyStateView(symbol: "person.2", title: "Start with the people you already know",
+                           message: "Bring them in from Contacts or add someone yourself.")
+            HStack(spacing: 10) {
+                Button("Import") { window.sheet = .importPeople }
+                Button("Add someone") { window.sheet = .person(nil) }
+            }
+            .buttonStyle(PillButtonStyle())
+        }
+    }
+}
+
 /// Typing in the sidebar or the list starts the search with what was typed.
 private struct TypeToSearch: ViewModifier {
     @Environment(AppModel.self) private var model
+    @Environment(WindowState.self) private var window
     @FocusState.Binding var focus: WindowFocus?
 
     func body(content: Content) -> some View {
@@ -342,15 +362,16 @@ private struct TypeToSearch: ViewModifier {
               press.modifiers.isDisjoint(with: [.command, .control, .option] as EventModifiers)
         else { return .ignored }
         model.search += press.characters
-        focus = .search
+        window.focusRequest = .search
         Task { await putCursorAtEnd() }
         return .handled
     }
 
     /// A text field on the Mac selects all its text when it gets the keyboard, so the next letter
-    /// would replace the first. The field's editor appears a moment after the focus is asked for.
+    /// would replace the first. The field's editor appears a moment after the focus is asked for,
+    /// and on Today it only appears once the list has come up, so it gets a little more time.
     private func putCursorAtEnd() async {
-        for _ in 0..<10 {
+        for _ in 0..<30 {
             let responder: NSResponder? = NSApp.keyWindow?.firstResponder
             if let editor = responder as? NSTextView, editor.string == model.search {
                 editor.setSelectedRange(NSRange(location: editor.string.utf16.count, length: 0))
@@ -385,39 +406,14 @@ private enum ListRow: Identifiable {
 }
 
 private struct SectionHeading: View {
-    @Environment(AppModel.self) private var model
-    @Environment(WindowState.self) private var window
     let title: String
     let late: Bool
 
-    private var searching: Bool { !model.search.trimmingCharacters(in: .whitespaces).isEmpty }
-    private var lateCount: Int {
-        model.list.sections(.today).first { $0.id == .late }?.people.count ?? 0
-    }
-    /// The button appears in the Today list with five or more late people, and stays while the
-    /// popover is open even when fewer are late, so the popover has something to point at.
-    private var showSpread: Bool {
-        late && model.filter == .today && !searching && (lateCount >= 5 || window.catchUpOpen)
-    }
-
     var body: some View {
-        @Bindable var window = window
         HStack {
             Text(title).font(.listHeading).foregroundStyle(late ? Palette.late : Palette.ink)
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
-            if showSpread {
-                Button {
-                    window.catchUpOpen = true
-                } label: {
-                    Text("Spread out").font(.small).foregroundStyle(Palette.action)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Spread out late people")
-                .popover(isPresented: $window.catchUpOpen, arrowEdge: .bottom) {
-                    CatchUpView()
-                }
-            }
         }
         .padding(.horizontal, 10)
         .padding(.top, 2)

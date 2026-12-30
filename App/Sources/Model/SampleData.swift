@@ -71,6 +71,7 @@ enum SampleData {
                 caresAbout: "Careful underwriting and lending that helps small farms thrive.",
                 promised: "Send the updated cash-flow template in Portuguese.",
                 history: [
+                    (0, "Email. Sent the updated cash-flow template in Portuguese.", .email),
                     (8, "Call. Asked whether the repayment schedule changes during harvest.", .call),
                     (47, "Dinner with colleagues. Agreed to compare their credit checklist.", .meal),
                     (182, "Met at a rural finance roundtable. Offered to review our figures.", .meeting),
@@ -112,13 +113,23 @@ enum SampleData {
                     (400, "Call after her talk. Compared notes on lending to small producers.", .call),
                 ]
             ),
+            person(
+                "00000000-0000-0000-0000-000000000018", "Grace Nakato",
+                role: "Anthropologist", organisation: "Makerere Survey Lab",
+                group: friends.id, followUpIn: nil,
+                caresAbout: "How market stalls really work, from the people who run them.",
+                promised: "",
+                history: [
+                    (365, "Long lunch after her seminar. She wants to compare notes on Kampala's markets.", .meal),
+                ]
+            ),
         ]
         return Library(people: people, groups: [funders, partners, friends])
     }()
 
     private static func person(
         _ uuid: String, _ name: String, role: String, organisation: String,
-        group: PersonGroup.ID, followUpIn days: Int, caresAbout: String, promised: String,
+        group: PersonGroup.ID, followUpIn days: Int?, caresAbout: String, promised: String,
         birthday: Birthday? = nil, family: [FamilyMember] = [],
         history: [(daysAgo: Int, text: String, kind: InteractionKind)]
     ) -> Person {
@@ -130,7 +141,7 @@ enum SampleData {
         }
         return Person(
             id: UUID(uuidString: uuid)!, name: name, role: role, organisation: organisation,
-            birthday: birthday, groupID: group, followUp: day.adding(days: days),
+            birthday: birthday, groupID: group, followUp: days.map { day.adding(days: $0) },
             caresAbout: caresAbout, promised: promised, family: family, history: entries,
             created: date(daysAgo: (history.last?.daysAgo ?? 0) + 1),
             modified: date(daysAgo: history.first?.daysAgo ?? 0)
