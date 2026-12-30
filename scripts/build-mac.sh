@@ -3,11 +3,15 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export PATH="$HOME/xcodegen/bin:$PATH"
+# Stops a command that does not end by itself after so many seconds, since one that waits for the screen can hang.
+limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+stage() { echo "$(date +%T) $*"; }
 command -v xcodegen >/dev/null || brew install --quiet xcodegen
 rm -rf build out && mkdir -p out/screenshots
 xcodegen generate --quiet
 xcodebuild -version
-xcodebuild -project Cram.xcodeproj -scheme Cram -configuration Release -derivedDataPath build \
+stage building
+limit 780 xcodebuild -project Cram.xcodeproj -scheme Cram -configuration Release -derivedDataPath build \
   -destination 'generic/platform=macOS' ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO \
   -quiet build
 app=build/Build/Products/Release/Cram.app
@@ -17,15 +21,16 @@ ditto -c -k --keepParent "$app" out/Cram.zip
 
 # The app shows one screen after the other and prints "window <number> <name>"; each is photographed as it stands.
 # If it has not finished after two and a half minutes, note what it was doing and stop it.
+stage photographing
 mkfifo build/lines
 while read -r word number name; do
   echo "$word $number $name"
-  [ "$word" != window ] || screencapture -x -o -l"$number" "out/screenshots/$name.png" || true
+  [ "$word" != window ] || limit 15 screencapture -x -o -l"$number" "out/screenshots/$name.png" || true
 done < build/lines > out/snapshots.log 2>&1 &
 reader=$!
 "$app/Contents/MacOS/Cram" -AppleShowScrollBars WhenScrolling --snapshots > build/lines 2>&1 &
 pid=$!
-( sleep 150; sample "$pid" 3 -file out/screenshots/hang.txt >/dev/null 2>&1; kill "$pid" 2>/dev/null ) &
+( sleep 150; limit 40 sample "$pid" 3 -file out/screenshots/hang.txt >/dev/null 2>&1; kill -9 "$pid" 2>/dev/null ) &
 watch=$!
 finished=yes; wait "$pid" || finished=no
 kill "$watch" 2>/dev/null || true
@@ -34,11 +39,14 @@ cat out/snapshots.log
 ls -l out/screenshots
 
 # Start it once as its owner would, take a picture of the screen, and see that it quits when asked.
-open "$app"
+stage opening
+limit 60 open "$app" || true
 sleep 8
-screencapture -x out/screenshots/real-screen.png || true
-osascript -e 'tell application id "io.github.taniaque.cram" to quit' || true
+limit 15 screencapture -x out/screenshots/real-screen.png || true
+limit 30 osascript -e 'tell application id "io.github.taniaque.cram" to quit' || true
 quits=no
 for _ in $(seq 1 20); do pgrep -x Cram >/dev/null || { quits=yes; break; }; sleep 0.5; done
+stage done
+[ "$quits" = yes ] || { limit 40 sample Cram 3 -file out/screenshots/hang-quit.txt >/dev/null 2>&1 || true; pkill -9 -x Cram || true; }
 echo "pictures finished: $finished, quits when asked: $quits"
 [ "$finished" = yes ] && [ "$quits" = yes ]

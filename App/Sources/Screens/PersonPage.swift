@@ -23,9 +23,6 @@ struct PersonPageView: View {
                 }
             }
             .background(Palette.background)
-            .focusable()
-            .focusEffectDisabled()
-            .focused($focus, equals: .person)
         }
         .frame(minWidth: 380, maxWidth: .infinity, maxHeight: .infinity)
         .focusSection()
@@ -64,6 +61,9 @@ struct PersonPageView: View {
                 .frame(maxWidth: Metrics.readingWidth, alignment: .leading)
                 .frame(maxWidth: .infinity)
             }
+            .focusable()
+            .focusEffectDisabled()
+            .focused($focus, equals: .person)
             .onChange(of: person.id) { _, _ in proxy.scrollTo(Self.top, anchor: .top) }
         }
     }

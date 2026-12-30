@@ -13,10 +13,6 @@ struct MainWindowView: View {
     @Environment(\.undoManager) private var undoManager
     @Environment(\.openWindow) private var openWindow
     @FocusState private var focus: WindowFocus?
-    /// Who was open, and where, when the search began. Nil once someone was chosen from its results.
-    @State private var beforeSearch: (filter: PeopleFilter, selection: Person.ID?)?
-    /// The first result, opened by the search itself.
-    @State private var picked: Person.ID?
 
     private var person: Person? {
         guard let id = model.selection else { return nil }
@@ -30,7 +26,10 @@ struct MainWindowView: View {
             if model.filter == .today {
                 TodayView(focus: $focus)
             } else {
-                PeopleColumnView(focus: $focus, onChoose: { beforeSearch = nil })
+                PeopleColumnView(focus: $focus, onChoose: {
+                    window.beforeSearch = nil
+                    window.picked = nil
+                })
                 PersonPageView(person: person, focus: $focus)
             }
         }
@@ -60,27 +59,38 @@ struct MainWindowView: View {
             focus = .list
         }
         .onChange(of: model.filter) { _, new in
-            if new != .everyone { beforeSearch = nil }
+            if new != .everyone { window.beforeSearch = nil }
             ensureSelection(selectingPlace: true)
         }
         .onChange(of: model.search) { old, new in
             if old.isEmpty, !new.isEmpty {
                 if model.filter == .today {
                     searchFromToday()
-                } else if beforeSearch?.filter != .today {
-                    beforeSearch = (model.filter, model.selection)
+                } else if window.beforeSearch?.filter != .today {
+                    window.beforeSearch = WindowState.SearchMemory(filter: model.filter, selection: model.selection)
+                    window.picked = model.selection
                 }
             }
-            if new.isEmpty { endSearch() } else { ensureSelection(selectingPlace: true) }
+            if new.isEmpty { endSearch() } else { ensureSelection(selectingPlace: model.selection == window.picked) }
         }
         .onChange(of: model.today) { _, _ in ensureSelection(selectingPlace: true) }
-        .onChange(of: model.noteResults.map(\.id)) { _, _ in ensureSelection(selectingPlace: true) }
+        .onChange(of: model.noteResults.map(\.id)) { _, _ in
+            let automatic = window.beforeSearch != nil && model.selection == window.picked
+            ensureSelection(selectingPlace: automatic || model.selection == nil)
+        }
         .onChange(of: model.library.people) { _, people in
             if let id = model.selection, !people.contains(where: { $0.id == id }) {
                 model.selection = nil
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .cramWillQuit)) { _ in dropDrafts() }
+        .onKeyPress(.escape) {
+            guard focus == .search, model.search.isEmpty, window.beforeSearch?.filter == .today else {
+                return .ignored
+            }
+            endSearch()
+            return .handled
+        }
         .onChange(of: window.focusRequest) { _, request in
             guard let request else { return }
             // The list takes this one itself: on Today its search field is not there yet.
@@ -93,8 +103,8 @@ struct MainWindowView: View {
     /// Today has no list, so a search that begins there goes on in Everyone.
     private func searchFromToday() {
         guard model.filter == .today else { return }
-        beforeSearch = (.today, nil)
-        picked = model.selection
+        window.beforeSearch = WindowState.SearchMemory(filter: .today, selection: nil)
+        window.picked = model.selection
         model.filter = .everyone
     }
 
@@ -105,7 +115,7 @@ struct MainWindowView: View {
         if let id = model.selection, people.contains(where: { $0.id == id }) { return }
         if selectingPlace || model.selection == nil {
             model.selection = people.first?.id
-            picked = model.selection
+            window.picked = model.selection
         }
     }
 
@@ -113,9 +123,13 @@ struct MainWindowView: View {
     /// when they are not in the list behind the search. A search that began on Today ends there
     /// again when nobody was chosen; a chosen person stays open in Everyone.
     private func endSearch() {
-        defer { beforeSearch = nil }
-        guard let before = beforeSearch, model.selection == picked else {
-            ensureSelection(selectingPlace: false)
+        let before = window.beforeSearch
+        let chosen = model.selection
+        let automatic = chosen == window.picked
+        window.beforeSearch = nil
+        window.picked = nil
+        guard let before, automatic else {
+            if chosen == nil { ensureSelection(selectingPlace: false) }
             return
         }
         if before.filter == .today {
