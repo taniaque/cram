@@ -8,11 +8,10 @@ struct SidebarView: View {
     @FocusState.Binding var focus: WindowFocus?
     /// True while the sidebar itself has the keyboard, so the current row shows an outline.
     let keyboardFocus: Bool
-    @State private var dragged: PersonGroup.ID?
+    /// The group a dragged person would join.
+    @State private var dropTarget: PersonGroup.ID?
 
-    private var groups: [PersonGroup] {
-        model.library.groups.sorted { $0.order < $1.order }
-    }
+    private var groups: [PersonGroup] { model.library.groups }
 
     /// The rows in their visual order, so the arrow keys can walk them.
     private var filters: [PeopleFilter] {
@@ -34,12 +33,14 @@ struct SidebarView: View {
                 ForEach(groups) { group in
                     destination(group.name, icon: nil, colour: group.colour.dot,
                                 count: model.list.count(.group(group.id)),
-                                selected: model.filter == .group(group.id)) {
+                                selected: model.filter == .group(group.id),
+                                dropHighlight: dropTarget == group.id) {
                         model.filter = .group(group.id)
                         focus = .list
                     }
-                    .onDrag { dragged = group.id; return NSItemProvider(object: group.id.uuidString as NSString) }
-                    .onDrop(of: [UTType.text], delegate: GroupDrop(model: model, target: group.id, dragged: $dragged))
+                    .onDrag { CramDrag.start(group.id, as: CramDrag.group) }
+                    .onDrop(of: [CramDrag.person, CramDrag.group],
+                            delegate: GroupDrop(model: model, target: group.id, dropTarget: $dropTarget))
                     .contextMenu {
                         Button("Edit group") { window.sheet = .group(group) }
                         Button("Delete group", role: .destructive) { window.groupToDelete = group }
@@ -48,11 +49,10 @@ struct SidebarView: View {
                         Button("Edit group") { window.sheet = .group(group) }
                         Button("Delete group", role: .destructive) { window.groupToDelete = group }
                     }
-                    .opacity(dragged == group.id ? 0.45 : 1)
                 }
                 Button { window.sheet = .group(nil) } label: {
                     HStack(spacing: 11) {
-                        Image(systemName: "plus").frame(width: 16)
+                        Image(systemName: "plus").frame(width: 16).accessibilityHidden(true)
                         Text("New group")
                     }
                     .font(.small)
@@ -73,6 +73,7 @@ struct SidebarView: View {
         .focusEffectDisabled()
         .focused($focus, equals: .sidebar)
         .focusSection()
+        .typeToSearch(focus: $focus)
         .onKeyPress(.upArrow) { moveFilter(-1); return .handled }
         .onKeyPress(.downArrow) { moveFilter(1); return .handled }
         .onKeyPress(.rightArrow) { focus = .list; return .handled }
@@ -126,7 +127,8 @@ struct SidebarView: View {
     }
 
     private func destination(_ title: String, icon: AppIcon?, colour: Color,
-                             count: Int, selected: Bool, action: @escaping () -> Void) -> some View {
+                             count: Int, selected: Bool, dropHighlight: Bool = false,
+                             action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 11) {
                 if let icon {
@@ -144,7 +146,8 @@ struct SidebarView: View {
             .padding(.horizontal, 10)
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(height: 40)
-            .background(selected ? Palette.selection : Color.clear, in: RoundedRectangle(cornerRadius: 9))
+            .background(dropHighlight || selected ? Palette.selection : Color.clear,
+                        in: RoundedRectangle(cornerRadius: 9))
             .overlay {
                 if selected && keyboardFocus {
                     RoundedRectangle(cornerRadius: 9).strokeBorder(Palette.action, lineWidth: 2)
@@ -163,16 +166,28 @@ struct SidebarView: View {
 private struct GroupDrop: DropDelegate {
     let model: AppModel
     let target: PersonGroup.ID
-    @Binding var dragged: PersonGroup.ID?
+    @Binding var dropTarget: PersonGroup.ID?
+
+    private func holdsPerson(_ info: DropInfo) -> Bool { info.hasItemsConforming(to: [CramDrag.person]) }
+
+    func dropEntered(info: DropInfo) {
+        if holdsPerson(info) { dropTarget = target }
+    }
+
+    func dropExited(info: DropInfo) {
+        if dropTarget == target { dropTarget = nil }
+    }
 
     func performDrop(info: DropInfo) -> Bool {
-        defer { dragged = nil }
-        guard let id = dragged else { return false }
-        var ids = model.library.groups.map(\.id)
-        guard let source = ids.firstIndex(of: id), source != ids.firstIndex(of: target) else { return false }
-        ids.remove(at: source)
-        ids.insert(id, at: ids.firstIndex(of: target) ?? ids.endIndex)
-        model.moveGroups(ids)
+        dropTarget = nil
+        guard let id = CramDrag.id else { return false }
+        if holdsPerson(info) {
+            model.setGroup(target, for: id)
+        } else {
+            let ids = model.library.groups.map(\.id)
+            let sorted = reorderedGroupIDs(ids, dragged: id, over: target)
+            if sorted != ids { model.moveGroups(sorted) }
+        }
         return true
     }
 }

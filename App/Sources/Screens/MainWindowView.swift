@@ -23,7 +23,16 @@ struct MainWindowView: View {
         @Bindable var window = window
         HStack(spacing: 0) {
             SidebarView(focus: $focus, keyboardFocus: focus == .sidebar)
-            PeopleColumnView(focus: $focus)
+            PeopleColumnView(
+                focus: $focus,
+                // Someone chosen from the results stays open when the search ends.
+                onChoose: { selectionBeforeSearch = nil },
+                onEndSearch: {
+                    guard let remembered = selectionBeforeSearch else { return }
+                    selectionBeforeSearch = nil
+                    model.selection = remembered
+                }
+            )
             PersonPageView(person: person, focus: $focus)
         }
         .frame(minWidth: 960, minHeight: 600)
@@ -52,10 +61,6 @@ struct MainWindowView: View {
         .onChange(of: model.filter) { _, _ in ensureSelection(selectingPlace: true) }
         .onChange(of: model.search) { old, new in
             if old.isEmpty, !new.isEmpty { selectionBeforeSearch = model.selection }
-            if new.isEmpty, let remembered = selectionBeforeSearch {
-                selectionBeforeSearch = nil
-                model.selection = remembered
-            }
             ensureSelection(selectingPlace: true)
         }
         .onChange(of: model.library.people) { _, people in

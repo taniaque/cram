@@ -12,6 +12,7 @@ struct EmptyStateView: View {
             Image(systemName: symbol)
                 .font(.system(size: 30, weight: .light))
                 .foregroundStyle(Palette.secondary)
+                .accessibilityHidden(true)
             Text(title).font(.sectionTitle).foregroundStyle(Palette.ink)
             Text(message).font(.bodyText).foregroundStyle(Palette.secondary)
                 .multilineTextAlignment(.center)
