@@ -220,6 +220,7 @@ struct TodayView: View {
             }
             .padding(.vertical, 14)
             .background(keyboardMoved && model.selection == person.id ? Palette.selection : Color.clear)
+            .overlay(alignment: .bottom) { Rectangle().fill(Palette.line).frame(height: 1) }
             .contentShape(Rectangle())
             .onTapGesture {
                 keyboardMoved = false
