@@ -20,14 +20,14 @@ final class AppModel {
         didSet {
             guard library != oldValue else { return }
             rebuildList()
-            Task { await reminderService?.libraryChanged(library.people, today: today) }
+            replanReminders(libraryChanged: true)
         }
     }
     private(set) var today: CalendarDay {
         didSet {
             guard today != oldValue else { return }
             rebuildList()
-            Task { await reminderService?.libraryChanged(library.people, today: today) }
+            replanReminders(dayChanged: true)
         }
     }
     private(set) var notice: String?
@@ -127,167 +127,117 @@ final class AppModel {
     func gotInTouch(_ id: Person.ID) {
         guard !isReadOnly else { refuseChange(); return }
         let now = Date()
-        if change("Got in touch", { library in
+        if change(.gotInTouch, { library in
             library.gotInTouch(id, today: today, now: now)
         }) {
-            confirmFollowUp(for: id)
+            say(.gotInTouch, followUp: library.person(id)?.followUp)
         }
     }
 
     func log(_ text: String, for id: Person.ID, kind: InteractionKind? = nil) {
         guard !isReadOnly else { refuseChange(); return }
-        let followUp = FollowUpParser.parse(text, today: today)?.day
         let now = Date()
-        guard change("Add history entry", { library in
-            library.log(
-                text, for: id, today: today, followUp: followUp,
-                kind: kind ?? KindDetector.detect(text), now: now, kindIsChosen: kind != nil)
+        guard change(.addEntry, { library in
+            library.log(note: text, for: id, today: today, kind: kind, now: now)
         }) else { return }
-        confirmFollowUp(for: id)
+        say(.addEntry, followUp: library.person(id)?.followUp)
     }
 
     func setFollowUp(_ day: CalendarDay?, for id: Person.ID) {
         guard !isReadOnly else { refuseChange(); return }
         let now = Date()
-        guard change("Change follow-up", { $0.setFollowUp(day, for: id, now: now) }) else { return }
-        guard let day else {
-            notice = "Follow-up cleared."
-            return
-        }
-        notice = "Saved. Next follow-up \(DueText.date(day, today: today))"
+        guard change(.changeFollowUp, { $0.setFollowUp(day, for: id, now: now) }) else { return }
+        say(.changeFollowUp, followUp: day)
     }
 
     func setKind(_ kind: InteractionKind, interaction: Interaction.ID, person: Person.ID) {
         guard !isReadOnly else { refuseChange(); return }
         let now = Date()
-        guard change("Change history type", { library in
-            guard var updated = library.person(person),
-                  let entry = updated.history.first(where: { $0.id == interaction })
-            else { return }
-            var changed = entry
-            changed.kind = kind
-            changed.kindIsChosen = true
-            updated.record(changed)
-            library.put(updated, now: now)
+        guard change(.changeEntryKind, {
+            $0.setKind(kind, interaction: interaction, for: person, now: now)
         }) else { return }
-        notice = "Saved as \(kind == .email ? "an" : "a") \(kind.rawValue)."
+        say(.changeEntryKind, kind: kind)
     }
 
     func save(_ interaction: Interaction, person: Person.ID) {
         guard !isReadOnly else { refuseChange(); return }
-        var updatedEntry = interaction
-        updatedEntry.text = updatedEntry.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !updatedEntry.text.isEmpty else { return }
-        if !updatedEntry.kindIsChosen {
-            updatedEntry.kind = KindDetector.detect(updatedEntry.text)
-        }
+        guard let prepared = interaction.preparedForSave() else { return }
         let now = Date()
-        guard change("Edit history entry", { library in
-            guard var updated = library.person(person),
-                  updated.history.contains(where: { $0.id == updatedEntry.id })
-            else { return }
-            updated.record(updatedEntry)
-            library.put(updated, now: now)
-        }) else { return }
-        notice = "Saved as a \(updatedEntry.kind.rawValue)."
+        guard change(.editEntry, { $0.save(prepared, for: person, now: now) }) else { return }
+        say(.editEntry, kind: prepared.kind)
     }
 
     func delete(interaction: Interaction.ID, person: Person.ID) {
         guard !isReadOnly else { refuseChange(); return }
         let now = Date()
-        guard change("Delete history entry", { library in
-            guard var updated = library.person(person),
-                  updated.history.contains(where: { $0.id == interaction })
-            else { return }
-            updated.removeInteraction(interaction)
-            library.put(updated, now: now)
-        }) else { return }
-        notice = "History entry deleted."
+        guard change(.deleteEntry, { $0.deleteInteraction(interaction, for: person, now: now) }) else { return }
+        say(.deleteEntry)
     }
 
     func save(_ person: Person) {
         guard !isReadOnly else { refuseChange(); return }
         let now = Date()
-        if change("Save person", { $0.put(person, now: now) }) { notice = "Saved." }
+        if change(.savePerson, { $0.put(person, now: now) }) { say(.savePerson) }
     }
 
     func save(_ group: PersonGroup) {
         guard !isReadOnly else { refuseChange(); return }
         let now = Date()
-        if change("Save group", { $0.put(group, now: now) }) { notice = "Saved." }
+        if change(.saveGroup, { $0.put(group, now: now) }) { say(.saveGroup) }
     }
 
     func delete(person: Person.ID) {
         guard !isReadOnly else { refuseChange(); return }
         let now = Date()
-        guard change("Delete person", { $0.deletePerson(person, now: now) }) else { return }
+        guard change(.deletePerson, { $0.deletePerson(person, now: now) }) else { return }
         if selection == person { selection = nil }
-        notice = "Person deleted."
+        say(.deletePerson)
     }
 
     func delete(group: PersonGroup.ID) {
         guard !isReadOnly else { refuseChange(); return }
         let now = Date()
-        guard change("Delete group", { $0.deleteGroup(group, now: now) }) else { return }
+        guard change(.deleteGroup, { $0.deleteGroup(group, now: now) }) else { return }
         if case .group(let id) = filter, id == group { filter = .everyone }
-        notice = "Group deleted."
+        say(.deleteGroup)
     }
 
     func moveGroups(_ ids: [PersonGroup.ID]) {
         guard !isReadOnly else { refuseChange(); return }
         let now = Date()
-        change("Move groups", { $0.moveGroups(ids, now: now) })
+        change(.moveGroups, { $0.moveGroups(ids, now: now) })
     }
 
     /// New people join `group`. The whole import is one change, so one undo takes it back.
     func apply(_ plan: ImportPlan, decisions: [Int: ImportPlan.Decision], group: PersonGroup.ID? = nil) {
         guard !isReadOnly else { refuseChange(); return }
         let now = Date()
-        let existingIDs = Set(library.people.map(\.id))
         var imported = 0
-        guard change("Import people", { library in
-            for var person in plan.apply(decisions, existing: library.people, now: now)
-            where library.person(person.id) != person {
-                if !existingIDs.contains(person.id) {
-                    person.groupID = group
-                    imported += 1
-                }
-                library.put(person, now: now)
-            }
+        guard change(.importPeople, { library in
+            imported = library.apply(plan, decisions: decisions, group: group, now: now)
         }) else { return }
-        notice = imported == 1 ? "Imported 1 person." : "Imported \(imported) people."
+        say(.importPeople, imported: imported)
     }
 
     func restore(_ backup: Backup) {
         guard !isReadOnly else { refuseChange(); return }
-        let merged = backup.merged(withPeople: library.allPeople, groups: library.allGroups)
-        guard change("Restore backup", { library in
-            let people = Dictionary(uniqueKeysWithValues: library.allPeople.map { ($0.id, $0) })
-            let groups = Dictionary(uniqueKeysWithValues: library.allGroups.map { ($0.id, $0) })
-            for person in merged.people where people[person.id] != person {
-                library.put(person, now: person.modified)
-            }
-            for group in merged.groups where groups[group.id] != group {
-                library.put(group, now: group.modified)
-            }
-        }) else { return }
-        notice = "Backup restored."
+        guard change(.restoreBackup, { $0.restore(backup) }) else { return }
+        say(.restoreBackup)
     }
 
     func makeBackup() -> Backup {
         Backup(created: Date(), people: library.allPeople, groups: library.allGroups)
     }
 
-    private func confirmFollowUp(for id: Person.ID) {
-        guard let day = library.person(id)?.followUp else {
-            notice = "Saved."
-            return
+    /// The words a change leaves behind, when it has any.
+    private func say(_ action: Change, followUp: CalendarDay? = nil, kind: InteractionKind? = nil, imported: Int = 0) {
+        if let text = action.notice(today: today, followUp: followUp, kind: kind, imported: imported) {
+            notice = text
         }
-        notice = "Saved. Next follow-up \(DueText.date(day, today: today))"
     }
 
     @discardableResult
-    private func change(_ action: String, _ mutation: (inout Library) -> Void) -> Bool {
+    private func change(_ action: Change, _ mutation: (inout Library) -> Void) -> Bool {
         var updated = library
         mutation(&updated)
         guard updated != library else { return false }
@@ -295,7 +245,7 @@ final class AppModel {
         return true
     }
 
-    private func apply(_ target: Library, action: String) {
+    private func apply(_ target: Library, action: Change) {
         let before = library
         var updated = before
         updated.change(to: target, now: Date())
@@ -317,7 +267,7 @@ final class AppModel {
         await saver?.finish()
     }
 
-    private func remember(_ action: String, before: Library) {
+    private func remember(_ action: Change, before: Library) {
         guard let undoManager else { return }
         let ownsGroup = undoManager.groupingLevel == 0
         if ownsGroup { undoManager.beginUndoGrouping() }
@@ -327,7 +277,7 @@ final class AppModel {
                 self.apply(before, action: action)
             }
         }
-        undoManager.setActionName(action)
+        undoManager.setActionName(action.actionName)
         if ownsGroup { undoManager.endUndoGrouping() }
     }
 
@@ -342,6 +292,12 @@ final class AppModel {
         cachedList = PeopleList(people: library.people, groups: library.groups, today: today)
     }
 
+    /// Plans the reminders anew when the change calls for it.
+    private func replanReminders(libraryChanged: Bool = false, dayChanged: Bool = false, timePassed: Bool = false) {
+        guard ReminderRefresh.needed(libraryChanged: libraryChanged, dayChanged: dayChanged, timePassed: timePassed) else { return }
+        Task { await reminderService?.libraryChanged(library.people, today: today) }
+    }
+
     private func startWatchingDay() {
         scheduleDayCheck()
         wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
@@ -353,8 +309,7 @@ final class AppModel {
 
     private func scheduleDayCheck() {
         dayTimer?.invalidate()
-        let nextMidnight = today.adding(days: 1).date(hour: 0)
-        let interval = max(1, nextMidnight.timeIntervalSinceNow)
+        let interval = ReminderRefresh.secondsUntilNextCheck(today: today, from: Date())
         let timer = Timer(timeInterval: interval, repeats: false) { [weak self] _ in
             Task { @MainActor in self?.refreshDay() }
         }
@@ -368,7 +323,7 @@ final class AppModel {
         if dayChanged { today = current }
         scheduleDayCheck()
         if !dayChanged {
-            Task { await reminderService?.libraryChanged(library.people, today: today) }
+            replanReminders(timePassed: true)
         }
     }
 
@@ -376,10 +331,8 @@ final class AppModel {
         refreshDay()
         filter = .today
         search = ""
-        let prefix = "followup-"
-        guard id.hasPrefix(prefix), let day = CalendarDay(String(id.dropFirst(prefix.count))) else { return }
-        selection = ReminderPlanner.plan(library.people, today: day, currentHour: 0)
-            .first(where: { $0.id == id })?.people.first
+        guard ReminderPlanner.day(named: id) != nil else { return }
+        selection = ReminderPlanner.person(toShowFor: id, in: library.people)
         NSRunningApplication.current.activate(options: [])
     }
 
