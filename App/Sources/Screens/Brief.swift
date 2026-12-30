@@ -1,3 +1,4 @@
+import AppKit
 import CramCore
 import SwiftUI
 
@@ -55,6 +56,9 @@ struct Brief: View {
         .onDisappear { if editing != nil { commit() } }
         .onChange(of: focused) { old, new in
             guard let old, old != new, editing == old else { return }
+            commit()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
             commit()
         }
     }
