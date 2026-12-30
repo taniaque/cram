@@ -153,14 +153,6 @@ struct FamilyEditor: View {
         _note = State(initialValue: member?.note ?? "")
     }
 
-    /// For the snapshot gallery, which has only a member.
-    init(page: Person, owner: Person.ID, member: FamilyMember?, onClose: @escaping () -> Void) {
-        let entry = member.map {
-            FamilyEntry(id: $0.id, owner: owner, member: $0, relation: $0.relation, person: nil, name: $0.name)
-        }
-        self.init(page: page, entry: entry, onClose: onClose)
-    }
-
     /// True when the record belongs to the other person, as Jonas on Sofie's page.
     private var foreign: Bool {
         guard let entry else { return false }
@@ -406,9 +398,8 @@ struct FamilyEditor: View {
         guard !cleanName.isEmpty else { return }
         let dayText = day.trimmingCharacters(in: .whitespacesAndNewlines)
         let yearText = year.trimmingCharacters(in: .whitespacesAndNewlines)
-        var yearValue: Int?
-        if !yearText.isEmpty { yearValue = Int(yearText) }
-        let yearCounts = yearValue.map { (1850...(model.today.year + 1)).contains($0) } ?? true
+        let yearValue = Int(yearText)
+        let yearCounts = yearValue.map { (1850...(model.today.year + 1)).contains($0) } ?? yearText.isEmpty
         var birthday: Birthday?
         if !dayText.isEmpty || month != 0 || !yearText.isEmpty {
             // A day needs its month and a month its day; "25" is not a year.
@@ -421,9 +412,11 @@ struct FamilyEditor: View {
         }
         // A linked contact has their own page, so no birthday or note is kept on the member.
         let linked = linkedID != nil
+        // The link to a deleted contact stays, because undo can bring them back.
+        let deletedLink = cleanName == entry?.name ? entry?.member.personID : nil
         guard var record = model.library.person(entry?.owner ?? page.id) else { close(); return }
         let updated = FamilyMember(
-            id: entry?.member.id ?? UUID(), relation: relation, personID: linkedID, name: cleanName,
+            id: entry?.member.id ?? UUID(), relation: relation, personID: linkedID ?? deletedLink, name: cleanName,
             birthday: linked ? nil : birthday,
             note: linked ? "" : note.replacingOccurrences(of: "\r\n", with: "\n")
                 .trimmingCharacters(in: .whitespacesAndNewlines)
