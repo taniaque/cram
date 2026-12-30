@@ -98,6 +98,20 @@ private func backupFixture() -> Backup {
     #expect(kept.groups.count == 1)
 }
 
+@Test func mergeDropsReferenceToAGroupThatExistsOnlyAsDeleted() throws {
+    let groupID = UUID(uuidString: "66666666-6666-6666-6666-666666666666")!
+    let person = Person(name: "Amina Okello", groupID: groupID, created: Date(timeIntervalSince1970: 1))
+    let group = PersonGroup(id: groupID, name: "Old circle", colour: .teal,
+                            modified: Date(timeIntervalSince1970: 2), deleted: Date(timeIntervalSince1970: 2))
+    let backup = Backup(created: Date(timeIntervalSince1970: 2), people: [person], groups: [group])
+    let fromBackup = try Backup(data: backup.data()).merged(withPeople: [], groups: [])
+    #expect(fromBackup.groups.count == 1)
+    #expect(fromBackup.people[0].groupID == nil)
+    let fromCurrent = Backup(created: Date(timeIntervalSince1970: 2), people: [], groups: [])
+        .merged(withPeople: [person], groups: [group])
+    #expect(fromCurrent.people[0].groupID == nil)
+}
+
 @Test func mergeKeepsDeletedRecords() {
     let backup = backupFixture()
     let merged = backup.merged(withPeople: [], groups: [])

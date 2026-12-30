@@ -144,6 +144,11 @@ private func person(
     #expect(reminder.body == "Amara Diallo, émile Bernard, Zoe Zhang")
 }
 
+@Test func negativeLimitReturnsNoReminders() {
+    let people = [person("Amina Okello", followUp: day("2027-01-13"))]
+    #expect(ReminderPlanner.plan(people, today: day("2027-01-12"), currentHour: 8, limit: -1).isEmpty)
+}
+
 @Test func oddInputDoesNotCrash() {
     let people = [
         person("", followUp: day("2027-01-13")),

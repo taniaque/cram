@@ -23,7 +23,7 @@ public enum ReminderPlanner {
         for entry in due where entry.day > today || (entry.day == today && currentHour < hour) {
             byDay[entry.day, default: []].append(entry.person)
         }
-        var reminders = byDay.keys.sorted().prefix(limit).map { day in
+        var reminders = byDay.keys.sorted().prefix(max(0, limit)).map { day in
             reminder(for: byDay[day] ?? [], on: day, hour: hour)
         }
         if lateCount > 0, let first = reminders.first {

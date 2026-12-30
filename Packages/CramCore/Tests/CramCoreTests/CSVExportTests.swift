@@ -91,10 +91,46 @@ private func csvPeopleFixture() -> ([Person], [PersonGroup]) {
     let csv = CSVExport.history([mei, jonas, deleted])
     let lines = csv.dropFirst(bom.count).components(separatedBy: "\r\n").dropLast()
     #expect(lines[0] == "Date,Name,Organisation,Type,Note")
-    #expect(lines[1] == "2027-01-02,Mei Chen,Paper Mill,email,Email")
-    #expect(lines[2] == "2026-12-06,Jonas Lindqvist,,call,Call.")
-    #expect(lines[3] == "2026-11-29,Mei Chen,Paper Mill,meal,Lunch")
+    #expect(lines[1] == "2027-01-02,Mei Chen,Paper Mill,Email,Email")
+    #expect(lines[2] == "2026-12-06,Jonas Lindqvist,,Call,Call.")
+    #expect(lines[3] == "2026-11-29,Mei Chen,Paper Mill,Meal,Lunch")
     #expect(lines.count == 4)
+}
+
+@Test func phoneExceptionRequiresTheWholeFieldToBeAPhoneNumber() {
+    let person = Person(
+        name: "Amina Okello", phones: ["+31 20", "+31 20 555 0100"], tags: ["+31 20"],
+        caresAbout: "+31 (20) 555-0100", promised: "+31 20; Board",
+        created: Date(timeIntervalSince1970: 1))
+    let csv = CSVExport.people([person], groups: [])
+    #expect(csv.contains(",'+31 20; +31 20 555 0100,"))
+    #expect(csv.contains(",+31 20,"))
+    #expect(csv.contains(",+31 (20) 555-0100,"))
+    #expect(csv.contains(",'+31 20; Board,"))
+}
+
+@Test func historyExportUsesOwnerFacingTypeNames() {
+    let kinds: [InteractionKind] = [.call, .meal, .email, .meeting, .note]
+    let person = Person(
+        name: "Amina Okello",
+        history: kinds.enumerated().map { index, kind in
+            Interaction(day: day("2027-01-13").adding(days: index), text: kind.rawValue, kind: kind,
+                        created: Date(timeIntervalSince1970: Double(index)))
+        }, created: Date(timeIntervalSince1970: 1))
+    let lines = CSVExport.history([person]).dropFirst(bom.count).components(separatedBy: "\r\n").dropLast()
+    #expect(lines[1] == "2027-01-17,Amina Okello,,Note,note")
+    let types = lines.dropFirst().map { $0.components(separatedBy: ",")[3] }
+    #expect(types == ["Note", "Meeting", "Email", "Meal", "Call"])
+}
+
+@Test func peopleExportHandlesDuplicateGroupIDs() {
+    let id = UUID(uuidString: "11111111-1111-1111-1111-111111111111")!
+    let groups = [
+        PersonGroup(id: id, name: "Old", colour: .teal, modified: Date(timeIntervalSince1970: 1)),
+        PersonGroup(id: id, name: "Current", colour: .blue, modified: Date(timeIntervalSince1970: 2)),
+    ]
+    let person = Person(name: "Amina Okello", groupID: id, created: Date(timeIntervalSince1970: 1))
+    #expect(CSVExport.people([person], groups: groups).contains(",Current,"))
 }
 
 @Test func csvHandlesEmptyAndOddInput() {
