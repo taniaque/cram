@@ -1,16 +1,30 @@
 import CramCore
 import SwiftUI
+import UniformTypeIdentifiers
+
+/// People and groups use different drag types, so moving a person never reorders the sidebar.
+@MainActor
+enum PeopleDrag {
+    static let personType = UTType(exportedAs: "com.cram.person")
+    static var personID: Person.ID?
+}
 
 struct PersonRowView: View {
     @Environment(AppModel.self) private var model
+    @Environment(WindowState.self) private var window
     @FocusState.Binding var focus: WindowFocus?
     let person: Person
     var late = false
+    var openPerson: () -> Void = {}
 
     private var selected: Bool { model.selection == person.id }
 
     var body: some View {
-        Button { model.selection = person.id; focus = .list } label: {
+        Button {
+            model.selection = person.id
+            openPerson()
+            focus = .list
+        } label: {
             HStack(spacing: 10) {
                 PersonCircle(initials: person.initials, colour: model.library.group(person.groupID)?.colour, size: Metrics.circleSmall)
                 VStack(alignment: .leading, spacing: 2) {
@@ -37,11 +51,46 @@ struct PersonRowView: View {
         .buttonStyle(.plain)
         .focusable(false)
         .accessibilityAddTraits(selected ? .isSelected : [])
+        .onDrag {
+            PeopleDrag.personID = person.id
+            let provider = NSItemProvider()
+            provider.registerDataRepresentation(forTypeIdentifier: PeopleDrag.personType.identifier,
+                                               visibility: .ownProcess) { completion in
+                completion(person.id.uuidString.data(using: .utf8), nil)
+                return nil
+            }
+            return provider
+        }
         .contextMenu {
+            Button("Edit person") { window.sheet = .person(person) }
+            Divider()
             Button("Got in touch") { model.gotInTouch(person.id) }
             Button("In a week") { model.setFollowUp(model.today.adding(days: 7), for: person.id) }
             Button("In a month") { model.setFollowUp(model.today.adding(months: 1), for: person.id) }
             Button("In 3 months") { model.setFollowUp(model.today.adding(months: 3), for: person.id) }
+            Divider()
+            Menu("Group") {
+                ForEach(model.library.groups) { group in
+                    groupMenuItem(group)
+                }
+                if !model.library.groups.isEmpty { Divider() }
+                groupMenuItem(nil)
+            }
         }
+    }
+
+    private func groupMenuItem(_ group: PersonGroup?) -> some View {
+        let current = person.groupID == group?.id
+        return Button {
+            model.setGroup(group?.id, for: person.id)
+        } label: {
+            HStack {
+                Text(group?.name ?? "No group")
+                Spacer()
+                if current { Image(systemName: "checkmark").accessibilityHidden(true) }
+            }
+        }
+        .accessibilityLabel(group?.name ?? "No group")
+        .accessibilityAddTraits(current ? .isSelected : [])
     }
 }

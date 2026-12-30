@@ -9,10 +9,9 @@ struct SidebarView: View {
     /// True while the sidebar itself has the keyboard, so the current row shows an outline.
     let keyboardFocus: Bool
     @State private var dragged: PersonGroup.ID?
+    @State private var personDropTarget: PersonGroup.ID?
 
-    private var groups: [PersonGroup] {
-        model.library.groups.sorted { $0.order < $1.order }
-    }
+    private var groups: [PersonGroup] { model.library.groups }
 
     /// The rows in their visual order, so the arrow keys can walk them.
     private var filters: [PeopleFilter] {
@@ -34,12 +33,15 @@ struct SidebarView: View {
                 ForEach(groups) { group in
                     destination(group.name, icon: nil, colour: group.colour.dot,
                                 count: model.list.count(.group(group.id)),
-                                selected: model.filter == .group(group.id)) {
+                                selected: model.filter == .group(group.id),
+                                dropHighlight: personDropTarget == group.id) {
                         model.filter = .group(group.id)
                         focus = .list
                     }
                     .onDrag { dragged = group.id; return NSItemProvider(object: group.id.uuidString as NSString) }
-                    .onDrop(of: [UTType.text], delegate: GroupDrop(model: model, target: group.id, dragged: $dragged))
+                    .onDrop(of: [PeopleDrag.personType, .text], delegate: GroupDrop(
+                        model: model, target: group.id, dragged: $dragged, personDropTarget: $personDropTarget
+                    ))
                     .contextMenu {
                         Button("Edit group") { window.sheet = .group(group) }
                         Button("Delete group", role: .destructive) { window.groupToDelete = group }
@@ -52,7 +54,7 @@ struct SidebarView: View {
                 }
                 Button { window.sheet = .group(nil) } label: {
                     HStack(spacing: 11) {
-                        Image(systemName: "plus").frame(width: 16)
+                        Image(systemName: "plus").frame(width: 16).accessibilityHidden(true)
                         Text("New group")
                     }
                     .font(.small)
@@ -73,6 +75,7 @@ struct SidebarView: View {
         .focusEffectDisabled()
         .focused($focus, equals: .sidebar)
         .focusSection()
+        .typeToSearch(focus: $focus)
         .onKeyPress(.upArrow) { moveFilter(-1); return .handled }
         .onKeyPress(.downArrow) { moveFilter(1); return .handled }
         .onKeyPress(.rightArrow) { focus = .list; return .handled }
@@ -126,7 +129,8 @@ struct SidebarView: View {
     }
 
     private func destination(_ title: String, icon: AppIcon?, colour: Color,
-                             count: Int, selected: Bool, action: @escaping () -> Void) -> some View {
+                             count: Int, selected: Bool, dropHighlight: Bool = false,
+                             action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 11) {
                 if let icon {
@@ -144,7 +148,8 @@ struct SidebarView: View {
             .padding(.horizontal, 10)
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(height: 40)
-            .background(selected ? Palette.selection : Color.clear, in: RoundedRectangle(cornerRadius: 9))
+            .background(dropHighlight || selected ? Palette.selection : Color.clear,
+                        in: RoundedRectangle(cornerRadius: 9))
             .overlay {
                 if selected && keyboardFocus {
                     RoundedRectangle(cornerRadius: 9).strokeBorder(Palette.action, lineWidth: 2)
@@ -164,15 +169,36 @@ private struct GroupDrop: DropDelegate {
     let model: AppModel
     let target: PersonGroup.ID
     @Binding var dragged: PersonGroup.ID?
+    @Binding var personDropTarget: PersonGroup.ID?
+
+    func validateDrop(info: DropInfo) -> Bool {
+        if info.hasItemsConforming(to: [PeopleDrag.personType]) {
+            personDropTarget = target
+            return PeopleDrag.personID != nil
+        }
+        return dragged != nil && !info.hasItemsConforming(to: [PeopleDrag.personType])
+    }
+
+    func dropExited(info: DropInfo) {
+        personDropTarget = nil
+    }
 
     func performDrop(info: DropInfo) -> Bool {
-        defer { dragged = nil }
+        defer {
+            dragged = nil
+            personDropTarget = nil
+            PeopleDrag.personID = nil
+        }
+        if info.hasItemsConforming(to: [PeopleDrag.personType]) {
+            guard let personID = PeopleDrag.personID else { return false }
+            model.setGroup(target, for: personID)
+            return true
+        }
         guard let id = dragged else { return false }
-        var ids = model.library.groups.map(\.id)
-        guard let source = ids.firstIndex(of: id), source != ids.firstIndex(of: target) else { return false }
-        ids.remove(at: source)
-        ids.insert(id, at: ids.firstIndex(of: target) ?? ids.endIndex)
-        model.moveGroups(ids)
+        let ids = model.library.groups.map(\.id)
+        let reordered = reorderedGroupIDs(ids, dragged: id, over: target)
+        guard reordered != ids else { return false }
+        model.moveGroups(reordered)
         return true
     }
 }

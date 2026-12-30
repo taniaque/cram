@@ -232,6 +232,24 @@ final class AppModel {
         if change(.savePerson, { $0.put(person, now: now) }) { say(.savePerson) }
     }
 
+    func setGroup(_ groupID: PersonGroup.ID?, for id: Person.ID) {
+        guard !isReadOnly else { refuseChange(); return }
+        guard let person = library.person(id), person.groupID != groupID else { return }
+        if let groupID, library.group(groupID) == nil { return }
+        let now = Date()
+        guard change(.savePerson, { library in
+            guard var updated = library.person(id) else { return }
+            updated.groupID = groupID
+            updated.modified = max(updated.modified, now)
+            library.put(updated, now: now)
+        }) else { return }
+        if let groupID {
+            notice = Notice(text: "\(person.name) is now in \(library.group(groupID)?.name ?? "")")
+        } else {
+            notice = Notice(text: "\(person.name) is no longer in a group")
+        }
+    }
+
     func save(_ group: PersonGroup) {
         guard !isReadOnly else { refuseChange(); return }
         let now = Date()
@@ -399,7 +417,7 @@ final class AppModel {
         filter = .today
         search = ""
         guard ReminderPlanner.day(named: id) != nil else { return }
-        // When nobody of that day is waiting any more, Today opens as it does from the sidebar.
+        // Select after clearing the search, so the search's earlier selection cannot replace it.
         if let person = ReminderPlanner.person(toShowFor: id, in: library.people) { selection = person }
         NSRunningApplication.current.activate(options: [])
     }

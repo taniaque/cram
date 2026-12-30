@@ -13,17 +13,43 @@ struct MainWindowView: View {
     @Environment(\.undoManager) private var undoManager
     @FocusState private var focus: WindowFocus?
     @State private var selectionBeforeSearch: Person.ID?
+    @State private var pagePersonID: Person.ID?
+    @State private var beforeRemoval: [Person.ID]?
+    @State private var removalPosition = 0
 
     private var person: Person? {
-        guard let id = model.selection else { return nil }
-        return model.library.person(id)
+        model.library.person(pagePersonID ?? model.selection)
+    }
+
+    private var currentIDs: [Person.ID] {
+        model.list.sections(model.filter, search: model.search).flatMap(\.people).map(\.id)
     }
 
     var body: some View {
         @Bindable var window = window
         HStack(spacing: 0) {
             SidebarView(focus: $focus, keyboardFocus: focus == .sidebar)
-            PeopleColumnView(focus: $focus)
+            PeopleColumnView(focus: $focus, onOpenPerson: { id in
+                pagePersonID = id
+                model.selection = id
+            }, clearSearch: {
+                if let remembered = selectionBeforeSearch {
+                    model.selection = remembered
+                    pagePersonID = remembered
+                }
+                selectionBeforeSearch = nil
+            }, moveAfterRemoval: { direction in
+                guard let before = beforeRemoval else { return false }
+                defer { beforeRemoval = nil }
+                guard let next = nextListSelection(before: before, after: currentIDs,
+                                                   lastPosition: removalPosition, direction: direction) else {
+                    model.selection = nil
+                    return true
+                }
+                pagePersonID = next
+                model.selection = next
+                return true
+            })
             PersonPageView(person: person, focus: $focus)
         }
         .frame(minWidth: 960, minHeight: 600)
@@ -47,21 +73,29 @@ struct MainWindowView: View {
         .onAppear {
             if let undoManager { model.undoManager = undoManager }
             ensureSelection(selectingPlace: false)
+            pagePersonID = model.selection
             focus = .list
         }
-        .onChange(of: model.filter) { _, _ in ensureSelection(selectingPlace: true) }
-        .onChange(of: model.search) { old, new in
-            if old.isEmpty, !new.isEmpty { selectionBeforeSearch = model.selection }
-            if new.isEmpty, let remembered = selectionBeforeSearch {
-                selectionBeforeSearch = nil
-                model.selection = remembered
-            }
+        .onChange(of: model.filter) { _, _ in
+            beforeRemoval = nil
             ensureSelection(selectingPlace: true)
         }
-        .onChange(of: model.library.people) { _, people in
-            if let id = model.selection, !people.contains(where: { $0.id == id }) {
-                model.selection = nil
+        .onChange(of: model.search) { old, new in
+            beforeRemoval = nil
+            if old.isEmpty, !new.isEmpty { selectionBeforeSearch = model.selection }
+            ensureSelection(selectingPlace: true)
+        }
+        .onChange(of: model.selection) { _, id in
+            if let id {
+                beforeRemoval = nil
+                pagePersonID = id
             }
+        }
+        .onChange(of: currentIDs) { old, new in
+            guard let id = model.selection, old.contains(id), !new.contains(id) else { return }
+            beforeRemoval = old
+            removalPosition = old.firstIndex(of: id) ?? 0
+            model.selection = nil
         }
         .onChange(of: window.focusRequest) { _, request in
             guard let request else { return }

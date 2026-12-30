@@ -1,3 +1,4 @@
+import AppKit
 import CramCore
 import Observation
 import SwiftUI
@@ -6,6 +7,9 @@ struct PeopleColumnView: View {
     @Environment(AppModel.self) private var model
     @Environment(WindowState.self) private var window
     @FocusState.Binding var focus: WindowFocus?
+    var onOpenPerson: (Person.ID) -> Void = { _ in }
+    var clearSearch: () -> Void = {}
+    var moveAfterRemoval: (ListDirection) -> Bool = { _ in false }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Under Reduce Motion rows fade in and out instead of sliding to their new place.
@@ -36,51 +40,48 @@ struct PeopleColumnView: View {
             HStack(spacing: 12) {
                 if !searching {
                     Image(systemName: symbol).font(.system(size: 24, weight: .semibold)).foregroundStyle(colour)
+                        .accessibilityHidden(true)
                 }
                 Text(title).font(.listTitle).foregroundStyle(Palette.ink).lineLimit(1)
                     .truncationMode(.tail)
             }
             .padding(.horizontal, 20).padding(.top, 54).padding(.bottom, 20)
             searchField(text: $model.search).padding(.horizontal, 16).padding(.bottom, 18)
-            ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 2) {
-                        ForEach(rows) { row in
-                            switch row {
-                            case .heading(let section):
-                                SectionHeading(title: section.title, late: section == .late)
-                                    .padding(.top, 16)
-                                    .transition(rowTransition)
-                            case .person(let person):
-                                personRow(person)
-                                    .transition(rowTransition)
+            GeometryReader { geometry in
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 2) {
+                            ForEach(rows) { row in
+                                switch row {
+                                case .heading(let section):
+                                    SectionHeading(title: section.title, late: section == .late)
+                                        .padding(.top, 16)
+                                        .transition(rowTransition)
+                                case .person(let person):
+                                    personRow(person)
+                                        .transition(rowTransition)
+                                }
                             }
                         }
+                        .padding(.horizontal, 10).padding(.bottom, 24)
+                        .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.85),
+                                   value: rows.map(\.id))
+                        if rows.isEmpty { emptyContent }
                     }
-                    .padding(.horizontal, 10).padding(.bottom, 24)
-                    .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.85),
-                               value: rows.map(\.id))
-                    if rows.isEmpty { emptyContent }
-                }
-                .focusable()
-                .focusEffectDisabled()
-                .focused($focus, equals: .list)
-                .onChange(of: model.selection) { _, id in
-                    // No anchor: the shortest scroll that shows the row, never a jump to the centre.
-                    if let id { proxy.scrollTo(ListRow.scrollID(for: id), anchor: nil) }
-                }
-                .onMoveCommand { direction in
-                    let ids = sections.flatMap(\.people).map(\.id)
-                    guard !ids.isEmpty else { return }
-                    let current = model.selection.flatMap { ids.firstIndex(of: $0) } ?? -1
-                    let next: Int
-                    switch direction {
-                    case .up: next = max(0, current - 1)
-                    case .down: next = current < 0 ? 0 : min(ids.count - 1, current + 1)
-                    default: return
+                    .focusable()
+                    .focusEffectDisabled()
+                    .focused($focus, equals: .list)
+                    .onChange(of: model.selection) { _, id in
+                        // No anchor: the shortest scroll that shows the row, never a jump to the centre.
+                        if let id { proxy.scrollTo(ListRow.scrollID(for: id), anchor: nil) }
                     }
-                    model.selection = ids[next]
-                    focus = .list
+                    .onMoveCommand { direction in
+                        moveSelection(direction)
+                    }
+                    .onKeyPress(.home) { selectEnd(of: proxy, first: true); return .handled }
+                    .onKeyPress(.end) { selectEnd(of: proxy, first: false); return .handled }
+                    .onKeyPress(.pageUp) { movePage(in: geometry.size.height, by: -1); return .handled }
+                    .onKeyPress(.pageDown) { movePage(in: geometry.size.height, by: 1); return .handled }
                 }
             }
         }
@@ -89,10 +90,10 @@ struct PeopleColumnView: View {
         .background(Palette.background)
         .overlay(alignment: .trailing) { Rectangle().fill(Palette.line).frame(width: 1) }
         .focusSection()
+        .typeToSearch(focus: $focus)
         .onKeyPress(.escape) {
             guard !model.search.isEmpty else { return .ignored }
-            model.search = ""
-            focus = .list
+            resetSearch()
             return .handled
         }
         .onKeyPress(.leftArrow) {
@@ -100,15 +101,76 @@ struct PeopleColumnView: View {
             focus = .sidebar
             return .handled
         }
+        .onKeyPress(.rightArrow) {
+            guard focus == .list, let id = model.selection else { return .ignored }
+            onOpenPerson(id)
+            focus = .note
+            return .handled
+        }
+        .onKeyPress(.return) {
+            guard focus == .list, let id = model.selection else { return .ignored }
+            onOpenPerson(id)
+            focus = .note
+            return .handled
+        }
+    }
+
+    private func moveSelection(_ direction: MoveDirection) {
+        guard focus == .list else { return }
+        let directionAfterRemoval: ListDirection
+        switch direction {
+        case .up: directionAfterRemoval = .up
+        case .down: directionAfterRemoval = .down
+        default: return
+        }
+        if moveAfterRemoval(directionAfterRemoval) { return }
+        let ids = sections.flatMap(\.people).map(\.id)
+        guard !ids.isEmpty else { return }
+        let current = model.selection.flatMap { ids.firstIndex(of: $0) } ?? -1
+        let next: Int
+        switch direction {
+        case .up:
+            if current == 0, searching { focus = .search }
+            next = max(0, current - 1)
+        case .down: next = current < 0 ? 0 : min(ids.count - 1, current + 1)
+        default: return
+        }
+        model.selection = ids[next]
+    }
+
+    private func selectEnd(of proxy: ScrollViewProxy, first: Bool) {
+        guard focus == .list else { return }
+        let ids = sections.flatMap(\.people).map(\.id)
+        guard let id = first ? ids.first : ids.last else { return }
+        model.selection = id
+        proxy.scrollTo(ListRow.scrollID(for: id), anchor: .center)
+    }
+
+    private func movePage(in height: CGFloat, by direction: Int) {
+        guard focus == .list else { return }
+        let ids = sections.flatMap(\.people).map(\.id)
+        guard !ids.isEmpty else { return }
+        let current = model.selection.flatMap { ids.firstIndex(of: $0) } ?? -1
+        let page = max(1, Int(height / 52))
+        let next = max(0, min(ids.count - 1, current + direction * page))
+        model.selection = ids[next]
+    }
+
+    private func resetSearch() {
+        model.search = ""
+        clearSearch()
+        focus = .list
     }
 
     private func personRow(_ person: Person) -> some View {
-        PersonRowView(focus: $focus, person: person, late: person.followUp.map { $0 < model.today } == true)
+        PersonRowView(focus: $focus, person: person, late: person.followUp.map { $0 < model.today } == true) {
+            onOpenPerson(person.id)
+        }
             .accessibilityElement(children: .ignore)
             .accessibilityAddTraits(model.selection == person.id ? [.isButton, .isSelected] : .isButton)
             .accessibilityLabel(rowLabel(person))
             .accessibilityAction {
-                model.selection = person.id
+                onOpenPerson(person.id)
                 focus = .list
             }
             .accessibilityActions {
@@ -116,14 +178,16 @@ struct PeopleColumnView: View {
                 Button("In a week") { model.setFollowUp(model.today.adding(days: 7), for: person.id) }
                 Button("In a month") { model.setFollowUp(model.today.adding(months: 1), for: person.id) }
                 Button("In 3 months") { model.setFollowUp(model.today.adding(months: 3), for: person.id) }
+                Button("Edit person") { window.sheet = .person(person) }
             }
     }
 
     private var emptyContent: some View {
         Group {
             if searching {
+                let text = model.search.trimmingCharacters(in: .whitespacesAndNewlines)
                 EmptyStateView(symbol: "magnifyingglass", title: "No one found",
-                               message: "Try a different name or organisation.")
+                               message: "No one matches “\(text.prefix(40))”.")
             } else if model.list.count(.everyone) == 0 {
                 VStack(spacing: 14) {
                     EmptyStateView(symbol: "person.2", title: "Start with the people you already know",
@@ -135,39 +199,54 @@ struct PeopleColumnView: View {
                     .buttonStyle(PillButtonStyle())
                 }
             } else if model.filter == .today {
-                EmptyStateView(symbol: "sun.max", title: "All caught up",
-                               message: "Enjoy the quiet. Your next follow-ups are in Upcoming.")
+                EmptyStateView(symbol: "sun.max", title: "All caught up", message: todayMessage)
             } else if case .group = model.filter {
                 EmptyStateView(symbol: "circle", title: "No one in this group yet",
-                               message: "Edit someone to add them to this group.")
+                               message: "Drag someone here from the list, or edit them and choose this group.")
             } else {
                 EmptyStateView(symbol: "calendar", title: "Nothing coming up",
-                               message: "Add a follow-up when you next meet someone.")
+                               message: "Open someone and choose when to talk next.")
             }
         }
         .frame(maxWidth: .infinity)
         .padding(.top, 48)
     }
 
+    private var todayMessage: String {
+        guard let next = model.list.sections(.upcoming).flatMap(\.people).first,
+              let due = next.followUp else { return "Open someone and choose when to talk next." }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_GB")
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.timeZone = TimeZone(identifier: "UTC")
+        formatter.dateFormat = "EEEE d MMMM"
+        let day = formatter.string(from: due.date(hour: 0, in: TimeZone(identifier: "UTC")!))
+        return "Next is \(next.name), on \(day)."
+    }
+
     private func searchField(text: Binding<String>) -> some View {
         HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass").foregroundStyle(Palette.secondary)
-            TextField("Find someone", text: text)
-                .textFieldStyle(.plain)
-                .font(.bodyText)
-                .focused($focus, equals: .search)
-                .accessibilityLabel("Find someone")
-                .onKeyPress(.escape) {
-                    model.search = ""
+            Image(systemName: "magnifyingglass").accessibilityHidden(true)
+            SearchField(text: text, focus: $focus)
+                .onKeyPress(.downArrow) {
+                    guard let id = sections.flatMap(\.people).first?.id else { return .handled }
+                    model.selection = id
                     focus = .list
                     return .handled
                 }
+                .onKeyPress(.return) {
+                    guard let id = sections.flatMap(\.people).first?.id else { return .handled }
+                    model.selection = id
+                    focus = .list
+                    return .handled
+                }
+                .onKeyPress(.escape) { resetSearch(); return .handled }
             if !model.search.isEmpty {
                 Button {
-                    model.search = ""
-                    focus = .list
+                    resetSearch()
                 } label: {
                     Image(systemName: "xmark.circle.fill").foregroundStyle(Palette.secondary)
+                        .accessibilityHidden(true)
                 }
                 .buttonStyle(.plain).accessibilityLabel("Clear search")
             }
@@ -202,6 +281,83 @@ struct PeopleColumnView: View {
         if !person.organisation.isEmpty { parts.append(person.organisation) }
         if let due = person.followUp { parts.append(DueText.short(due, today: model.today)) }
         return parts.joined(separator: ", ")
+    }
+}
+
+private struct SearchField: NSViewRepresentable {
+    @Binding var text: String
+    @Binding var focus: WindowFocus?
+
+    func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
+
+    func makeNSView(context: Context) -> FocusedSearchField {
+        let field = FocusedSearchField()
+        field.placeholderString = "Find someone"
+        field.font = .systemFont(ofSize: 13)
+        field.textColor = NSColor(Palette.ink)
+        field.isBezeled = false
+        field.drawsBackground = false
+        field.focusRingType = .none
+        field.delegate = context.coordinator
+        field.setAccessibilityLabel("Find someone")
+        return field
+    }
+
+    func updateNSView(_ field: FocusedSearchField, context: Context) {
+        context.coordinator.parent = self
+        if field.string != text { field.string = text }
+        guard let window = field.window else { return }
+        if focus == .search {
+            if field.currentEditor() == nil { window.makeFirstResponder(field) }
+        } else if window.firstResponder === field || field.currentEditor() != nil {
+            window.makeFirstResponder(nil)
+        }
+    }
+
+    final class Coordinator: NSObject, NSTextFieldDelegate {
+        var parent: SearchField
+        init(parent: SearchField) { self.parent = parent }
+
+        func controlTextDidChange(_ notification: Notification) {
+            guard let field = notification.object as? NSTextField else { return }
+            parent.text = field.string
+        }
+    }
+}
+
+private final class FocusedSearchField: NSTextField {
+    override func becomeFirstResponder() -> Bool {
+        guard super.becomeFirstResponder() else { return false }
+        // A newly focused Mac text field selects its text. Put the caret back at the end.
+        DispatchQueue.main.async { [weak self] in
+            guard let self, let editor = self.currentEditor() else { return }
+            editor.setSelectedRange(NSRange(location: (self.stringValue as NSString).length, length: 0))
+        }
+        return true
+    }
+}
+
+private struct TypeToSearch: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @FocusState.Binding var focus: WindowFocus?
+    private static let keys = (Array("abcdefghijklmnopqrstuvwxyz0123456789").map { KeyEquivalent($0) })
+
+    func body(content: Content) -> some View {
+        content.onKeyPress(keys: Self.keys) { press in
+            guard focus == .list || focus == .sidebar,
+                  press.modifiers.subtracting(.shift).isEmpty,
+                  let character = press.characters.first,
+                  character.isLetter || character.isNumber else { return .ignored }
+            model.search += press.characters
+            focus = .search
+            return .handled
+        }
+    }
+}
+
+extension View {
+    func typeToSearch(focus: FocusState<WindowFocus?>.Binding) -> some View {
+        modifier(TypeToSearch(focus: focus))
     }
 }
 
