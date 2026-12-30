@@ -222,11 +222,12 @@ struct TodayView: View {
 
     @ViewBuilder private var hello: some View {
         if !day.hellos.isEmpty {
-            let start = skippedHellos % day.hellos.count
-            let shown = (0..<min(3, day.hellos.count)).map { day.hellos[(start + $0) % day.hellos.count] }
+            // Fewer people than were skipped, for example after a change elsewhere, begins again.
+            let start = skippedHellos < day.hellos.count ? skippedHellos : 0
+            let shown = day.hellos.dropFirst(start).prefix(3)
             part("Worth a hello", trailing: {
                 if day.hellos.count > 3 {
-                    Button("Others") { skippedHellos = (skippedHellos + 3) % day.hellos.count }
+                    Button("Others") { skippedHellos = start + 3 }
                         .buttonStyle(.plain).font(.small).foregroundStyle(Palette.action)
                         .accessibilityLabel("Show others worth a hello")
                 }
