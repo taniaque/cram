@@ -2,7 +2,6 @@ import AppKit
 import CramCore
 import Foundation
 import SwiftUI
-import UniformTypeIdentifiers
 
 struct ImportFlow: View {
     @Environment(AppModel.self) private var model
@@ -19,10 +18,11 @@ struct ImportFlow: View {
     @State private var search = ""
     @State private var dropping = false
     @State private var result = ""
+    @State private var showingLeaveConfirmation = false
 
     private enum Step: Equatable { case choose, review, done }
     enum Source: Equatable { case contacts, linkedIn }
-    private enum Problem: Equatable { case contactsDenied, notLinkedIn, emptyFile, unreadable }
+    private enum Problem: Equatable { case contactsDenied, contactsUnreadable, notLinkedIn, emptyFile, unreadable }
 
     init() {
         _step = State(initialValue: .choose)
@@ -65,7 +65,7 @@ struct ImportFlow: View {
         VStack(spacing: 0) {
             HStack {
                 if step == .choose || step == .review {
-                    Button("Cancel") { dismiss() }
+                    Button(step == .review && !decisions.isEmpty ? "Leave review" : "Cancel") { requestLeave() }
                         .keyboardShortcut(.cancelAction)
                         .buttonStyle(.plain)
                         .foregroundStyle(Palette.ink)
@@ -88,6 +88,18 @@ struct ImportFlow: View {
         }
         .frame(width: 640, height: 560)
         .background(Palette.background)
+        .dropDestination(for: URL.self) { urls, _ in
+            guard let url = urls.first else { return false }
+            loadLinkedIn(url)
+            return true
+        } isTargeted: { dropping = $0 }
+        .onExitCommand { requestLeave() }
+        .confirmationDialog("Leave this review?", isPresented: $showingLeaveConfirmation, titleVisibility: .visible) {
+            Button("Leave review", role: .destructive) { dismiss() }
+            Button("Keep reviewing", role: .cancel) {}
+        } message: {
+            Text("Your answers will be discarded. Nothing has been added to Cram.")
+        }
     }
 
     private var chooseStep: some View {
@@ -102,13 +114,11 @@ struct ImportFlow: View {
                         .foregroundStyle(Palette.secondary)
                 }
                 VStack(spacing: 0) {
-                    sourceRow("From Contacts on this Mac", detail: "Choose people from your address book.") {
+                    sourceRow("From Contacts on this Mac", symbol: "person.crop.circle") {
                         loading = true
                         source = .contacts
                         problem = nil
                         Task { await importContacts() }
-                    } label: {
-                        Label("Choose from Contacts", systemImage: "person.crop.circle")
                     }
                     Divider().padding(.vertical, 18)
                     VStack(alignment: .leading, spacing: 14) {
@@ -142,24 +152,22 @@ struct ImportFlow: View {
             }
             .padding(28)
         }
-        .onDrop(of: [UTType.file.url.identifier], isTargeted: $dropping) { providers in
-            guard let provider = providers.first else { return false }
-            provider.loadItem(forTypeIdentifier: UTType.file.url.identifier, options: nil) { item, _ in
-                let url = (item as? URL) ?? (item as? Data).flatMap { URL(dataRepresentation: $0, relativeTo: nil) }
-                guard let url else { return }
-                Task { @MainActor in loadLinkedIn(url) }
-            }
-            return true
+    }
+
+    private func sourceRow(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title).font(.sectionTitle)
+            Button(action: action) { Label("Choose from Contacts", systemImage: symbol) }
+                .buttonStyle(PillButtonStyle())
+                .disabled(loading)
         }
     }
 
-    private func sourceRow(_ title: String, detail: String, action: @escaping () -> Void, label: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(.sectionTitle)
-            Text(detail).font(.bodyText).foregroundStyle(Palette.secondary)
-            Button(action: action) { label() }
-                .buttonStyle(PillButtonStyle())
-                .disabled(loading)
+    private func requestLeave() {
+        if step == .review, !decisions.isEmpty {
+            showingLeaveConfirmation = true
+        } else {
+            dismiss()
         }
     }
 
@@ -200,7 +208,11 @@ struct ImportFlow: View {
                         Button("No group") { selectedGroup = nil }
                         ForEach(model.library.groups) { group in
                             Button { selectedGroup = group.id } label: {
-                                Label(group.name, systemImage: model.library.group(selectedGroup)?.id == group.id ? "checkmark" : "")
+                                if model.library.group(selectedGroup)?.id == group.id {
+                                    Label(group.name, systemImage: "checkmark")
+                                } else {
+                                    Text(group.name)
+                                }
                             }
                         }
                     } label: {
@@ -231,13 +243,13 @@ struct ImportFlow: View {
             }
             Divider()
             HStack {
-                Text(unresolved == 0 ? "Ready to add." : "\(unresolved) possible \(unresolved == 1 ? "match needs" : "matches need") an answer.")
+                Text(unresolved == 0 ? "Ready." : "\(unresolved) possible \(unresolved == 1 ? "match will" : "matches will") be left out.")
                     .font(.small)
                     .foregroundStyle(Palette.secondary)
                 Spacer()
-                Button("Add \(additionCount) \(additionCount == 1 ? "person" : "people")") { addPeople() }
+                Button(importButtonTitle) { addPeople() }
                     .buttonStyle(DoneButtonStyle())
-                    .disabled(additionCount == 0)
+                    .disabled(additionCount == 0 && updateCount == 0)
             }
             .padding(.horizontal, 24)
             .padding(.vertical, 16)
@@ -266,6 +278,27 @@ struct ImportFlow: View {
         }.count
     }
 
+    private var updateCount: Int {
+        (plan?.items ?? []).filter { item in
+            switch item.outcome {
+            case .same:
+                return decisions[item.id] == nil
+            case .perhaps:
+                if case .merge? = decisions[item.id] { return true }
+                return false
+            case .new, .unchanged:
+                return false
+            }
+        }.count
+    }
+
+    private var importButtonTitle: String {
+        var parts: [String] = []
+        if additionCount > 0 { parts.append("Add \(additionCount) \(additionCount == 1 ? "person" : "people")") }
+        if updateCount > 0 { parts.append("\(updateCount == 1 ? "Update 1 person" : "Update \(updateCount) people")") }
+        return parts.joined(separator: ", ")
+    }
+
     private var unresolved: Int {
         (plan?.items ?? []).filter { item in
             guard case .perhaps = item.outcome else { return false }
@@ -288,8 +321,10 @@ struct ImportFlow: View {
         do {
             let candidates = try await ContactsService().importCandidates()
             await finishReading(candidates, source: .contacts)
-        } catch {
+        } catch ContactsService.ContactsError.denied {
             problem = .contactsDenied
+        } catch {
+            problem = .contactsUnreadable
         }
     }
 
@@ -297,8 +332,10 @@ struct ImportFlow: View {
         loading = true
         problem = nil
         Task {
-            defer { loading = false }
-            guard let url = await FileService.chooseLinkedInCSV() else { return }
+            guard let url = await FileService.chooseLinkedInCSV() else {
+                loading = false
+                return
+            }
             loadLinkedIn(url)
         }
     }
@@ -357,21 +394,9 @@ struct ImportFlow: View {
 
     private func addPeople() {
         guard let plan else { return }
-        let before = Set(model.library.people.map(\.id))
-        let merged = plan.items.filter { item in
-            if case .merge? = decisions[item.id] { return true }
-            if decisions[item.id] == nil, case .same = item.outcome { return true }
-            return false
-        }.count
-        model.apply(plan, decisions: decisions)
-        if let selectedGroup, let group = model.library.group(selectedGroup) {
-            for person in model.library.people where !before.contains(person.id) {
-                var added = person
-                added.groupID = group.id
-                model.save(added)
-            }
-        }
-        result = "\(additionCount) added, \(merged) updated"
+        let group = selectedGroup
+        model.apply(plan, decisions: decisions, group: group)
+        result = "\(additionCount) added, \(updateCount) updated"
         step = .done
     }
 
@@ -379,6 +404,8 @@ struct ImportFlow: View {
         switch problem {
         case .contactsDenied:
             "Cram cannot read Contacts. Turn on Cram in System Settings › Privacy & Security › Contacts, then try again."
+        case .contactsUnreadable:
+            "Cram could not read Contacts. Try again, or import a LinkedIn Connections file instead."
         case .notLinkedIn:
             "This is not a LinkedIn Connections file. On LinkedIn, choose Settings › Data privacy › Get a copy of your data › Connections."
         case .emptyFile:

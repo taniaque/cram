@@ -7,18 +7,28 @@ struct PersonEditor: View {
 
     @State private var draft: Person
     private let original: Person?
+    @State private var emailRows: [DetailRow]
+    @State private var phoneRows: [DetailRow]
     @State private var tagText = ""
     @State private var showingSuggestions = false
     @State private var showingContacts = false
     @FocusState private var focused: Field?
 
-    private enum Field: Hashable { case name, role, organisation, tags, email(Int), phone(Int), linkedIn, caresAbout, promised, followUp }
+    private struct DetailRow: Identifiable, Equatable {
+        let id = UUID()
+        var text: String
+    }
+
+    private enum Field: Hashable { case name, role, organisation, tags, email(UUID), phone(UUID), linkedIn, caresAbout, promised, followUp }
     private enum Confirmation: Equatable { case discard, delete }
     @State private var confirmation: Confirmation?
     @State private var showingConfirmation = false
 
     init(person: Person?) {
-        _draft = State(initialValue: person ?? Person(name: ""))
+        let draft = person ?? Person(name: "")
+        _draft = State(initialValue: draft)
+        _emailRows = State(initialValue: draft.emails.map(DetailRow.init))
+        _phoneRows = State(initialValue: draft.phones.map(DetailRow.init))
         original = person
         isNew = person == nil
     }
@@ -102,8 +112,8 @@ struct PersonEditor: View {
 
                     DisclosureGroup("Contact details", isExpanded: $showingContacts) {
                         VStack(alignment: .leading, spacing: 20) {
-                            detailRows("Email addresses", removeLabel: "Remove email", values: $draft.emails, placeholder: "name@example.com", field: .email)
-                            detailRows("Phone numbers", removeLabel: "Remove phone", values: $draft.phones, placeholder: "+44 20 7946 0000", field: .phone)
+                            detailRows("Email addresses", removeLabel: "Remove email", rows: $emailRows, placeholder: "name@example.com", field: .email)
+                            detailRows("Phone numbers", removeLabel: "Remove phone", rows: $phoneRows, placeholder: "+44 20 7946 0000", field: .phone)
                             FlowField("LinkedIn", text: $draft.linkedIn, placeholder: "Profile link", onSubmit: save)
                                 .focused($focused, equals: .linkedIn)
                         }
@@ -239,22 +249,20 @@ struct PersonEditor: View {
         }
     }
 
-    private func detailRows(_ title: String, removeLabel: String, values: Binding<[String]>, placeholder: String, field: Field) -> some View {
+    private func detailRows(_ title: String, removeLabel: String, rows: Binding<[DetailRow]>, placeholder: String, field: Field) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title).font(.small).foregroundStyle(Palette.secondary)
-            ForEach(values.indices, id: \.self) { index in
+            ForEach(rows) { row in
                 HStack(spacing: 8) {
-                    switch field {
-                    case .email(let position) where position == index:
-                        FlowField("", text: values[index], placeholder: placeholder, onSubmit: save)
-                            .focused($focused, equals: .email(index))
-                    case .phone(let position) where position == index:
-                        FlowField("", text: values[index], placeholder: placeholder, onSubmit: save)
-                            .focused($focused, equals: .phone(index))
-                    default:
-                        FlowField("", text: values[index], placeholder: placeholder, onSubmit: save)
-                    }
-                    Button { values.wrappedValue.remove(at: index) } label: {
+                    FlowField("", text: Binding(
+                        get: { rows.wrappedValue.first { $0.id == row.id }?.text ?? "" },
+                        set: { text in
+                            guard let index = rows.wrappedValue.firstIndex(where: { $0.id == row.id }) else { return }
+                            rows.wrappedValue[index].text = text
+                        }
+                    ), placeholder: placeholder, onSubmit: save)
+                    .focused($focused, equals: focus(for: row.id, field: field))
+                    Button { rows.wrappedValue.removeAll { $0.id == row.id } } label: {
                         Image(systemName: "minus.circle")
                     }
                     .buttonStyle(.plain)
@@ -262,7 +270,11 @@ struct PersonEditor: View {
                     .accessibilityLabel(removeLabel)
                 }
             }
-            Button { values.wrappedValue.append("") } label: {
+            Button {
+                let row = DetailRow(text: "")
+                rows.wrappedValue.append(row)
+                focused = focus(for: row.id, field: field)
+            } label: {
                 Text(switch field {
                 case .email: "Add email"
                 case .phone: "Add phone"
@@ -271,6 +283,14 @@ struct PersonEditor: View {
             }
                 .buttonStyle(.plain)
                 .foregroundStyle(Palette.action)
+        }
+    }
+
+    private func focus(for id: DetailRow.ID, field: Field) -> Field {
+        switch field {
+        case .email: .email(id)
+        case .phone: .phone(id)
+        default: .name
         }
     }
 
@@ -316,8 +336,8 @@ struct PersonEditor: View {
         draft.linkedIn = cleaned(draft.linkedIn)
         draft.caresAbout = cleaned(draft.caresAbout)
         draft.promised = cleaned(draft.promised)
-        draft.emails = cleanValues(draft.emails)
-        draft.phones = cleanValues(draft.phones)
+        draft.emails = cleanValues(emailRows.map(\.text))
+        draft.phones = cleanValues(phoneRows.map(\.text))
         draft.tags = draft.tags.filter { !$0.isEmpty }
         addTag()
         model.save(draft)
@@ -370,14 +390,14 @@ struct PersonEditor: View {
             return !draft.name.isEmpty || !draft.role.isEmpty || !draft.organisation.isEmpty
                 || !tagText.isEmpty || !draft.tags.isEmpty || !draft.linkedIn.isEmpty
                 || !draft.caresAbout.isEmpty || !draft.promised.isEmpty || draft.groupID != nil
-                || draft.followUp != nil || draft.emails.contains { !$0.isEmpty }
-                || draft.phones.contains { !$0.isEmpty }
+                || draft.followUp != nil || emailRows.contains { !$0.text.isEmpty }
+                || phoneRows.contains { !$0.text.isEmpty }
         }
         return draft.name != original.name || draft.role != original.role
             || draft.organisation != original.organisation || draft.linkedIn != original.linkedIn
             || draft.caresAbout != original.caresAbout || draft.promised != original.promised
-            || draft.tags != original.tags || draft.emails != original.emails
-            || draft.phones != original.phones || draft.groupID != original.groupID
+            || draft.tags != original.tags || emailRows.map(\.text) != original.emails
+            || phoneRows.map(\.text) != original.phones || draft.groupID != original.groupID
             || draft.followUp != original.followUp || !tagText.isEmpty
     }
 }

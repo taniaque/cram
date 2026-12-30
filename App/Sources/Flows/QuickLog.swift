@@ -71,8 +71,7 @@ struct QuickLog: View {
                     }
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Note").font(.small).foregroundStyle(Palette.secondary)
-                        NoteField(text: $note, placeholder: "What happened?")
-                            .focused($focused, equals: .note)
+                        NoteField(text: $note, placeholder: "What happened?", isFocused: $focused.equals(.note))
                             .frame(minHeight: 140)
                         FollowUpHint(text: note, notice: nil)
                     }
@@ -105,6 +104,9 @@ struct QuickLog: View {
             }
             highlighted = 0
         }
+        .onExitCommand {
+            if savedMessage != nil { dismiss() } else { requestCancel() }
+        }
         .confirmationDialog("Discard this note?", isPresented: $showingDiscard, titleVisibility: .visible) {
             Button("Discard note", role: .destructive) { dismiss() }
             Button("Keep editing", role: .cancel) {}
@@ -114,6 +116,7 @@ struct QuickLog: View {
     }
 
     private func requestCancel() {
+        if savedMessage != nil { dismiss(); return }
         if !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !trimmedQuery.isEmpty {
             showingDiscard = true
         } else {
@@ -166,27 +169,18 @@ struct QuickLog: View {
     }
 
     private func matches(for query: String) -> [Person] {
-        let words = normalised(query).split(separator: " ")
-        guard !words.isEmpty else { return [] }
-        return model.library.people.map { person in
-            let name = normalised(person.name)
-            let details = normalised([person.name, person.organisation, person.role, person.tags.joined(separator: " ")].joined(separator: " "))
-            let exact = name == normalised(query)
-            let prefix = name.hasPrefix(normalised(query))
-            let contains = words.allSatisfy { details.contains($0) }
-            guard exact || prefix || contains else { return nil as (Person, Int)? }
-            let score = exact ? 0 : prefix ? 1 : 2
-            return (person, score)
+        let people = model.list.sections(.everyone, search: query).flatMap(\.people)
+        let name = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        func rank(_ person: Person) -> Int {
+            if person.name.localizedCaseInsensitiveCompare(name) == .orderedSame { return 0 }
+            if person.name.lowercased().hasPrefix(name.lowercased()) { return 1 }
+            return 2
         }
-        .compactMap { $0 }
-        .sorted {
-            if $0.1 != $1.1 { return $0.1 < $1.1 }
-            if $0.0.firstName.localizedCaseInsensitiveCompare($1.0.firstName) != .orderedSame {
-                return $0.0.firstName.localizedCaseInsensitiveCompare($1.0.firstName) == .orderedAscending
-            }
-            return $0.0.name.localizedCaseInsensitiveCompare($1.0.name) == .orderedAscending
-        }
-        .map(\.0)
+        return people.enumerated().sorted {
+            let left = rank($0.element)
+            let right = rank($1.element)
+            return left == right ? $0.offset < $1.offset : left < right
+        }.prefix(8).map(\.element)
     }
 
     private func parseStartingText() {
@@ -195,8 +189,8 @@ struct QuickLog: View {
         let body = String(personQuery[personQuery.index(after: colon)...])
             .replacingOccurrences(of: "\r\n", with: "\n")
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty else { return }
-        personQuery = name
+        guard !name.isEmpty, let person = matches(for: name).first else { return }
+        choose(person)
         note = body
     }
 
@@ -239,9 +233,4 @@ struct QuickLog: View {
             dismiss()
         }
     }
-}
-
-private func normalised(_ text: String) -> String {
-    text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
-        .split(whereSeparator: \.isWhitespace).joined(separator: " ")
 }

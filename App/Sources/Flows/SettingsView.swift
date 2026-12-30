@@ -11,6 +11,7 @@ struct SettingsView: View {
     @State private var busy = false
     @State private var restoreBackup: Backup?
     @State private var showingRestore = false
+    @State private var backupMessage: String?
 
     init() {}
 
@@ -88,6 +89,13 @@ struct SettingsView: View {
                             Text("Working…").font(.small).foregroundStyle(Palette.secondary)
                         }
                     }
+                    if let backupMessage {
+                        Text(backupMessage)
+                            .font(.bodyText)
+                            .foregroundStyle(Palette.done)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityLabel("Backup saved")
+                    }
                 }
                 .padding(24)
             }
@@ -117,9 +125,12 @@ struct SettingsView: View {
 
     private func backUp() {
         busy = true
+        backupMessage = nil
         Task {
             defer { busy = false }
-            _ = await FileService.saveBackup(model.makeBackup(), today: model.today)
+            if let url = await FileService.saveBackup(model.makeBackup(), today: model.today) {
+                backupMessage = "Backed up everything to \(url.lastPathComponent)."
+            }
         }
     }
 
