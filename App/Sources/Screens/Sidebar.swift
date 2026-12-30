@@ -183,8 +183,7 @@ struct SidebarView: View {
             .padding(.horizontal, 10)
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(height: 40)
-            .modifier(RowHighlight(selected: selected, highlighted: dropHighlight,
-                                   cornerRadius: 9, keyboard: keyboardFocus))
+            .modifier(Highlight(shown: selected || dropHighlight, radius: 9, hasKeyboard: selected && keyboardFocus))
             .contentShape(Rectangle())
         }
         .id(filter)

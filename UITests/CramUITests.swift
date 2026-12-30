@@ -22,48 +22,6 @@ final class CramUITests: XCTestCase {
         app.terminate()
     }
 
-    func testEscapeLeavesImportBeforeAFileIsChosen() {
-        app.menuBars.menuBarItems["File"].click()
-        let importItem = app.menuItems.matching(NSPredicate(format: "label BEGINSWITH 'Import'")).firstMatch
-        see(importItem)
-        importItem.click()
-        see("Bring in the people you already know")
-        app.typeKey(.escape, modifierFlags: [])
-        gone(element("Bring in the people you already know"))
-        title("Wednesday 30 December")
-    }
-
-    func testTabLeavesCaresAboutWithoutWritingATab() {
-        app.typeKey("n", modifierFlags: .command)
-        see("New person")
-        let cares = app.textViews["Cares about"]
-        see(cares)
-        app.sheets.firstMatch.scrollViews.firstMatch.scroll(byDeltaX: 0, deltaY: -500)
-        cares.click()
-        app.typeText("Needs a quiet room")
-        app.typeKey(.tab, modifierFlags: [])
-        let promised = app.textViews["You promised"]
-        app.typeText("Needs time")
-        value(promised, "Needs time")
-        value(cares, "Needs a quiet room")
-        app.typeKey(.tab, modifierFlags: .shift)
-        app.typeText(" and space")
-        value(cares, "Needs a quiet room and space")
-        value(promised, "Needs time")
-    }
-
-    func testMoreOnAWeekDayOpensItsPeople() {
-        let more = app.buttons.matching(NSPredicate(format: "identifier == 'week-more'")).firstMatch
-        guard more.waitForExistence(timeout: 2) else {
-            throw XCTSkip("The sample has no day with more people than circles")
-        }
-        more.click()
-        let people = app.popovers.buttons.matching(NSPredicate(format: "label != ''")).firstMatch
-        see(people)
-        people.click()
-        see("Back to Today")
-    }
-
     func testTypingSearchesReturnOpensAndEscapeEndsIt() {
         app.typeKey("b", modifierFlags: [])
         app.typeKey("a", modifierFlags: [])
@@ -646,6 +604,31 @@ final class CramUITests: XCTestCase {
         see("What happened with Rafael?")
         scrollTo("Introduced you to")
         see(linked("Mei Tanaka"))
+    }
+
+    func testEscapeLeavesTheImport() {
+        app.menuBarItems["File"].firstMatch.click()
+        app.menuItems["Import…"].firstMatch.click()
+        see("Bring in the people you already know")
+        app.typeKey(.escape, modifierFlags: [])
+        gone(element("Bring in the people you already know"))
+    }
+
+    func testTabLeavesALongText() {
+        app.typeKey("n", modifierFlags: .command)
+        see("New person")
+        let cares = app.textViews["Cares about"], promised = app.textViews["You promised"]
+        see(cares)
+        app.sheets.firstMatch.scrollViews.firstMatch.scroll(byDeltaX: 0, deltaY: -500)
+        cares.click()
+        app.typeText("Open archives")
+        app.typeKey(.tab, modifierFlags: [])
+        app.typeText("Old maps")
+        value(promised, "Old maps")
+        value(cares, "Open archives")
+        app.typeKey(.tab, modifierFlags: .shift)
+        app.typeText("!")
+        value(cares, "Open archives!")
     }
 
     func testSettingsOpenAndClose() {

@@ -26,7 +26,6 @@ struct WeekStrip: View {
     private func column(_ day: DayPlan.Day) -> some View {
         let isToday = day.day == model.today
         let hovered = hoveredDay == day.day
-        // A seventh of the width holds three circles, or two with both a count and a present.
         let shown = visibleCount(for: day)
         return VStack(alignment: .leading, spacing: 2) {
             VStack(alignment: .leading, spacing: 2) {
@@ -51,12 +50,11 @@ struct WeekStrip: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("\(day.people.count - shown) more on \(DueText.dateWithWeekday(day.day, today: model.today))")
-                    .accessibilityIdentifier("week-more")
                     .popover(isPresented: Binding(
                         get: { showingMore == day.day },
                         set: { if !$0 { showingMore = nil } }
                     ), arrowEdge: .bottom) {
-                        morePeople(on: day, after: shown).popoverSurface()
+                        others(Array(day.people.dropFirst(shown)))
                     }
                 }
                 if !day.birthdays.isEmpty {
@@ -97,26 +95,27 @@ struct WeekStrip: View {
         .onDrag { CramDrag.start(person.id, as: CramDrag.person) }
     }
 
-    private func morePeople(on day: DayPlan.Day, after count: Int) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ForEach(day.people.dropFirst(count)) { person in
+    private func others(_ people: [Person]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(people) { person in
                 Button {
                     showingMore = nil
                     openPage(person.id)
                 } label: {
                     HStack(spacing: 8) {
                         PersonCircle(person: person, size: 26)
-                        Text(person.name).font(.bodyText)
+                        Text(person.name).font(.bodyText).foregroundStyle(Palette.ink)
                     }
-                    .padding(.vertical, 4)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
         }
-        .padding(8)
+        .padding(16)
+        .popoverSurface()
     }
 
+    /// A seventh of the width holds three circles, or two with both a count and a present.
     private func visibleCount(for day: DayPlan.Day) -> Int {
         day.people.count > 3 && !day.birthdays.isEmpty ? 2 : 3
     }

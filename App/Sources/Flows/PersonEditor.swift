@@ -186,9 +186,6 @@ struct PersonEditor: View {
         .onChange(of: duplicateWords) { _, words in
             if let words { AccessibilityNotification.Announcement(words).post() }
         }
-        .onChange(of: birthdayInvalid) { _, invalid in
-            if invalid { AccessibilityNotification.Announcement("That day does not exist").post() }
-        }
         .confirmationDialog(confirmationTitle, isPresented: $showingConfirmation, titleVisibility: .visible) {
             if confirmation != .delete {
                 Button("Discard changes", role: .destructive) {
@@ -353,10 +350,6 @@ struct PersonEditor: View {
 
     private var typedBirthday: (birthday: Birthday?, exists: Bool) {
         BirthdayField.read(day: birthdayDay, month: birthdayMonth, year: birthdayYear, today: model.today)
-    }
-
-    private var birthdayInvalid: Bool {
-        !birthdayDay.trimmingCharacters(in: .whitespaces).isEmpty && birthdayMonth > 0 && !typedBirthday.exists
     }
 
     private var birthdayChanged: Bool {

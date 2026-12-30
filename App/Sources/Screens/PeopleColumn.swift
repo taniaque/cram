@@ -164,15 +164,17 @@ struct PeopleColumnView: View {
             .accessibilityAddTraits(chosen ? .isSelected : [])
     }
 
-    private func choose(_ id: Person.ID, announce: Bool = false) {
-        let before = model.selection
+    private func choose(_ id: Person.ID) {
         model.selection = id
         onChoose()
-        if announce, let row = rows.first(where: { row in
-            if case .person(let person, _) = row { return person.id == id }
-            return false
-        }), case .person(let person, let rowSnippet) = row {
-            announceListSelection(rowLabel(person, snippet: rowSnippet), from: before, to: id)
+    }
+
+    /// VoiceOver does not follow our own selection, so a line chosen by a key is spoken.
+    private func chooseByKey(_ id: Person.ID) {
+        guard id != model.selection else { return }
+        choose(id)
+        for case .person(let person, let snippet) in rows where person.id == id {
+            AccessibilityNotification.Announcement(rowLabel(person, snippet: snippet)).post()
         }
     }
 
@@ -198,13 +200,13 @@ struct PeopleColumnView: View {
         } else {
             next = ids.first
         }
-        if let next { choose(next, announce: true) }
+        if let next { chooseByKey(next) }
         focus = .list
     }
 
     private func selectEnd(of proxy: ScrollViewProxy, first: Bool) {
         guard let id = first ? ids.first : ids.last else { return }
-        choose(id, announce: true)
+        chooseByKey(id)
         proxy.scrollTo(ListRow.scrollID(for: id), anchor: .center)
     }
 
@@ -213,7 +215,7 @@ struct PeopleColumnView: View {
         guard !ids.isEmpty else { return }
         let current = model.selection.flatMap { ids.firstIndex(of: $0) } ?? 0
         let page = max(1, Int(height / 56) - 1)
-        choose(ids[max(0, min(ids.count - 1, current + direction * page))], announce: true)
+        chooseByKey(ids[max(0, min(ids.count - 1, current + direction * page))])
     }
 
     private func resetSearch() {
@@ -225,7 +227,7 @@ struct PeopleColumnView: View {
         // While the notes are still being searched, their last results may belong to fewer letters.
         let named = sections.first?.people.first?.id
         guard let id = named ?? (model.isSearchingNotes ? nil : noteResults.first?.id) else { return .handled }
-        choose(id, announce: true)
+        chooseByKey(id)
         focus = .list
         return .handled
     }

@@ -103,8 +103,8 @@ struct TodayView: View {
         } else {
             model.selection = step > 0 ? ids.first : ids.last
         }
-        if let after = model.selection, let waiting = day.waiting.first(where: { $0.id == after }) {
-            announceListSelection(WaitingLine.label(for: waiting), from: before, to: after)
+        if model.selection != before, let waiting = shownWaiting.first(where: { $0.id == model.selection }) {
+            AccessibilityNotification.Announcement(WaitingLine.label(for: waiting)).post()
         }
     }
 
@@ -195,7 +195,7 @@ struct TodayView: View {
                                 onLeaveNote: { window.focusRequest = .list })
                         .id(waitingLine(waiting.id))
                 }
-                showAll(day.waiting.count, over: 7, $allWaiting, focusList: true)
+                showAll(day.waiting.count, over: 7, $allWaiting)
             }
         }
     }
@@ -233,10 +233,9 @@ struct TodayView: View {
                 if day.hellos.count > 3 {
                     Button("Others") {
                         skippedHellos = start + 3
-                        let names = day.hellos.dropFirst(start + 3).prefix(3).map { $0.person.name }
-                        if !names.isEmpty {
-                            AccessibilityNotification.Announcement(names.joined(separator: ", ")).post()
-                        }
+                        let next = day.hellos.dropFirst(start + 3).isEmpty ? 0 : start + 3
+                        let names = day.hellos.dropFirst(next).prefix(3).map(\.person.name)
+                        AccessibilityNotification.Announcement(names.joined(separator: ", ")).post()
                     }
                         .buttonStyle(.plain).font(.small).foregroundStyle(Palette.action)
                         .accessibilityLabel("Show others worth a hello")
@@ -327,13 +326,12 @@ struct TodayView: View {
         .id(id)
     }
 
-    @ViewBuilder private func showAll(
-        _ count: Int, over limit: Int, _ all: Binding<Bool>, focusList: Bool = false
-    ) -> some View {
+    @ViewBuilder private func showAll(_ count: Int, over limit: Int, _ all: Binding<Bool>) -> some View {
         if count > limit, !all.wrappedValue {
             Button("Show all \(count)") {
                 all.wrappedValue = true
-                if focusList { window.focusRequest = .list }
+                // The button goes away, and the keyboard with it.
+                window.focusRequest = .list
             }
                 .buttonStyle(.plain).font(.small).foregroundStyle(Palette.action)
                 .padding(.top, 10)
@@ -436,7 +434,8 @@ private struct WaitingLine: View {
             GotInTouchButton(person: person)
         }
         .padding(.vertical, 18)
-        .modifier(RowHighlight(selected: selected, enabled: !open, outside: 10, inset: 4))
+        // Reaches outside the line, so the names stay under the heading.
+        .modifier(Highlight(shown: selected && !open, outside: 10, inset: 4))
         .modifier(HoverSurface(enabled: !open && !selected, inset: 4))
         .contentShape(Rectangle())
         .onTapGesture(perform: toggle)

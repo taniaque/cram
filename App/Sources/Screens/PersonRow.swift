@@ -1,13 +1,6 @@
-import Accessibility
 import CramCore
 import SwiftUI
 import UniformTypeIdentifiers
-
-/// A spoken list selection uses exactly the words of its row.
-func announceListSelection(_ words: @autoclosure () -> String, from before: Person.ID?, to after: Person.ID?) {
-    guard before != after else { return }
-    AccessibilityNotification.Announcement(words()).post()
-}
 
 /// What can be dragged inside Cram. People and groups have their own types, so dropping a person on a
 /// group never sorts the groups, and neither leaves text behind in a note or another app.
@@ -71,7 +64,7 @@ struct PersonRowView: View {
             .padding(.horizontal, 8)
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(minHeight: 50)
-            .modifier(RowHighlight(selected: selected))
+            .modifier(Highlight(shown: selected))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -82,37 +75,31 @@ struct PersonRowView: View {
     }
 }
 
-/// A pale selection, with an outline when colour alone cannot mark it.
-struct RowHighlight: ViewModifier {
-    let selected: Bool
-    var enabled = true
-    var highlighted = false
-    var cornerRadius = Metrics.rowRadius
+/// The pale surface behind a chosen line. It gets an outline when colour alone must not mark it, and
+/// a stronger one where the keyboard is.
+struct Highlight: ViewModifier {
+    let shown: Bool
+    var radius = Metrics.rowRadius
+    /// Beyond the line at its sides, and short of it above and below.
     var outside: CGFloat = 0
     var inset: CGFloat = 0
-    var keyboard = false
-    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
+    var hasKeyboard = false
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var withoutColour
     @Environment(\.colorSchemeContrast) private var contrast
 
-    private var outlined: Bool {
-        selected && enabled && (keyboard || differentiateWithoutColor || contrast == .increased)
-    }
-
     func body(content: Content) -> some View {
-        content
-            .background {
-                if enabled && (selected || highlighted) {
-                    RoundedRectangle(cornerRadius: cornerRadius).fill(Palette.selection)
-                        .padding(.horizontal, -outside).padding(.vertical, inset)
-                }
+        content.background {
+            if shown {
+                let shape = RoundedRectangle(cornerRadius: radius)
+                shape.fill(Palette.selection)
+                    .overlay {
+                        if hasKeyboard || withoutColour || contrast == .increased {
+                            shape.strokeBorder(Palette.action, lineWidth: hasKeyboard ? 2 : 1.5)
+                        }
+                    }
+                    .padding(.horizontal, -outside).padding(.vertical, inset)
             }
-            .overlay {
-                if outlined {
-                    RoundedRectangle(cornerRadius: cornerRadius)
-                        .strokeBorder(Palette.action, lineWidth: keyboard ? 2 : 1.5)
-                        .padding(.horizontal, -outside).padding(.vertical, inset)
-                }
-            }
+        }
     }
 }
 

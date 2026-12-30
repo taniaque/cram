@@ -66,16 +66,13 @@ struct FlowEditor: View {
                 .padding(.horizontal, -5)
                 .focused($focused)
                 .accessibilityLabel(title)
-                .onKeyPress(.tab) { press in
-                    if press.modifiers.contains(.shift) {
-                        NSApp.keyWindow?.selectPreviousKeyView(nil)
-                    } else {
+                // Tab leaves the text, as it leaves a single line. Shift Tab has a character of its own.
+                .onKeyPress(keys: [.tab, "\u{19}"]) { press in
+                    if press.key == .tab, !press.modifiers.contains(.shift) {
                         NSApp.keyWindow?.selectNextKeyView(nil)
+                    } else {
+                        NSApp.keyWindow?.selectPreviousKeyView(nil)
                     }
-                    return .handled
-                }
-                .onKeyPress(characters: "\u{19}") {
-                    NSApp.keyWindow?.selectPreviousKeyView(nil)
                     return .handled
                 }
                 .background {
