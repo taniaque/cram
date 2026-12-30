@@ -3,7 +3,7 @@ import Foundation
 /// For spreadsheets: a byte order mark so Excel reads accents correctly, CRLF, quoting per RFC 4180.
 public enum CSVExport {
     public static func people(_ people: [Person], groups: [PersonGroup]) -> String {
-        let header = ["Name", "Role", "Organisation", "Emails", "Phones", "LinkedIn", "Birthday", "Group", "Tags", "Follow up", "Cares about", "You promised", "Family", "Last contact"]
+        let header = ["Name", "Role", "Organisation", "Emails", "Phones", "LinkedIn", "Birthday", "Group", "Tags", "Follow up", "Cares about", "You promised", "Family", "Met through", "Last contact"]
         let groupNames = Dictionary(groups.map { ($0.id, $0) }, uniquingKeysWith: { current, incoming in
             incoming.modified > current.modified ? incoming : current
         }).mapValues(\.name)
@@ -24,6 +24,9 @@ public enum CSVExport {
                 person.caresAbout,
                 person.promised,
                 Self.familyCell(familyIndex.entries(for: person.id)),
+                person.metThrough.map { link in
+                    living.first { $0.id == link.personID }?.name ?? link.name
+                } ?? "",
                 person.lastInteraction.map { $0.day.description } ?? "",
             ]
         }
@@ -41,15 +44,23 @@ public enum CSVExport {
         }.joined(separator: "; ")
     }
 
-    /// One row per interaction across all people, newest first.
+    /// One row per interaction across all people, newest first. An introduction appears in each
+    /// history, with the names it links to.
     public static func history(_ people: [Person]) -> String {
-        let header = ["Date", "Name", "Organisation", "Type", "Note"]
-        let entries = people.filter { $0.deleted == nil }.flatMap { person in
+        let header = ["Date", "Name", "Organisation", "Type", "Note", "Introduced to"]
+        let living = people.filter { $0.deleted == nil }
+        let namesByID = Dictionary(living.map { ($0.id, $0.name) }, uniquingKeysWith: { _, latest in latest })
+        let entries = living.flatMap { person in
             person.history.map { (person, $0) }
         }.sorted { Interaction.newestFirst($0.1, $1.1) }
         let rows = entries.map { person, interaction in
-            [interaction.day.description, person.name, person.organisation,
-             interaction.kind.rawValue.capitalized, interaction.text]
+            [
+                interaction.day.description, person.name, person.organisation,
+                interaction.kind.rawValue.capitalized, interaction.text,
+                interaction.introduced.map { link in
+                    link.personID.flatMap { namesByID[$0] } ?? link.name
+                }.joined(separator: ", "),
+            ]
         }
         return csv(header: header, rows: rows)
     }
