@@ -142,7 +142,8 @@ private func day(_ text: String) -> CalendarDay { CalendarDay(text)! }
     for text in [
         "Please do not follow up in 2 weeks", "Don't remind me in 3 days",
         "Don’t remind me in 3 days", "No need to ping in 2 weeks",
-        "Follow up not in 2 weeks", "never chase again in 2 weeks"
+        "Follow up not in 2 weeks", "never chase again in 2 weeks",
+        "No follow-up tomorrow", "no follow up next week", "no need to follow up in May"
     ] {
         #expect(FollowUpParser.parse(text, today: monday) == nil)
     }

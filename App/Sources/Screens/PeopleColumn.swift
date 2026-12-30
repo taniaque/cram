@@ -8,7 +8,6 @@ struct PeopleColumnView: View {
     @Environment(WindowState.self) private var window
     @FocusState.Binding var focus: WindowFocus?
     var onChoose: () -> Void = {}
-    var onEndSearch: () -> Void = {}
     /// The list as it was when the open person left it, so the arrow keys go on from there.
     @State private var beforeRemoval: [Person.ID] = []
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -182,7 +181,6 @@ struct PeopleColumnView: View {
 
     private func resetSearch() {
         model.search = ""
-        onEndSearch()
         focus = .list
     }
 
@@ -266,7 +264,11 @@ struct PeopleColumnView: View {
                 .accessibilityLabel("Find someone")
                 .onKeyPress(.downArrow) { openFirstResult() }
                 .onSubmit { _ = openFirstResult() }
-                .onKeyPress(.escape) { resetSearch(); return .handled }
+                .onKeyPress(.escape) {
+                    guard !model.search.isEmpty else { return .ignored }
+                    resetSearch()
+                    return .handled
+                }
             if !model.search.isEmpty {
                 Button {
                     resetSearch()

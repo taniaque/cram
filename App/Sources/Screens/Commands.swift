@@ -34,7 +34,9 @@ final class WindowState {
     /// focus does not know, so asking SwiftUI to focus it would leave the cursor nowhere.
     var noteFocused = false
     struct Draft: Codable {
-        var person: Person?
+        var personID: Person.ID?
+        /// True for someone who is saved only together with the note. Their name is `personText`.
+        var isNew = false
         var personText = ""
         var note = ""
         /// Words that look like a date but are not meant as one.
@@ -49,6 +51,12 @@ final class WindowState {
     }
     var quickLogDraft = Draft() {
         didSet { persistDrafts() }
+    }
+
+    /// The person chosen for the quick note, as they are in the library now.
+    func quickLogPerson(in library: Library) -> Person? {
+        guard let id = quickLogDraft.personID else { return nil }
+        return library.person(id) ?? (quickLogDraft.isNew ? Person(id: id, name: quickLogDraft.personText) : nil)
     }
     /// A group waiting for the delete question, from the menu, the context menu or VoiceOver.
     var groupToDelete: PersonGroup?
@@ -73,14 +81,11 @@ final class WindowState {
         if let quick, let draft = try? JSONDecoder().decode(Draft.self, from: quick) { quickLogDraft = draft }
     }
 
-    /// Forgets the drafts of people who were deleted. The quick note may be for someone who is not saved yet.
-    func dropDrafts(of people: [Person]) {
-        let deleted = Set(people.filter { $0.deleted != nil }.map(\.id))
-        guard !deleted.isEmpty else { return }
-        if noteDrafts.keys.contains(where: deleted.contains) {
-            noteDrafts = noteDrafts.filter { !deleted.contains($0.key) }
-        }
-        if let id = quickLogDraft.person?.id, deleted.contains(id) { quickLogDraft = Draft() }
+    /// Forgets the drafts of people who are gone, at launch and when quitting: until then undo can
+    /// bring them back.
+    func dropDrafts(notIn library: Library) {
+        noteDrafts = noteDrafts.filter { library.person($0.key) != nil }
+        if quickLogDraft.personID != nil, quickLogPerson(in: library) == nil { quickLogDraft = Draft() }
     }
 
     /// Every change is written at once, so quitting never depends on a window still being open.

@@ -39,6 +39,8 @@ final class AppModel {
     private(set) var library: Library {
         didSet {
             guard library != oldValue else { return }
+            // Deleting a group, undo and redo can all take away the one in view.
+            if case .group(let id) = filter, library.group(id) == nil { filter = .everyone }
             rebuildList()
             replanReminders()
             libraryChangedDuringSearch()
@@ -300,7 +302,6 @@ final class AppModel {
         guard !isReadOnly else { refuseChange(); return }
         let now = Date()
         guard change(.deleteGroup, { $0.deleteGroup(group, now: now) }) else { return }
-        if case .group(let id) = filter, id == group { filter = .everyone }
         say(.deleteGroup)
     }
 
@@ -402,6 +403,13 @@ final class AppModel {
         }
         undoManager.setActionName(action.actionName)
         if ownsGroup { undoManager.endUndoGrouping() }
+    }
+
+    /// False, with the reason in an alert, when the library could not be read: a backup or an
+    /// export would then hold nobody.
+    func canExport() -> Bool {
+        if isReadOnly { refuseChange() }
+        return !isReadOnly
     }
 
     private func refuseChange() {

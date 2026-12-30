@@ -10,8 +10,8 @@ struct QuickLog: View {
     @State private var matches: [Person] = []
     @State private var highlighted = 0
     @State private var savedMessage: String?
+    @State private var closeTask: Task<Void, Never>?
     @State private var saving = false
-    @State private var revision = 0
     @State private var noteFocused = false
     @FocusState private var focused: Field?
 
@@ -19,11 +19,7 @@ struct QuickLog: View {
 
     init() {}
 
-    private var selected: Person? {
-        guard let person = window.quickLogDraft.person,
-              window.quickLogDraft.personText == person.name else { return nil }
-        return person
-    }
+    private var selected: Person? { window.quickLogPerson(in: model.library) }
     private var showMatches: Bool { selected == nil && !trimmedQuery.isEmpty }
     private var trimmedQuery: String { window.quickLogDraft.personText.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var noteEmpty: Bool { window.quickLogDraft.note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -40,9 +36,14 @@ struct QuickLog: View {
     }
     private var nameQuery: String { splitQuery?.name ?? trimmedQuery }
     private var personText: Binding<String> {
-        Binding(get: { window.quickLogDraft.personText }, set: {
+        Binding(get: {
+            selected?.name ?? window.quickLogDraft.personText
+        }, set: {
+            guard $0 != selected?.name ?? window.quickLogDraft.personText else { return }
+            closeTask?.cancel()
+            window.quickLogDraft.personID = nil
+            window.quickLogDraft.isNew = false
             window.quickLogDraft.personText = $0
-            revision += 1
             refreshMatches()
             parseStartingText()
         })
@@ -50,8 +51,9 @@ struct QuickLog: View {
     private var noteText: Binding<String> {
         Binding(get: { window.quickLogDraft.note }, set: {
             guard $0 != window.quickLogDraft.note else { return }
+            // Something new after saving keeps the sheet open.
+            closeTask?.cancel()
             window.quickLogDraft.note = $0
-            revision += 1
             savedMessage = nil
         })
     }
@@ -59,7 +61,7 @@ struct QuickLog: View {
     var body: some View {
         @Bindable var window = window
         VStack(spacing: 0) {
-            SheetHeader(title: "Log a note", canSave: selected != nil && !noteEmpty && !saving,
+            SheetHeader(title: "Log a note", canSave: selected != nil && !noteEmpty && !saving && !model.isReadOnly,
                         cancel: { dismiss() }, save: save)
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
@@ -121,6 +123,7 @@ struct QuickLog: View {
             if selected == nil { focused = .person } else { noteFocused = true }
         }
         .onChange(of: model.library.people) { _, _ in refreshMatches() }
+        .onDisappear { closeTask?.cancel() }
         .onExitCommand { dismiss() }
     }
 
@@ -203,13 +206,18 @@ struct QuickLog: View {
     }
 
     private func chooseFirst() {
+        guard selected == nil else {
+            noteFocused = true
+            focused = nil
+            return
+        }
         if let person = matches.dropFirst(highlighted).first { choose(person) }
         else if matches.isEmpty { addPerson() }
     }
 
     private func choose(_ person: Person) {
         let split = splitQuery
-        window.quickLogDraft.person = person
+        window.quickLogDraft.personID = person.id
         if let split { addToNote(split.note) }
         window.quickLogDraft.personText = person.name
         noteFocused = true
@@ -223,10 +231,11 @@ struct QuickLog: View {
         guard !nameQuery.isEmpty else { return }
         let split = splitQuery
         // Saved together with the note, so cancelling leaves no bare person behind.
-        let person = Person(name: nameQuery)
-        window.quickLogDraft.person = person
+        let name = nameQuery
         if let split { addToNote(split.note) }
-        window.quickLogDraft.personText = person.name
+        window.quickLogDraft.personText = name
+        window.quickLogDraft.personID = UUID()
+        window.quickLogDraft.isNew = true
         noteFocused = true
     }
 
@@ -255,15 +264,10 @@ struct QuickLog: View {
         window.quickLogDraft = WindowState.Draft()
         focused = nil
         noteFocused = false
-        let savedRevision = revision
-        Task { @MainActor in
+        closeTask?.cancel()
+        closeTask = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(900))
-            if revision == savedRevision {
-                dismiss()
-            } else {
-                // Something new was typed; leave it visible and ready to save again.
-                saving = false
-            }
+            if Task.isCancelled { saving = false } else { dismiss() }
         }
     }
 }

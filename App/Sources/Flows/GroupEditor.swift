@@ -117,7 +117,7 @@ struct GroupEditor: View {
 
     private func cancel() {
         let changed = if let original {
-            !trimmedName.isEmpty && (trimmedName != original.name || draft.colour != original.colour)
+            trimmedName != original.name || draft.colour != original.colour
         } else {
             !trimmedName.isEmpty
         }

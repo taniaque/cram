@@ -104,9 +104,18 @@ private func csvPeopleFixture() -> ([Person], [PersonGroup]) {
         created: Date(timeIntervalSince1970: 1))
     let csv = CSVExport.people([person], groups: [])
     #expect(csv.contains(",'+31 20; +31 20 555 0100,"))
-    #expect(csv.contains(",+31 20,"))
-    #expect(csv.contains(",+31 (20) 555-0100,"))
+    #expect(csv.contains(",'+31 20,"))
+    #expect(csv.contains(",'+31 (20) 555-0100,"))
     #expect(csv.contains(",'+31 20; Board,"))
+}
+
+@Test func phoneExceptionDoesNotApplyToGroupNames() {
+    let group = PersonGroup(name: "+123456789", colour: .teal, modified: Date(timeIntervalSince1970: 1))
+    let person = Person(name: "Amina Okello", phones: ["+123456789"], groupID: group.id,
+                        created: Date(timeIntervalSince1970: 1))
+    let csv = CSVExport.people([person], groups: [group])
+    #expect(csv.contains(",+123456789,"))
+    #expect(csv.contains(",'+123456789,"))
 }
 
 @Test func historyExportUsesOwnerFacingTypeNames() {

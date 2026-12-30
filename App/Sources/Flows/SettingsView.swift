@@ -121,6 +121,7 @@ struct SettingsView: View {
     }
 
     private func backUp() {
+        guard model.canExport() else { return }
         runningJobs += 1
         backupMessage = nil
         let people = model.library.allPeople
@@ -157,6 +158,7 @@ struct SettingsView: View {
     }
 
     private func export(history: Bool) {
+        guard model.canExport() else { return }
         runningJobs += 1
         let people = model.library.people
         let groups = model.library.groups

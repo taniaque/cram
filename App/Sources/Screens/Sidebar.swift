@@ -19,48 +19,51 @@ struct SidebarView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                destinations
-                    .padding(.top, 54)
-                Text("Groups")
-                    .font(.listHeading)
-                    .foregroundStyle(Palette.secondary)
-                    .padding(.horizontal, 20)
-                    .padding(.top, 26)
-                    .padding(.bottom, 10)
-                    .accessibilityAddTraits(.isHeader)
-                ForEach(groups) { group in
-                    destination(group.name, icon: nil, colour: group.colour.dot,
-                                filter: .group(group.id), dropHighlight: dropTarget == group.id)
-                    .padding(.horizontal, 10)
-                    .onDrag { CramDrag.start(group.id, as: CramDrag.group) }
-                    .onDrop(of: [CramDrag.person, CramDrag.group],
-                            delegate: GroupDrop(model: model, target: group.id, dropTarget: $dropTarget))
-                    .contextMenu {
-                        Button("Edit group") { window.sheet = .group(group) }
-                        Button("Delete group", role: .destructive) { window.groupToDelete = group }
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    destinations
+                        .padding(.top, 54)
+                    Text("Groups")
+                        .font(.listHeading)
+                        .foregroundStyle(Palette.secondary)
+                        .padding(.horizontal, 20)
+                        .padding(.top, 26)
+                        .padding(.bottom, 10)
+                        .accessibilityAddTraits(.isHeader)
+                    ForEach(groups) { group in
+                        destination(group.name, icon: nil, colour: group.colour.dot,
+                                    filter: .group(group.id), dropHighlight: dropTarget == group.id)
+                        .padding(.horizontal, 10)
+                        .onDrag { CramDrag.start(group.id, as: CramDrag.group) }
+                        .onDrop(of: [CramDrag.person, CramDrag.group],
+                                delegate: GroupDrop(model: model, target: group.id, dropTarget: $dropTarget))
+                        .contextMenu {
+                            Button("Edit group") { window.sheet = .group(group) }
+                            Button("Delete group", role: .destructive) { window.groupToDelete = group }
+                        }
+                        .accessibilityActions {
+                            Button("Edit group") { window.sheet = .group(group) }
+                            Button("Delete group", role: .destructive) { window.groupToDelete = group }
+                        }
                     }
-                    .accessibilityActions {
-                        Button("Edit group") { window.sheet = .group(group) }
-                        Button("Delete group", role: .destructive) { window.groupToDelete = group }
+                    Button { window.sheet = .group(nil) } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: "plus").frame(width: Metrics.sidebarIcon).accessibilityHidden(true)
+                            Text("New group")
+                        }
+                        .font(.small)
+                        .foregroundStyle(Palette.secondary)
+                        .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+                        .padding(.horizontal, 20)
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
+                    .focusable(false)
                 }
-                Button { window.sheet = .group(nil) } label: {
-                    HStack(spacing: 10) {
-                        Image(systemName: "plus").frame(width: Metrics.sidebarIcon).accessibilityHidden(true)
-                        Text("New group")
-                    }
-                    .font(.small)
-                    .foregroundStyle(Palette.secondary)
-                    .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
-                    .padding(.horizontal, 20)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .focusable(false)
+                .padding(.bottom, 20)
             }
-            .padding(.bottom, 20)
+            .onChange(of: model.filter) { _, filter in proxy.scrollTo(filter, anchor: nil) }
         }
         .frame(width: Metrics.sidebarWidth)
         .frame(maxHeight: .infinity, alignment: .top)
@@ -95,6 +98,7 @@ struct SidebarView: View {
 
     /// Up and down walk the rows; the list follows the new filter at once.
     private func moveFilter(_ amount: Int) {
+        model.search = ""
         let all = filters
         guard let current = all.firstIndex(of: model.filter) else { return }
         let next = max(0, min(all.count - 1, current + amount))
@@ -155,6 +159,7 @@ struct SidebarView: View {
             }
             .contentShape(Rectangle())
         }
+        .id(filter)
         .buttonStyle(.plain)
         .focusable(false)
         .accessibilityLabel(title)

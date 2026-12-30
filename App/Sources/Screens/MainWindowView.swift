@@ -12,7 +12,10 @@ struct MainWindowView: View {
     @Environment(WindowState.self) private var window
     @Environment(\.undoManager) private var undoManager
     @FocusState private var focus: WindowFocus?
-    @State private var selectionBeforeSearch: Person.ID?
+    /// Who was open, and where, when the search began. Nil once someone was chosen from its results.
+    @State private var beforeSearch: (filter: PeopleFilter, selection: Person.ID?)?
+    /// The first result, opened by the search itself.
+    @State private var picked: Person.ID?
 
     private var person: Person? {
         guard let id = model.selection else { return nil }
@@ -23,16 +26,7 @@ struct MainWindowView: View {
         @Bindable var window = window
         HStack(spacing: 0) {
             SidebarView(focus: $focus, keyboardFocus: focus == .sidebar)
-            PeopleColumnView(
-                focus: $focus,
-                // Someone chosen from the results stays open when the search ends.
-                onChoose: { selectionBeforeSearch = nil },
-                onEndSearch: {
-                    guard let remembered = selectionBeforeSearch else { return }
-                    selectionBeforeSearch = nil
-                    model.selection = remembered
-                }
-            )
+            PeopleColumnView(focus: $focus, onChoose: { beforeSearch = nil })
             PersonPageView(person: person, focus: $focus)
         }
         .frame(minWidth: 960, minHeight: 600)
@@ -55,22 +49,23 @@ struct MainWindowView: View {
         }
         .onAppear {
             if let undoManager { model.undoManager = undoManager }
-            window.dropDrafts(of: model.library.allPeople)
+            dropDrafts()
             ensureSelection(selectingPlace: false)
             focus = .list
         }
         .onChange(of: model.filter) { _, _ in ensureSelection(selectingPlace: true) }
         .onChange(of: model.search) { old, new in
-            if old.isEmpty, !new.isEmpty { selectionBeforeSearch = model.selection }
-            ensureSelection(selectingPlace: true)
+            if old.isEmpty, !new.isEmpty { beforeSearch = (model.filter, model.selection) }
+            if new.isEmpty { endSearch() } else { ensureSelection(selectingPlace: true) }
         }
+        .onChange(of: model.today) { _, _ in ensureSelection(selectingPlace: true) }
         .onChange(of: model.noteResults.map(\.id)) { _, _ in ensureSelection(selectingPlace: true) }
         .onChange(of: model.library.people) { _, people in
-            window.dropDrafts(of: model.library.allPeople)
             if let id = model.selection, !people.contains(where: { $0.id == id }) {
                 model.selection = nil
             }
         }
+        .onReceive(NotificationCenter.default.publisher(for: .cramWillQuit)) { _ in dropDrafts() }
         .onChange(of: window.focusRequest) { _, request in
             guard let request else { return }
             focus = request
@@ -84,7 +79,25 @@ struct MainWindowView: View {
         if let id = model.selection, people.contains(where: { $0.id == id }) { return }
         if selectingPlace || model.selection == nil {
             model.selection = people.first?.id
+            picked = model.selection
         }
+    }
+
+    /// Goes back to whoever was open before the search. Someone chosen since then stays open, even
+    /// when they are not in the list behind the search.
+    private func endSearch() {
+        defer { beforeSearch = nil }
+        guard let before = beforeSearch, model.selection == picked else {
+            ensureSelection(selectingPlace: false)
+            return
+        }
+        if before.filter == model.filter { model.selection = before.selection }
+        ensureSelection(selectingPlace: before.filter != model.filter)
+    }
+
+    /// A library that could not be read holds nobody, so then the drafts are left alone.
+    private func dropDrafts() {
+        if !model.isReadOnly { window.dropDrafts(notIn: model.library) }
     }
 }
 
@@ -126,7 +139,11 @@ private struct NoticeBar: View {
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: visible)
         .padding(.bottom, 20)
         .onChange(of: model.notice) { _, new in
-            guard let new, new.showsInWindow else { return }
+            guard let new, new.showsInWindow else {
+                current = nil
+                visible = false
+                return
+            }
             current = new
             visible = true
             AccessibilityNotification.Announcement(new.text).post()

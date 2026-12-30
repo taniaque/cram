@@ -92,7 +92,7 @@ public enum FollowUpParser {
 
     private static func hasRefusalSuffix(_ words: [String]) -> Bool {
         guard let last = words.last else { return false }
-        return ["not", "never", "cannot"].contains(last) || last.hasSuffix("n't") || last.hasSuffix("n’t")
+        return ["not", "never", "cannot", "no"].contains(last) || last.hasSuffix("n't") || last.hasSuffix("n’t")
             || words.suffix(3) == ["no", "need", "to"]
     }
 

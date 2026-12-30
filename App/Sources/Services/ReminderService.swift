@@ -99,8 +99,9 @@ final class ReminderService {
 
     /// Replaces the waiting notifications with a plan for the newest state of the library.
     private func schedule() async {
-        guard let state = wanted, let status else { return }
+        guard let status else { return }
         let delivered = await deliveredNotifications()
+        guard let state = wanted else { return }
         center.removeAllPendingNotificationRequests()
         guard status == .authorized || status == .provisional else {
             let obsolete = ReminderPlanner.deliveredToRemove(
