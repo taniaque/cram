@@ -99,7 +99,8 @@ struct SidebarView: View {
     }
 
     private func moveToPage() {
-        focus = model.filter == .today && model.pageInToday != nil ? .person : .list
+        let pageOpen = model.filter == .today && model.pageInToday.flatMap({ model.library.person($0) }) != nil
+        focus = pageOpen ? .person : .list
     }
 
     private func moveGroup(_ group: PersonGroup, by amount: Int) {
@@ -116,6 +117,8 @@ struct SidebarView: View {
 
     /// Up and down walk the rows; the list follows the new filter at once.
     private func moveFilter(_ amount: Int) {
+        window.beforeSearch = nil
+        window.picked = nil
         model.search = ""
         let all = filters
         guard let current = all.firstIndex(where: isShown) else { return }
@@ -137,6 +140,8 @@ struct SidebarView: View {
     }
 
     private func show(_ filter: PeopleFilter) {
+        window.beforeSearch = nil
+        window.picked = nil
         model.search = ""
         model.filter = filter
         model.pageInToday = nil

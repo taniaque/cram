@@ -39,6 +39,7 @@ private struct GrowingTextView: NSViewRepresentable {
     var ignoredPhrase: String?
     var onEscape: () -> Void
     @Environment(AppModel.self) private var model
+    @Environment(WindowState.self) private var window
 
     func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
 
@@ -69,6 +70,7 @@ private struct GrowingTextView: NSViewRepresentable {
         editor.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
         editor.onFocusChange = { [weak coordinator = context.coordinator] focused in
             coordinator?.parent.isFocused = focused
+            coordinator?.parent.window.focusedNote = focused ? coordinator?.parent.undoKey : nil
         }
         editor.onEscape = { [weak coordinator = context.coordinator] in coordinator?.parent.onEscape() }
 

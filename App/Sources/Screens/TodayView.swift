@@ -17,6 +17,9 @@ struct TodayView: View {
     @State private var lastLine: String?
 
     private var day: DayPlan { model.day }
+    private var partTransition: AnyTransition {
+        reduceMotion ? .opacity : .opacity.animation(.easeOut(duration: 0.3).delay(0.25))
+    }
 
     var body: some View {
         if let id = model.pageInToday, let person = model.library.person(id) {
@@ -41,10 +44,10 @@ struct TodayView: View {
                     } else {
                         sentence
                         WeekStrip(openPage: { openPage($0) })
-                        talkTo
-                        hello
-                        birthdays
-                        inTouchToday
+                        talkTo.transition(partTransition)
+                        hello.transition(partTransition)
+                        birthdays.transition(partTransition)
+                        inTouchToday.transition(partTransition)
                     }
                 }
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.3).delay(0.25),
@@ -76,16 +79,14 @@ struct TodayView: View {
             .onChange(of: model.selection) { _, id in
                 if let id { proxy.scrollTo(waitingLine(id), anchor: nil) }
             }
-            .onChange(of: model.openInToday) { _, id in
-                if id == nil { window.noteFocused = false }
-            }
             .onChange(of: model.leftWaiting) {
-                guard let left = model.leftWaiting, left.wasOpen, focus == .list || focus == .person else { return }
+                guard let left = model.leftWaiting, left.wasOpen, window.focusedNote == left.id else { return }
+                guard focus == .list || focus == .person else { return }
 #if os(macOS)
                 guard NSApp.isActive else { return }
 #endif
-                guard NSApp.keyWindow != nil, !(NSApp.keyWindow?.firstResponder is NSTextView) else { return }
                 window.noteFocused = false
+                window.focusedNote = nil
                 focus = .list
             }
             .onAppear {
@@ -105,11 +106,12 @@ struct TodayView: View {
     private func move(by step: Int) {
         let ids = shownWaiting.map(\.id)
         guard focus == .list, !ids.isEmpty else { return }
+        let left = model.takeLeftWaiting()
         if let current = model.selection.flatMap({ ids.firstIndex(of: $0) }) {
             model.selection = ids[max(0, min(ids.count - 1, current + step))]
             return
         }
-        if let left = model.leftWaiting {
+        if let left {
             let index = step > 0 ? left.index : left.index - 1
             model.selection = ids[max(0, min(ids.count - 1, index))]
         } else {
@@ -126,9 +128,12 @@ struct TodayView: View {
     private func unfold(_ id: Person.ID) {
         withAnimation(folding) { model.openInToday = id }
         window.noteFocused = true
+        window.focusedNote = id
     }
 
     private func fold() {
+        window.noteFocused = false
+        window.focusedNote = nil
         withAnimation(folding) { model.openInToday = nil }
     }
 
@@ -136,6 +141,7 @@ struct TodayView: View {
 
     private func openPage(_ id: Person.ID, from line: String? = nil) {
         window.noteFocused = false
+        window.focusedNote = nil
         lastLine = line
         model.pageInToday = id
     }

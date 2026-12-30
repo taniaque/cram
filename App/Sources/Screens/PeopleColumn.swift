@@ -167,6 +167,7 @@ struct PeopleColumnView: View {
         guard focus == .list, let id = model.selection else { return .ignored }
         choose(id)
         window.noteFocused = true
+        window.focusedNote = id
         return .handled
     }
 

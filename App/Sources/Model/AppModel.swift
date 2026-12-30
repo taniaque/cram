@@ -56,12 +56,20 @@ final class AppModel {
     private(set) var leftWaiting: LeftWaiting?
     /// The person whose line is unfolded on the Today screen.
     var openInToday: Person.ID? {
-        didSet { if let openInToday { selection = openInToday } }
+        didSet {
+            if let openInToday {
+                leftWaiting = nil
+                selection = openInToday
+            }
+        }
     }
     /// The person whose whole page is shown instead of the Today screen.
     var pageInToday: Person.ID? {
         didSet {
-            if let pageInToday { selection = pageInToday }
+            if let pageInToday {
+                leftWaiting = nil
+                selection = pageInToday
+            }
             settleToday()
         }
     }
@@ -486,6 +494,11 @@ final class AppModel {
         }
     }
 
+    func takeLeftWaiting() -> LeftWaiting? {
+        defer { leftWaiting = nil }
+        return leftWaiting
+    }
+
     private func searchChanged() {
         noteSearchGeneration &+= 1
         noteSearchTask?.cancel()
@@ -578,6 +591,9 @@ final class AppModel {
     }
 
     func applicationDidBecomeActive() {
+#if os(macOS)
+        TimeZone.resetSystemTimeZone()
+#endif
         refreshDay()
         Task { [weak self] in
             guard let self, await self.reminderService?.refreshPermission() == true else { return }

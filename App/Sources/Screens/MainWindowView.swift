@@ -57,7 +57,10 @@ struct MainWindowView: View {
             focus = .list
         }
         .onChange(of: model.filter) { _, new in
-            if new != .everyone { window.beforeSearch = nil }
+            if new != .everyone {
+                window.beforeSearch = nil
+                window.picked = nil
+            }
             ensureSelection(selectingPlace: true)
         }
         .onChange(of: model.search) { old, new in
@@ -66,13 +69,15 @@ struct MainWindowView: View {
                     searchFromToday()
                 } else if window.beforeSearch?.filter != .today {
                     window.beforeSearch = WindowState.SearchMemory(filter: model.filter, selection: model.selection)
+                    window.picked = model.selection
                 }
             }
-            if new.isEmpty { endSearch() } else { ensureSelection(selectingPlace: true) }
+            if new.isEmpty { endSearch() } else { ensureSelection(selectingPlace: model.selection == window.picked) }
         }
         .onChange(of: model.today) { _, _ in ensureSelection(selectingPlace: true) }
         .onChange(of: model.noteResults.map(\.id)) { _, _ in
-            ensureSelection(selectingPlace: window.beforeSearch != nil || model.selection == nil)
+            let automatic = window.beforeSearch != nil && model.selection == window.picked
+            ensureSelection(selectingPlace: automatic || model.selection == nil)
         }
         .onChange(of: model.library.people) { _, people in
             if let id = model.selection, !people.contains(where: { $0.id == id }) {
@@ -128,9 +133,13 @@ struct MainWindowView: View {
     /// when they are not in the list behind the search. A search that began on Today ends there
     /// again when nobody was chosen; a chosen person stays open in Everyone.
     private func endSearch() {
-        defer { window.beforeSearch = nil }
-        guard let before = window.beforeSearch, model.selection == window.picked else {
-            ensureSelection(selectingPlace: false)
+        let before = window.beforeSearch
+        let chosen = model.selection
+        let automatic = chosen == window.picked
+        window.beforeSearch = nil
+        window.picked = nil
+        guard let before, automatic else {
+            if chosen == nil { ensureSelection(selectingPlace: false) }
             return
         }
         if before.filter == .today {
