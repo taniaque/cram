@@ -19,7 +19,9 @@ enum FileService {
         let panel = savePanel(title: "Save a Backup", name: Backup.fileName(for: today), types: [backupType])
         guard await panel.begin() == .OK, let url = panel.url else { return nil }
         do {
-            try backup.data().write(to: url, options: .atomic)
+            try await Task.detached(priority: .userInitiated) {
+                try backup.data().write(to: url, options: .atomic)
+            }.value
             restrictToOwner(url)
             return url
         } catch {

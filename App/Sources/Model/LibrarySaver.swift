@@ -7,29 +7,24 @@ actor LibrarySaver {
     private let folder: LibraryFolder
     private let onFailure: @Sendable @MainActor (String) -> Void
     private var pending: [Library.Changes] = []
-    private var writer: Task<Void, Never>?
 
     init(folder: LibraryFolder, onFailure: @escaping @Sendable @MainActor (String) -> Void) {
         self.folder = folder
         self.onFailure = onFailure
     }
 
-    func save(_ changes: Library.Changes) {
+    func save(_ changes: Library.Changes) async {
         guard !changes.isEmpty else { return }
-        pending.append(changes)
-        if writer == nil {
-            writer = Task { await self.writePending() }
-        }
+        // Only neighbours are duplicates; an older batch can legitimately come back later.
+        if pending.last != changes { pending.append(changes) }
+        if let message = writePending() { await onFailure(message) }
     }
 
     /// Used when the app closes, after its last change has been handed to the saver.
-    func finish() async {
-        while let task = writer {
-            await task.value
-        }
-    }
+    /// A failed batch gets one more attempt; the returned words explain a second failure.
+    func finish() -> String? { writePending() }
 
-    private func writePending() async {
+    private func writePending() -> String? {
         while !pending.isEmpty {
             let changes = pending.removeFirst()
             do {
@@ -37,11 +32,9 @@ actor LibrarySaver {
                 for group in changes.groups { try folder.save(group) }
             } catch {
                 pending.insert(changes, at: 0)
-                writer = nil
-                await onFailure("Cram could not save to your library. \(error.localizedDescription) Check that the Cram folder in Application Support is writable. Cram will try again with your next change.")
-                return
+                return "Cram could not save to your library. \(error.localizedDescription) Check that the Cram folder in Application Support is writable."
             }
         }
-        writer = nil
+        return nil
     }
 }

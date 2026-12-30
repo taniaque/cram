@@ -74,7 +74,7 @@ struct MainWindowView: View {
             }
             window.focusRequest = nil
         }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: .cramWillQuit)) { _ in
             window.persistDrafts()
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in

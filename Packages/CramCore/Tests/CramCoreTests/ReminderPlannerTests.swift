@@ -39,6 +39,13 @@ private func person(
     #expect(late.isEmpty)
 }
 
+@Test func chosenHourControlsTheReminderAndTheCutoff() {
+    let people = [person("Amina Okello", followUp: day("2027-01-13"))]
+    let planned = ReminderPlanner.plan(people, today: day("2027-01-13"), currentHour: 8, hour: 17)
+    #expect(planned.map(\.hour) == [17])
+    #expect(ReminderPlanner.plan(people, today: day("2027-01-13"), currentHour: 17, hour: 17).isEmpty)
+}
+
 @Test func earliestFirstAndLimitApplies() {
     var people: [Person] = []
     for offset in 0..<5 {

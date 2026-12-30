@@ -1,4 +1,3 @@
-import AppKit
 import CramCore
 import SwiftUI
 
@@ -58,7 +57,7 @@ struct Brief: View {
             guard let old, old != new, editing == old else { return }
             commit()
         }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: .cramWillQuit)) { _ in
             commit()
         }
     }

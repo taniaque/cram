@@ -9,11 +9,9 @@ final class ReminderService {
     private let onPermission: @Sendable @MainActor (UNAuthorizationStatus) -> Void
     private let delegate: NotificationDelegate
     private var requested = false
-    private var authorised = false
-    private var lastStatus: UNAuthorizationStatus?
-    private var pending: Task<Void, Never>?
-    private var revision = 0
-    private var permissionPending = false
+    private var status: UNAuthorizationStatus?
+    private var wanted: (people: [Person], today: CalendarDay, hour: Int)?
+    private var planning: Task<Void, Never>?
 
     init(
         center: UNUserNotificationCenter = .current(),
@@ -28,61 +26,57 @@ final class ReminderService {
         Task { await self.refreshPermission() }
     }
 
-    func libraryChanged(_ people: [Person], today: CalendarDay) {
-        pending?.cancel()
-        revision += 1
-        let currentRevision = revision
-        if people.contains(where: { $0.followUp != nil }), !requested {
-            permissionPending = true
-        } else if !people.contains(where: { $0.followUp != nil }) {
-            permissionPending = false
+    func libraryChanged(_ people: [Person], today: CalendarDay, enabled: Bool, hour: Int) {
+        guard enabled else {
+            wanted = nil
+            center.removeAllPendingNotificationRequests()
+            return
         }
-        let requestPermission = permissionPending
-        pending = Task { [weak self] in
-            do { try await Task.sleep(for: .seconds(1)) } catch { return }
-            await self?.replaceNotifications(
-                people: people, today: today, requestPermission: requestPermission, revision: currentRevision
-            )
+        wanted = (people, today, hour)
+        // One at a time: a change made while macOS asks for permission is planned after the answer.
+        let previous = planning
+        planning = Task { [weak self] in
+            await previous?.value
+            await self?.askAndSchedule()
         }
     }
 
-    func refreshPermission() async {
-        let settings = await center.notificationSettings()
-        updatePermission(settings.authorizationStatus)
+    /// Used when the app closes. Does not wait for an unanswered permission question.
+    func finish() async {
+        schedule()
+        await refreshPermission()
     }
 
-    private func updatePermission(_ status: UNAuthorizationStatus) {
-        authorised = status == .authorized || status == .provisional
-        guard status != lastStatus else { return }
-        lastStatus = status
-        onPermission(status)
-    }
-
-    private func replaceNotifications(
-        people: [Person], today: CalendarDay, requestPermission: Bool, revision: Int
-    ) async {
-        if requestPermission {
-            permissionPending = false
-            if !requested {
-                requested = true
-                do {
-                    _ = try await center.requestAuthorization(options: [.alert, .sound])
-                } catch {
-                    requested = false
-                    permissionPending = true
-                }
+    private func askAndSchedule() async {
+        guard let wanted else { return }
+        if !requested, wanted.people.contains(where: { $0.followUp != nil }) {
+            requested = true
+            do {
+                _ = try await center.requestAuthorization(options: [.alert, .sound])
+            } catch {
+                requested = false
             }
         }
         await refreshPermission()
-        guard revision == self.revision else { return }
-        let hour = Calendar.current.component(.hour, from: Date())
-        let plan = ReminderPlanner.plan(people, today: today, currentHour: hour)
-        replaceWaitingNotifications(with: plan)
+        schedule()
     }
 
-    private func replaceWaitingNotifications(with plan: [Reminder]) {
+    private func refreshPermission() async {
+        let current = await center.notificationSettings().authorizationStatus
+        guard current != status else { return }
+        status = current
+        onPermission(current)
+    }
+
+    /// Replaces the waiting notifications with a plan for the newest state of the library.
+    private func schedule() {
+        guard let wanted, let status else { return }
         center.removeAllPendingNotificationRequests()
-        guard authorised else { return }
+        guard status == .authorized || status == .provisional else { return }
+        let plan = ReminderPlanner.plan(
+            wanted.people, today: wanted.today,
+            currentHour: Calendar.current.component(.hour, from: Date()), hour: wanted.hour
+        )
         for reminder in plan {
             let content = UNMutableNotificationContent()
             content.title = reminder.title

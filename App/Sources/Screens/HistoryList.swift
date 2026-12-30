@@ -91,6 +91,7 @@ private struct HistoryRow: View {
         .onDisappear {
             if editing { save() }
         }
+        .onReceive(NotificationCenter.default.publisher(for: .cramWillQuit)) { _ in save() }
     }
 
     private func begin() {
@@ -104,7 +105,7 @@ private struct HistoryRow: View {
         editing = false
         textFocused = false
         let value = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !value.isEmpty, var saved = model.library.person(person.id),
+        guard !value.isEmpty, let saved = model.library.person(person.id),
               var current = saved.history.first(where: { $0.id == entry.id }) else { return }
         current.text = value
         model.save(current, person: person.id)
