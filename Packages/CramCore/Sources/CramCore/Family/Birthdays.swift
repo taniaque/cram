@@ -128,6 +128,24 @@ public enum Birthdays {
         return born < day
     }
 
+    /// The member's relation with the page's name in full, as in the reminder body:
+    /// "Amina Okello's child". A name that ends in s gets only the apostrophe.
+    static func memberDetail(_ entry: BirthdayEntry) -> String {
+        guard let member = entry.member else { return "" }
+        let relation = member.relation == .sibling ? "brother or sister" : member.relation.rawValue
+        let name = entry.person.name
+        let apostrophe = name.lowercased().hasSuffix("s") ? "'" : "'s"
+        return "\(name)\(apostrophe) \(relation)"
+    }
+
+    /// "Leo turns 2 today", or "Leo has a birthday today" without a year, as in the reminder title.
+    static func title(_ entry: BirthdayEntry, on day: CalendarDay) -> String {
+        if let age = entry.birthday.turning(on: day) {
+            return "\(entry.name) turns \(age) today"
+        }
+        return "\(entry.name) has a birthday today"
+    }
+
     private static func pair(_ first: Person.ID, _ second: Person.ID) -> [Person.ID] {
         [first, second].sorted { $0.uuidString < $1.uuidString }
     }
