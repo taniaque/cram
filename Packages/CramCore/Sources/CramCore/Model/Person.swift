@@ -50,6 +50,35 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
         self.deleted = deleted
     }
 
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        name = try container.decode(String.self, forKey: .name)
+        role = try container.decodeIfPresent(String.self, forKey: .role) ?? ""
+        organisation = try container.decodeIfPresent(String.self, forKey: .organisation) ?? ""
+        emails = try container.decodeIfPresent([String].self, forKey: .emails) ?? []
+        phones = try container.decodeIfPresent([String].self, forKey: .phones) ?? []
+        linkedIn = try container.decodeIfPresent(String.self, forKey: .linkedIn) ?? ""
+        groupID = try container.decodeIfPresent(UUID.self, forKey: .groupID)
+        tags = try container.decodeIfPresent([String].self, forKey: .tags) ?? []
+        followUp = try container.decodeIfPresent(CalendarDay.self, forKey: .followUp)
+        caresAbout = try container.decodeIfPresent(String.self, forKey: .caresAbout) ?? ""
+        promised = try container.decodeIfPresent(String.self, forKey: .promised) ?? ""
+        let decodedHistory = try container.decodeIfPresent([Interaction].self, forKey: .history) ?? []
+        history = decodedHistory.sorted(by: Interaction.newestFirst)
+        let decodedCreated = try container.decodeIfPresent(Date.self, forKey: .created)
+        let decodedModified = try container.decodeIfPresent(Date.self, forKey: .modified)
+        let fallback = decodedModified ?? decodedCreated ?? Date(timeIntervalSince1970: 0)
+        created = decodedCreated ?? fallback
+        modified = decodedModified ?? fallback
+        deleted = try container.decodeIfPresent(Date.self, forKey: .deleted)
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, name, role, organisation, emails, phones, linkedIn, groupID, tags, followUp
+        case caresAbout, promised, history, created, modified, deleted
+    }
+
     public var initials: String { Initials.from(name) }
 
     /// The name to use in "What happened with Amina?".
@@ -92,6 +121,22 @@ public struct Interaction: Identifiable, Hashable, Codable, Sendable {
         self.created = created
     }
 
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        day = try container.decode(CalendarDay.self, forKey: .day)
+        text = try container.decode(String.self, forKey: .text)
+        kind = try container.decodeIfPresent(String.self, forKey: .kind)
+            .flatMap(InteractionKind.init(rawValue:)) ?? .note
+        kindIsChosen = try container.decodeIfPresent(Bool.self, forKey: .kindIsChosen) ?? false
+        created = try container.decodeIfPresent(Date.self, forKey: .created)
+            ?? Date(timeIntervalSince1970: 0)
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, day, text, kind, kindIsChosen, created
+    }
+
     static func newestFirst(_ a: Interaction, _ b: Interaction) -> Bool {
         (a.day, a.created, a.id.uuidString) > (b.day, b.created, b.id.uuidString)
     }
@@ -120,6 +165,22 @@ public struct PersonGroup: Identifiable, Hashable, Codable, Sendable {
         self.order = order
         self.modified = modified
         self.deleted = deleted
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        name = try container.decode(String.self, forKey: .name)
+        colour = try container.decodeIfPresent(String.self, forKey: .colour)
+            .flatMap(GroupColour.init(rawValue:)) ?? .slate
+        order = try container.decodeIfPresent(Int.self, forKey: .order) ?? 0
+        modified = try container.decodeIfPresent(Date.self, forKey: .modified)
+            ?? Date(timeIntervalSince1970: 0)
+        deleted = try container.decodeIfPresent(Date.self, forKey: .deleted)
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, name, colour, order, modified, deleted
     }
 }
 
