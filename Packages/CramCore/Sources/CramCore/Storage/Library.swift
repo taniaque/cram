@@ -148,7 +148,7 @@ public struct Library: Sendable, Equatable {
     public mutating func log(
         _ text: String, for id: Person.ID, today: CalendarDay,
         followUp: CalendarDay?, kind: InteractionKind, now: Date, kindIsChosen: Bool = false,
-        introduced: [Person.ID] = []
+        introduced: [Person.ID] = [], metThrough: [IntroducedBy] = []
     ) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, var person = peopleByID[id], person.deleted == nil else { return }
@@ -171,6 +171,12 @@ public struct Library: Sendable, Equatable {
             // A date in the note is meant for the person of the page.
             other.followUp = Self.nextFollowUp(other, today: today)
             put(other, now: now)
+        }
+        for told in metThrough where told.introducer.id != told.newcomer.id {
+            guard let introducer = self.person(told.introducer.id), var newcomer = self.person(told.newcomer.id),
+                  newcomer.metThrough == nil else { continue }
+            newcomer.metThrough = PersonLink(personID: introducer.id, name: introducer.name)
+            put(newcomer, now: now)
         }
     }
 

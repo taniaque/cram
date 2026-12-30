@@ -2,6 +2,10 @@ import AppKit
 import CramCore
 import SwiftUI
 
+private enum ExportKind {
+    case people, history, introductions
+}
+
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
 
@@ -59,10 +63,13 @@ struct SettingsView: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         dataRow("Export people", detail: "Save your people as a spreadsheet.") {
-                            export(history: false)
+                            export(.people)
                         }
                         dataRow("Export history", detail: "Save every note as a spreadsheet.") {
-                            export(history: true)
+                            export(.history)
+                        }
+                        dataRow("Export introductions", detail: "Who introduced whom, and when.") {
+                            export(.introductions)
                         }
                         Text("These files are not locked. Anyone who has them can read your notes.")
                             .font(.small)
@@ -157,7 +164,7 @@ struct SettingsView: View {
         }
     }
 
-    private func export(history: Bool) {
+    private func export(_ kind: ExportKind) {
         guard model.canExport() else { return }
         runningJobs += 1
         let people = model.library.people
@@ -165,10 +172,20 @@ struct SettingsView: View {
         Task {
             defer { runningJobs -= 1 }
             do {
-                let url = history ? await FileService.saveHistoryCSV() : await FileService.savePeopleCSV()
+                let url: URL?
+                switch kind {
+                case .people: url = await FileService.savePeopleCSV()
+                case .history: url = await FileService.saveHistoryCSV()
+                case .introductions: url = await FileService.saveIntroductionsCSV()
+                }
                 guard let url else { return }
                 try await Task.detached(priority: .userInitiated) {
-                    let text = history ? CSVExport.history(people) : CSVExport.people(people, groups: groups)
+                    let text: String
+                    switch kind {
+                    case .people: text = CSVExport.people(people, groups: groups)
+                    case .history: text = CSVExport.history(people)
+                    case .introductions: text = CSVExport.introductions(people)
+                    }
                     try Data(text.utf8).write(to: url, options: .atomic)
                 }.value
                 FileService.restrictToOwner(url)

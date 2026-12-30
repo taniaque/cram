@@ -244,7 +244,8 @@ final class AppModel {
     /// `introduced` whom the note introduces: it stands on their pages too.
     @discardableResult
     func log(
-        _ text: String, for id: Person.ID, ignoring phrase: String? = nil, introduced: [Person] = []
+        _ text: String, for id: Person.ID, ignoring phrase: String? = nil, introduced: [Person] = [],
+        metThrough: [IntroducedBy] = []
     ) -> Interaction.ID? {
         guard !isReadOnly else { refuseChange(); return nil }
         let now = Date()
@@ -254,7 +255,8 @@ final class AppModel {
         let leaves = filter == .today && todayPage == nil && openInToday == id
         guard change(.addEntry, { library in
             library.log(
-                note: text, for: id, today: today, ignoreFollowUp: ignore, introduced: introduced.map(\.id), now: now
+                note: text, for: id, today: today, ignoreFollowUp: ignore, introduced: introduced.map(\.id),
+                metThrough: metThrough, now: now
             )
         }) else { return nil }
         // Everywhere else the note box and the quick log confirm a note where it was written.

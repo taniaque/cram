@@ -23,13 +23,13 @@ extension Library {
     public mutating func log(
         note text: String, for id: Person.ID, today: CalendarDay,
         kind: InteractionKind? = nil, ignoreFollowUp: Bool = false, introduced: [Person.ID] = [],
-        now: Date
+        metThrough: [IntroducedBy] = [], now: Date
     ) {
         log(
             text, for: id, today: today,
             followUp: ignoreFollowUp ? nil : FollowUpParser.parse(text, today: today)?.day,
             kind: kind ?? KindDetector.detect(text), now: now, kindIsChosen: kind != nil,
-            introduced: introduced
+            introduced: introduced, metThrough: metThrough
         )
     }
 
