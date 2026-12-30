@@ -45,11 +45,11 @@ struct Brief: View {
                     field("What you promised", text: $promised, field: .promised)
                 } else {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        EditableText(value: promised.isEmpty ? "Add what you promised" : promised,
+                                 empty: promised.isEmpty, strong: !promised.isEmpty) { begin(.promised) }
                         if !promised.isEmpty {
                             PromiseKeepButton(person: person)
                         }
-                        EditableText(value: promised.isEmpty ? "Add what you promised" : promised,
-                                 empty: promised.isEmpty, strong: !promised.isEmpty) { begin(.promised) }
                     }
                 }
             }

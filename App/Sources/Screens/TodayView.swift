@@ -207,13 +207,12 @@ struct TodayView: View {
             part("Birthdays") {
                 ForEach(allBirthdays ? day.birthdays : Array(day.birthdays.prefix(5))) { coming in
                     line(coming.person, id: "birthday \(coming.id)") {
-                        PersonCircle(person: coming.person, size: 34)
+                        PersonCircle(person: coming.person, size: 34).padding(.trailing, 5)
                         (Text(coming.text).foregroundStyle(Palette.ink)
                             + Text("  \(coming.detail)").foregroundStyle(Palette.secondary))
                             .multilineTextAlignment(.leading).lineLimit(2)
                         Spacer(minLength: 8)
-                        Text(coming.when).foregroundStyle(Palette.secondary)
-                            .frame(width: 160, alignment: .trailing)
+                        Text(coming.when).foregroundStyle(Palette.secondary).lineLimit(1).layoutPriority(1)
                     }
                 }
                 showAll(day.birthdays.count, over: 5, $allBirthdays)
@@ -232,7 +231,8 @@ struct TodayView: View {
                         .accessibilityLabel("Show others worth a hello")
                 }
             }) {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 190), spacing: 30)], spacing: 30) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 190), spacing: 30, alignment: .topLeading)],
+                          spacing: 30) {
                     ForEach(shown) { hello in
                         PersonCardButton(person: hello.person, openProfile: { openPage(hello.person.id, from: "hello") }) {
                             VStack(alignment: .leading, spacing: 3) {
@@ -245,7 +245,7 @@ struct TodayView: View {
                                         .multilineTextAlignment(.leading).lineLimit(4)
                                 }
                             }
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                            .frame(maxWidth: .infinity, alignment: .topLeading)
                             .contentShape(Rectangle())
                         }
                         .modifier(HoverSurface(outside: 10))
@@ -261,11 +261,11 @@ struct TodayView: View {
         if !day.inTouch.isEmpty {
             part("In touch today") {
                 ForEach(day.inTouch) { touched in
-                    line(touched.person, id: "in touch \(touched.person.id)", alignment: .center) {
+                    line(touched.person, id: "in touch \(touched.person.id)") {
                         PersonCircle(person: touched.person, size: 34).padding(.trailing, 5)
                         Text(touched.person.name).foregroundStyle(Palette.ink).lineLimit(1).layoutPriority(1)
-                        if touched.entry.text.trimmingCharacters(in: .whitespacesAndNewlines) != "Got in touch." {
-                            Text(touched.entry.text).foregroundStyle(Palette.secondary).lineLimit(1)
+                        if !touched.text.isEmpty {
+                            Text(touched.text).foregroundStyle(Palette.secondary).lineLimit(1)
                         }
                         Spacer(minLength: 8)
                         if let next = touched.next {
@@ -282,8 +282,7 @@ struct TodayView: View {
     // MARK: What the parts share
 
     private func part<Trailing: View, Content: View>(
-        _ title: String, @ViewBuilder trailing: () -> Trailing,
-        @ViewBuilder content: () -> Content
+        _ title: String, @ViewBuilder trailing: () -> Trailing, @ViewBuilder content: () -> Content
     ) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
@@ -298,18 +297,16 @@ struct TodayView: View {
         .padding(.top, 36)
     }
 
-    private func part<Content: View>(
-        _ title: String, @ViewBuilder content: () -> Content
-    ) -> some View {
-        part(title, trailing: { EmptyView() }, content: content)    }
+    private func part<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        part(title, trailing: { EmptyView() }, content: content)
+    }
 
     /// One line that shows a person's card when clicked.
     private func line<Content: View>(
-        _ person: Person, id: String, alignment: VerticalAlignment = .firstTextBaseline,
-        @ViewBuilder content: @escaping () -> Content
+        _ person: Person, id: String, @ViewBuilder content: @escaping () -> Content
     ) -> some View {
         PersonCardButton(person: person, openProfile: { openPage(person.id, from: id) }) {
-            HStack(alignment: alignment, spacing: 9) { content() }
+            HStack(spacing: 9) { content() }
                 .font(.bodyText)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.vertical, 8)
@@ -384,7 +381,7 @@ private struct WaitingLine: View {
                     Button("Open full profile", action: openPage)
                         .buttonStyle(.plain).font(.small).foregroundStyle(Palette.action)
                 }
-                .padding(.leading, 58).padding(.bottom, 18)
+                .padding(.leading, 72).padding(.bottom, 18)
                 .transition(.opacity)
             }
         }
@@ -395,29 +392,31 @@ private struct WaitingLine: View {
     }
 
     private var summary: some View {
-        HStack(alignment: .center, spacing: 16) {
-            PersonCircle(person: person, size: 56)
-            VStack(alignment: .leading, spacing: 4) {
-                PersonName(person: person)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(label)
-                    .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
-                    .accessibilityHint(open ? "Closes the note" : "Opens a note")
-                    .accessibilityAction(.default, toggle)
-                    .personRowActions(person)
-                if let birthday = waiting.birthday {
-                    BirthdayWords(words: birthday)
+        HStack(spacing: 16) {
+            HStack(alignment: .top, spacing: 16) {
+                PersonCircle(person: person, size: 56)
+                VStack(alignment: .leading, spacing: 4) {
+                    PersonName(person: person)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(label)
+                        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+                        .accessibilityHint(open ? "Closes the note" : "Opens a note")
+                        .accessibilityAction(.default, toggle)
+                        .personRowActions(person)
+                    if let birthday = waiting.birthday {
+                        BirthdayWords(words: birthday)
+                    }
+                    if let last = waiting.last, !last.text.isEmpty {
+                        Text(last.text).font(.bodyText).foregroundStyle(Palette.ink)
+                            .multilineTextAlignment(.leading).lineLimit(2)
+                    }
+                    if !context.isEmpty {
+                        Text(context).font(.small).foregroundStyle(Palette.secondary)
+                            .multilineTextAlignment(.leading).lineLimit(2)
+                    }
                 }
-                if let last = waiting.last, !last.text.isEmpty {
-                    Text(last.text).font(.bodyText).foregroundStyle(Palette.ink)
-                        .multilineTextAlignment(.leading).lineLimit(2)
-                }
-                if !context.isEmpty {
-                    Text(context).font(.small).foregroundStyle(Palette.secondary)
-                        .multilineTextAlignment(.leading).lineLimit(2)
-                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
             GotInTouchButton(person: person)
         }
         .padding(.vertical, 18)
@@ -473,6 +472,7 @@ private struct GotInTouchButton: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let person: Person
+    @State private var hovering = false
     @State private var touched = false
 
     var body: some View {
@@ -481,20 +481,22 @@ private struct GotInTouchButton: View {
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(touched ? .white : Palette.doneText)
                 .frame(width: 112, height: 34)
-                .background { if touched { Capsule().fill(Palette.done) } }
-                .overlay { Capsule().strokeBorder(Palette.done, lineWidth: 1) }
+                .background {
+                    Capsule().fill(touched ? Palette.done : Color.clear)
+                    Capsule().strokeBorder(hovering || touched ? Palette.done : Palette.line, lineWidth: 1)
+                }
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .disabled(model.isReadOnly)
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.45), value: touched)
+        .onHover { hovering = $0 }
         .accessibilityLabel("Got in touch with \(person.name)")
         .help("Got in touch")
     }
 
     private func touch() {
         guard !touched else { return }
-        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.45)) { touched = true }
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) { touched = true }
         // Not tied to this view, so the person is logged even when the line has left by then.
         Task { [model, id = person.id] in
             try? await Task.sleep(for: .milliseconds(reduceMotion ? 200 : 450))

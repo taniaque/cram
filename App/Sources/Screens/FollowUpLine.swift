@@ -78,16 +78,11 @@ struct PromiseKeepButton: View {
     let person: Person
 
     var body: some View {
-        Button("Kept") {
-            let promise = person.promised
-            Task { model.keepPromise(promise, for: person.id) }
-        }
-        .buttonStyle(.plain)
-        .font(.small)
-        .foregroundStyle(Palette.action)
-        .disabled(model.isReadOnly)
-        .accessibilityLabel("Kept")
-        .accessibilityHint(person.promised)
+        Button("Kept") { model.keepPromise(person.promised, for: person.id) }
+            .buttonStyle(.plain).font(.small).foregroundStyle(Palette.action)
+            .disabled(model.isReadOnly)
+            .accessibilityHint(person.promised)
+            .help("You kept this promise")
     }
 }
 

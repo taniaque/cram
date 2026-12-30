@@ -1,11 +1,14 @@
 import Foundation
 
-/// The rules behind the Today screen: who to talk to today, the week ahead, open promises,
-/// coming birthdays, a reason to write, and what was already done today.
+/// The rules behind the Today screen: who to talk to today, the week ahead,
+/// coming birthdays, a reason to write, and who you were in touch with today.
 public struct DayPlan: Sendable {
     public struct Waiting: Identifiable, Equatable, Sendable {
         public struct Last: Equatable, Sendable {
+            /// The newest words that say something. When later entries say nothing, they carry their
+            /// own day: "3 Sep: Lunch". Empty when no entry says anything.
             public let text: String
+            /// DueText.ago of the newest entry.
             public let ago: String
 
             public init(text: String, ago: String) {
@@ -15,7 +18,7 @@ public struct DayPlan: Sendable {
         }
 
         public let person: Person
-        /// The newest words worth showing, and when anything was last written.
+        /// What was last talked about and how long ago. Nil without history.
         public let last: Last?
         /// DueText.short words when the follow-up is late, nil when due today or here for a birthday only.
         public let late: String?
@@ -86,6 +89,8 @@ public struct DayPlan: Sendable {
     public struct InTouch: Identifiable, Equatable, Sendable {
         public let person: Person
         public let entry: Interaction
+        /// What was written, on one line. Empty when the entry says nothing.
+        public var text: String { DayPlan.saysNothing(entry) ? "" : DayPlan.oneLine(entry.text) }
         /// "Next 13 Jan" from DueText.date, nil without a follow-up.
         public let next: String?
 
@@ -129,10 +134,12 @@ public struct DayPlan: Sendable {
                 late = nil
             }
             let birthday = entries.isEmpty ? nil : Self.birthdayWords(entries, today: today)
-            let last = person.history.first.map { entry in
-                Waiting.Last(
-                    text: person.history.first(where: { !Self.saysNothing($0) }).map { Self.oneLine($0.text) } ?? "",
-                    ago: DueText.ago(entry.day, today: today))
+            let last = person.history.first.map { newest in
+                let words = person.history.first { !Self.saysNothing($0) }.map { entry in
+                    let text = Self.oneLine(entry.text)
+                    return entry.day == newest.day ? text : "\(DueText.date(entry.day, today: today)): \(text)"
+                }
+                return Waiting.Last(text: words ?? "", ago: DueText.ago(newest.day, today: today))
             }
             waiting.append(Waiting(person: person, last: last, late: late, birthday: birthday))
         }
@@ -221,8 +228,9 @@ public struct DayPlan: Sendable {
                 return Self.byName(a.person, b.person)
             }
             for item in yearAgo {
-                hellos.append(Hello(person: item.person, when: DueText.ago(item.entry.day, today: today),
-                                    text: Self.oneLine(item.entry.text)))
+                // Not DueText.ago, which would still say "11 months ago" three days before the date.
+                let when = item.years == 1 ? "A year ago" : "\(item.years) years ago"
+                hellos.append(Hello(person: item.person, when: when, text: Self.oneLine(item.entry.text)))
             }
             // The silent longest, at most twenty, starting at another one each day.
             let yearAgoIDs = Set(yearAgo.map(\.person.id))

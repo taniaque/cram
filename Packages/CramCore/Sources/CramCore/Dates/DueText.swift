@@ -11,22 +11,11 @@ public enum DueText {
         if days == 1 { return "Yesterday" }
         if days < 14 { return "\(days) days ago" }
         if days < 60 { return "\(days / 7) weeks ago" }
-        let months = self.months(from: day, to: today)
-        if months < 12 { return "\(max(2, months)) months ago" }
-        let years = self.years(from: day, to: today)
-        return years == 1 ? "A year ago" : "\(years) years ago"
-    }
-
-    private static func months(from day: CalendarDay, to today: CalendarDay) -> Int {
         var months = (today.year - day.year) * 12 + today.month - day.month
-        if today.adding(months: -months) > day { months -= 1 }
-        return months
-    }
-
-    private static func years(from day: CalendarDay, to today: CalendarDay) -> Int {
-        var years = today.year - day.year
-        if today.adding(months: -12 * years) > day { years -= 1 }
-        return max(1, years)
+        // The last month only counts once it is over.
+        if today.adding(months: -months) < day { months -= 1 }
+        if months < 12 { return "\(max(2, months)) months ago" }
+        return months < 24 ? "A year ago" : "\(months / 12) years ago"
     }
 
     public static func short(_ due: CalendarDay, today: CalendarDay) -> String {

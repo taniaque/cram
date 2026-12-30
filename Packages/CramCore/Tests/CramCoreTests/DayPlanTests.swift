@@ -60,13 +60,13 @@ extension DayPlan.Hello {
     #expect(plan.week[0].weekday == "Today")
 }
 
-@Test func waitingShowsTheNewestWordsAndTheNewestDate() {
+@Test func waitingShowsTheNewestWordsWithTheirOwnDayWhenLaterEntriesSayNothing() {
     let plan = DayPlan(people: [person("Amina", followUp: today, history: [
         entry("Got in touch.\r\n", on: "2027-01-09"),
         entry("Lunch\r\nat the market", on: "2027-01-02"),
         entry("First met", on: "2025-11-10"),
     ])], today: today)
-    #expect(plan.waiting[0].last?.text == "Lunch at the market")
+    #expect(plan.waiting[0].last?.text == "2 Jan: Lunch at the market")
     #expect(plan.waiting[0].last?.ago == "Yesterday")
 }
 
@@ -78,8 +78,8 @@ extension DayPlan.Hello {
     ], today: today)
     #expect(plan.waiting.first { $0.person.name == "Empty" }?.last == nil)
     #expect(plan.waiting.first { $0.person.name == "Silent" }?.last?.text == "")
-    #expect(plan.waiting.first { $0.person.name == "Silent" }?.last?.ago == "2 months ago")
-    #expect(plan.waiting.first { $0.person.name == "Future" }?.last?.ago == "Today")
+    #expect(plan.waiting.first { $0.person.name == "Silent" }?.last?.ago == "5 weeks ago")
+    #expect(plan.waiting.first { $0.person.name == "Future" }?.last == .init(text: "Later", ago: "Today"))
 }
 
 @Test func someoneLateWithABirthdayKeepsBothWords() {
@@ -99,7 +99,7 @@ extension DayPlan.Hello {
     let plan = DayPlan(people: [logged, other], today: today)
     #expect(plan.waiting.isEmpty)
     #expect(plan.inTouch.map(\.person.name) == ["Logged Lea", "Other Omar"])
-    #expect(plan.summary == "You were in touch with 2 people today.")
+    #expect(plan.summary == "You were in touch with two people today.")
 }
 
 @Test func aMemberBirthdayAloneMakesTheWholeSentence() {
@@ -227,7 +227,7 @@ extension DayPlan.Hello {
         "2 years ago: Exactly two years",
         "A year ago: Coffee then",
         "A year ago: One year",
-        "A year ago: ",
+        "A year ago",
     ])
     #expect(plan.hellos.map(\.id) == plan.hellos.map(\.person.id))
 }
@@ -256,7 +256,7 @@ extension DayPlan.Hello {
         person("Three", followUp: today), silent,
     ], today: today)
     #expect(three.waiting.count == 3)
-    #expect(three.hellos.map(\.reason) == ["2 months ago: Long ago"])
+    #expect(three.hellos.map(\.reason) == ["4 months ago: Long ago"])
     let four = DayPlan(people: [
         person("One", followUp: today), person("Two", followUp: today),
         person("Three", followUp: today), person("Four", followUp: today), silent,
@@ -304,11 +304,11 @@ extension DayPlan.Hello {
     let c = person("C C", history: [entry("Yesterday", on: "2027-01-09")])
     let plan = DayPlan(people: [a, b, c], today: today)
     #expect(plan.inTouch.map(\.person.name) == ["A A", "B B"])
-    #expect(plan.inTouch[0].entry.text == "Newer")
+    #expect(plan.inTouch[0].text == "Newer")
     #expect(plan.inTouch[0].next == "Next 13 Jan")
     #expect(plan.inTouch[1].next == nil)
     #expect(plan.inTouch.map(\.id) == plan.inTouch.map(\.person.id))
-    #expect(plan.summary == "You were in touch with 2 people today.")
+    #expect(plan.summary == "You were in touch with two people today.")
 }
 
 // MARK: Summary
