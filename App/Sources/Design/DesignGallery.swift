@@ -4,20 +4,27 @@ import SwiftUI
 /// Every shared building block in one 900 x 760 view, for checking in screenshots. Made-up people only.
 struct DesignGallery: View {
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 28) {
-                section("Palette") { paletteSwatches }
-                section("Group dots") { groupDots }
-                section("Type") { typeSamplesView }
-                section("People") { peopleCircles }
-                section("Sidebar icons") { sidebarIcons }
-                section("Interaction kinds") { kindIcons }
-                section("Buttons") { buttons }
+        VStack(alignment: .leading, spacing: 20) {
+            HStack(alignment: .top, spacing: 24) {
+                VStack(alignment: .leading, spacing: 20) {
+                    section("Palette") { paletteSwatches }
+                    section("Type") { typeSamplesView }
+                    section("Metrics") { metricsView }
+                }
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+
+                VStack(alignment: .leading, spacing: 20) {
+                    section("Group dots and fills") { groupDots }
+                    section("People") { peopleCircles }
+                    section("Sidebar icons") { sidebarIcons }
+                    section("Interaction kinds") { kindIcons }
+                }
+                .frame(maxWidth: .infinity, alignment: .topLeading)
             }
-            .padding(30)
-            .frame(width: 900)
+            section("Buttons") { buttons }
         }
-        .frame(width: 900, height: 760)
+        .padding(30)
+        .frame(width: 900, height: 760, alignment: .topLeading)
         .background(Palette.background)
     }
 
@@ -39,24 +46,27 @@ struct DesignGallery: View {
     ]
 
     private var paletteSwatches: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 100))], spacing: 12) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 5), spacing: 8) {
             ForEach(swatches, id: \.0) { name, colour in
-                VStack(alignment: .leading, spacing: 4) {
-                    RoundedRectangle(cornerRadius: 8)
+                VStack(alignment: .leading, spacing: 2) {
+                    RoundedRectangle(cornerRadius: 6)
                         .fill(colour)
-                        .frame(width: 100, height: 42)
-                        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Palette.line))
+                        .frame(height: 30)
+                        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Palette.line))
                     Text(name).font(.tiny).foregroundStyle(Palette.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                 }
             }
         }
     }
 
     private var groupDots: some View {
-        HStack(spacing: 18) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 2), spacing: 6) {
             ForEach(GroupColour.allCases, id: \.self) { colour in
-                VStack(spacing: 4) {
+                HStack(spacing: 6) {
                     Circle().fill(colour.dot).frame(width: 14, height: 14)
+                    Circle().fill(colour.fill).frame(width: 14, height: 14)
                     Text(colour.title).font(.tiny).foregroundStyle(Palette.secondary)
                 }
             }
@@ -70,11 +80,33 @@ struct DesignGallery: View {
     ]
 
     private var typeSamplesView: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 2), spacing: 2) {
             ForEach(typeSamples, id: \.0) { name, font in
-                HStack(alignment: .firstTextBaseline, spacing: 14) {
-                    Text("Amina Okello").font(font).foregroundStyle(Palette.ink)
+                HStack(spacing: 6) {
                     Text(name).font(.tiny).foregroundStyle(Palette.secondary)
+                        .frame(width: 76, alignment: .leading)
+                    Text("Amina Okello").font(font).foregroundStyle(Palette.ink)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+            }
+        }
+    }
+
+    private let metricSamples: [(String, String)] = [
+        ("sidebarWidth", "\(Metrics.sidebarWidth)"), ("listWidth", "\(Metrics.listWidth)"),
+        ("readingWidth", "\(Metrics.readingWidth)"), ("rowRadius", "\(Metrics.rowRadius)"),
+        ("fieldRadius", "\(Metrics.fieldRadius)"), ("buttonRadius", "\(Metrics.buttonRadius)"),
+        ("cardRadius", "\(Metrics.cardRadius)"), ("circles", "\(Int(Metrics.circleSmall)) / \(Int(Metrics.circleLarge))"),
+    ]
+
+    private var metricsView: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 2), spacing: 4) {
+            ForEach(metricSamples, id: \.0) { name, value in
+                HStack {
+                    Text(name).font(.tiny).foregroundStyle(Palette.secondary)
+                    Spacer()
+                    Text(value).font(.tiny).foregroundStyle(Palette.ink)
                 }
             }
         }
@@ -89,7 +121,7 @@ struct DesignGallery: View {
 
     private var peopleCircles: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 22) {
+            HStack(spacing: 12) {
                 ForEach(people, id: \.0) { name, colour in
                     VStack(spacing: 6) {
                         PersonCircle(initials: Initials.from(name), colour: colour, size: Metrics.circleLarge)
@@ -97,7 +129,7 @@ struct DesignGallery: View {
                     }
                 }
             }
-            HStack(spacing: 22) {
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 14) {
                 ForEach(people, id: \.0) { name, colour in
                     HStack(spacing: 8) {
                         PersonCircle(initials: Initials.from(name), colour: colour, size: Metrics.circleSmall)
@@ -127,11 +159,13 @@ struct DesignGallery: View {
     }
 
     private var kindIcons: some View {
-        HStack(spacing: 26) {
+        HStack(spacing: 8) {
             ForEach(InteractionKind.allCases, id: \.self) { kind in
                 VStack(spacing: 4) {
                     KindIcon(kind: kind)
                     Text(kind.title).font(.tiny).foregroundStyle(Palette.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                 }
             }
         }

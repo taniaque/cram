@@ -19,6 +19,11 @@ enum Palette {
     static let amber = lightDark("amber", light: 0xD98A00, dark: 0xFFC53D)
     static let rose = lightDark("rose", light: 0xE0365E, dark: 0xFF6B8B)
     static let people = lightDark("people", light: 0x3B7BF6, dark: 0x6F9DFF)
+    static let call = flat(0x2563EB)
+    static let meal = flat(0xB45F06)
+    static let email = flat(0x6D4AE0)
+    static let meeting = flat(0x0B7F72)
+    static let note = flat(0x5B6479)
 }
 
 extension GroupColour {
@@ -53,7 +58,7 @@ extension GroupColour {
     var title: String { rawValue.capitalized }
 }
 
-private func nsHex(_ value: Int) -> NSColor {
+private nonisolated func nsHex(_ value: Int) -> NSColor {
     NSColor(srgbRed: CGFloat((value >> 16) & 0xFF) / 255,
              green: CGFloat((value >> 8) & 0xFF) / 255,
              blue: CGFloat(value & 0xFF) / 255,

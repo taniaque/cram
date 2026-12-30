@@ -36,11 +36,11 @@ extension InteractionKind {
     /// The kind's colour, always behind a white icon, in both modes.
     var colour: Color {
         switch self {
-        case .call: return rgb(0x2563EB)
-        case .meal: return rgb(0xB45F06)
-        case .email: return rgb(0x6D4AE0)
-        case .meeting: return rgb(0x0B7F72)
-        case .note: return rgb(0x5B6479)
+        case .call: return Palette.call
+        case .meal: return Palette.meal
+        case .email: return Palette.email
+        case .meeting: return Palette.meeting
+        case .note: return Palette.note
         }
     }
 
@@ -67,10 +67,4 @@ struct KindIcon: View {
             .background(kind.colour, in: .circle)
             .accessibilityLabel(kind.title)
     }
-}
-
-private func rgb(_ value: Int) -> Color {
-    Color(red: CGFloat((value >> 16) & 0xFF) / 255,
-          green: CGFloat((value >> 8) & 0xFF) / 255,
-          blue: CGFloat(value & 0xFF) / 255)
 }
