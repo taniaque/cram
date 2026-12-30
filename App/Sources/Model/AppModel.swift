@@ -307,7 +307,7 @@ final class AppModel {
 
     private func remember(_ action: Change, before: Library) {
         guard let undoManager else { return }
-        let ownsGroup = undoManager.groupingLevel == 0
+        let ownsGroup = undoManager.groupingLevel == 0 && !undoManager.isUndoing && !undoManager.isRedoing
         if ownsGroup { undoManager.beginUndoGrouping() }
         undoManager.registerUndo(withTarget: self) { [weak self] _ in
             guard let self else { return }
