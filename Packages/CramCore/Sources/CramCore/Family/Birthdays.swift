@@ -54,19 +54,23 @@ public enum Birthdays {
         }
         // The same baby on both partners' pages counts once, under the name that sorts first.
         var unique: [BirthdayEntry] = []
-        var positions: [Birthday: [Int]] = [:]
         for entry in members {
-            let twin = positions[entry.birthday, default: []].first { position in
+            let twin = unique.indices.first { position in
                 let other = unique[position]
-                return Text.folded(other.name) == Text.folded(entry.name)
-                    && partners(other.person.id, entry.person.id)
+                guard !entry.name.isEmpty, Text.folded(other.name) == Text.folded(entry.name),
+                      partners(other.person.id, entry.person.id)
+                else { return false }
+                return Self.compatible(other.birthday, entry.birthday)
             }
             if let twin {
-                if Text.compare(entry.person.name, unique[twin].person.name) == .orderedAscending {
+                let current = unique[twin]
+                if current.birthday.year == nil && entry.birthday.year != nil {
+                    unique[twin] = entry
+                } else if current.birthday.year == entry.birthday.year,
+                          Text.compare(entry.person.name, current.person.name) == .orderedAscending {
                     unique[twin] = entry
                 }
             } else {
-                positions[entry.birthday, default: []].append(unique.count)
                 unique.append(entry)
             }
         }
@@ -144,6 +148,12 @@ public enum Birthdays {
             return "\(entry.name) turns \(age) today"
         }
         return "\(entry.name) has a birthday today"
+    }
+
+    /// A missing year contradicts nothing; a different day or a different known year does.
+    private static func compatible(_ first: Birthday, _ second: Birthday) -> Bool {
+        guard first.month == second.month, first.day == second.day else { return false }
+        return first.year == nil || second.year == nil || first.year == second.year
     }
 
     private static func pair(_ first: Person.ID, _ second: Person.ID) -> [Person.ID] {
