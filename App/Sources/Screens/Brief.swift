@@ -3,6 +3,7 @@ import SwiftUI
 
 struct Brief: View {
     @Environment(AppModel.self) private var model
+    @Environment(WindowState.self) private var window
     let person: Person
     @State private var caresAbout = ""
     @State private var promised = ""
@@ -51,6 +52,13 @@ struct Brief: View {
                         }
                         EditableText(value: promised.isEmpty ? "Add what you promised" : promised,
                                  empty: promised.isEmpty, strong: !promised.isEmpty) { begin(.promised) }
+                    }
+                }
+            }
+            if let birthday = person.birthday {
+                row("Birthday") {
+                    EditableText(value: Birthdays.line(birthday, today: model.today)) {
+                        window.sheet = .person(person)
                     }
                 }
             }

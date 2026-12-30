@@ -19,7 +19,7 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 32) {
                     VStack(alignment: .leading, spacing: 14) {
                         Text("Reminders").font(.sectionTitle)
-                        Toggle("Follow-up reminders", isOn: $model.remindersEnabled)
+                        Toggle("Reminders for follow-ups and birthdays", isOn: $model.remindersEnabled)
                             .toggleStyle(.switch)
                             .tint(Palette.done)
                         HStack {

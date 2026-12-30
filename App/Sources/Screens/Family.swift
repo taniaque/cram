@@ -143,14 +143,17 @@ struct FamilyEditor: View {
         self.entry = entry
         self.onClose = onClose
         let member = entry?.member
+        // A linked contact has their own page, so the fields start empty: their birthday and note
+        // must not appear on someone else when the link is dropped.
+        let linked = entry?.person != nil
         // A linked contact gives today's name in the field.
         _name = State(initialValue: entry?.name ?? "")
         _linkedID = State(initialValue: entry?.person?.id)
         _relation = State(initialValue: entry?.relation ?? .child)
-        _day = State(initialValue: member?.birthday.map { String($0.day) } ?? "")
-        _month = State(initialValue: member?.birthday?.month ?? 0)
-        _year = State(initialValue: member?.birthday?.year.map { String($0) } ?? "")
-        _note = State(initialValue: member?.note ?? "")
+        _day = State(initialValue: linked ? "" : member?.birthday.map { String($0.day) } ?? "")
+        _month = State(initialValue: linked ? 0 : member?.birthday?.month ?? 0)
+        _year = State(initialValue: linked ? "" : member?.birthday?.year.map { String($0) } ?? "")
+        _note = State(initialValue: linked ? "" : member?.note ?? "")
     }
 
     /// True when the record belongs to the other person, as Jonas on Sofie's page.
@@ -171,7 +174,10 @@ struct FamilyEditor: View {
             }
             relationMenu
             if linkedID == nil {
-                birthdayFields
+                BirthdayField(day: $day, month: $month, year: $year, onSubmit: submit)
+                    .onChange(of: day) { _, _ in impossibleDate = false }
+                    .onChange(of: month) { _, _ in impossibleDate = false }
+                    .onChange(of: year) { _, _ in impossibleDate = false }
                 if impossibleDate {
                     Text("That day does not exist.").font(.small).foregroundStyle(Palette.late)
                 }
@@ -306,7 +312,98 @@ struct FamilyEditor: View {
         }
     }
 
-    private var birthdayFields: some View {
+    private func choose(_ candidate: Person) {
+        name = candidate.name
+        linkedID = candidate.id
+        // A contact has their own page, so the birthday and note disappear.
+        day = ""
+        month = 0
+        year = ""
+        note = ""
+        highlighted = -1
+    }
+
+    /// Once the editor has closed, a late Return must not save again.
+    private func close() {
+        guard !closed else { return }
+        closed = true
+        onClose()
+    }
+
+    private func save() {
+        guard !closed else { return }
+        if let entry, foreign {
+            // Only the relation changes, stored the other way round in the owner's record.
+            guard var record = model.library.person(entry.owner) else { close(); return }
+            if let index = record.family.firstIndex(where: { $0.id == entry.id }) {
+                record.family[index].relation = relation.inverse
+            }
+            if model.save(record) { close() }
+            return
+        }
+        let cleanName = name.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        guard !cleanName.isEmpty else { return }
+        let typed = BirthdayField.read(day: day, month: month, year: year, today: model.today)
+        guard typed.exists else {
+            impossibleDate = true
+            return
+        }
+        // A linked contact has their own page, so no birthday or note is kept on the member.
+        let linked = linkedID != nil
+        // The link to a deleted contact stays, because undo can bring them back.
+        let deletedLink = cleanName == entry?.name ? entry?.member.personID : nil
+        guard var record = model.library.person(entry?.owner ?? page.id) else { close(); return }
+        let updated = FamilyMember(
+            id: entry?.member.id ?? UUID(), relation: relation, personID: linkedID ?? deletedLink, name: cleanName,
+            birthday: linked ? nil : typed.birthday,
+            note: linked ? "" : note.replacingOccurrences(of: "\r\n", with: "\n")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+        )
+        if let entry, let index = record.family.firstIndex(where: { $0.id == entry.id }) {
+            record.family[index] = updated
+        } else {
+            record.family.append(updated)
+        }
+        if model.save(record) { close() }
+    }
+
+    private func remove() {
+        guard let entry else { close(); return }
+        guard var record = model.library.person(entry.owner) else { close(); return }
+        record.family.removeAll { $0.id == entry.id }
+        if model.save(record) { close() }
+    }
+
+    private func folded(_ text: String) -> String {
+        text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
+            .lowercased()
+    }
+}
+
+/// The three small fields for a birthday: day, month menu and year. Empty means unknown. Used by the
+/// family editor and the person editor.
+struct BirthdayField: View {
+    /// What the fields say. `exists` is false for half a date and for a day that never comes.
+    static func read(
+        day: String, month: Int, year: String, today: CalendarDay
+    ) -> (birthday: Birthday?, exists: Bool) {
+        let day = day.trimmingCharacters(in: .whitespacesAndNewlines)
+        let year = year.trimmingCharacters(in: .whitespacesAndNewlines)
+        if day.isEmpty, month == 0, year.isEmpty { return (nil, true) }
+        let number = Int(year)
+        // "25" is not a year.
+        let yearCounts = number.map { (1850...(today.year + 1)).contains($0) } ?? year.isEmpty
+        guard yearCounts, let day = Int(day),
+              let birthday = Birthday(day: day, month: month, year: number) else { return (nil, false) }
+        return (birthday, true)
+    }
+
+    @Binding var day: String
+    @Binding var month: Int
+    @Binding var year: String
+    let onSubmit: () -> Void
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Birthday").font(.small).foregroundStyle(Palette.secondary)
             HStack(spacing: 10) {
@@ -314,9 +411,6 @@ struct FamilyEditor: View {
                 monthMenu
                 smallField("Year", text: $year, placeholder: "Year")
             }
-            .onChange(of: day) { _, _ in impossibleDate = false }
-            .onChange(of: month) { _, _ in impossibleDate = false }
-            .onChange(of: year) { _, _ in impossibleDate = false }
             .padding(.bottom, 5)
             .overlay(alignment: .bottom) { Rectangle().fill(Palette.line).frame(height: 1) }
         }
@@ -329,7 +423,7 @@ struct FamilyEditor: View {
             .foregroundStyle(Palette.ink)
             .frame(width: 62)
             .accessibilityLabel(label)
-            .onSubmit { submit() }
+            .onSubmit { onSubmit() }
     }
 
     private var monthMenu: some View {
@@ -364,80 +458,4 @@ struct FamilyEditor: View {
         calendar.locale = Locale(identifier: "en_GB")
         return calendar.monthSymbols
     }()
-
-    private func choose(_ candidate: Person) {
-        name = candidate.name
-        linkedID = candidate.id
-        // A contact has their own page, so the birthday and note disappear.
-        day = ""
-        month = 0
-        year = ""
-        note = ""
-        highlighted = -1
-    }
-
-    /// Once the editor has closed, a late Return must not save again.
-    private func close() {
-        guard !closed else { return }
-        closed = true
-        onClose()
-    }
-
-    private func save() {
-        guard !closed else { return }
-        if let entry, foreign {
-            // Only the relation changes, stored the other way round in the owner's record.
-            guard var record = model.library.person(entry.owner) else { close(); return }
-            if let index = record.family.firstIndex(where: { $0.id == entry.id }) {
-                record.family[index].relation = relation.inverse
-            }
-            if model.save(record) { close() }
-            return
-        }
-        let cleanName = name.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        guard !cleanName.isEmpty else { return }
-        let dayText = day.trimmingCharacters(in: .whitespacesAndNewlines)
-        let yearText = year.trimmingCharacters(in: .whitespacesAndNewlines)
-        let yearValue = Int(yearText)
-        let yearCounts = yearValue.map { (1850...(model.today.year + 1)).contains($0) } ?? yearText.isEmpty
-        var birthday: Birthday?
-        if !dayText.isEmpty || month != 0 || !yearText.isEmpty {
-            // A day needs its month and a month its day; "25" is not a year.
-            guard let day = Int(dayText), (1...12).contains(month), yearCounts,
-                  let parsed = Birthday(day: day, month: month, year: yearValue) else {
-                impossibleDate = true
-                return
-            }
-            birthday = parsed
-        }
-        // A linked contact has their own page, so no birthday or note is kept on the member.
-        let linked = linkedID != nil
-        // The link to a deleted contact stays, because undo can bring them back.
-        let deletedLink = cleanName == entry?.name ? entry?.member.personID : nil
-        guard var record = model.library.person(entry?.owner ?? page.id) else { close(); return }
-        let updated = FamilyMember(
-            id: entry?.member.id ?? UUID(), relation: relation, personID: linkedID ?? deletedLink, name: cleanName,
-            birthday: linked ? nil : birthday,
-            note: linked ? "" : note.replacingOccurrences(of: "\r\n", with: "\n")
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-        )
-        if let entry, let index = record.family.firstIndex(where: { $0.id == entry.id }) {
-            record.family[index] = updated
-        } else {
-            record.family.append(updated)
-        }
-        if model.save(record) { close() }
-    }
-
-    private func remove() {
-        guard let entry else { close(); return }
-        guard var record = model.library.person(entry.owner) else { close(); return }
-        record.family.removeAll { $0.id == entry.id }
-        if model.save(record) { close() }
-    }
-
-    private func folded(_ text: String) -> String {
-        text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
-            .lowercased()
-    }
 }

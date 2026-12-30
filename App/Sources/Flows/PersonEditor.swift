@@ -10,6 +10,9 @@ struct PersonEditor: View {
     @State private var emailRows: [DetailRow]
     @State private var phoneRows: [DetailRow]
     @State private var tagText = ""
+    @State private var birthdayDay = ""
+    @State private var birthdayMonth = 0
+    @State private var birthdayYear = ""
     @State private var knownTags: [String] = []
     @State private var knownNames: [String: Person] = [:]
     @State private var showingSuggestions = false
@@ -32,6 +35,9 @@ struct PersonEditor: View {
         _draft = State(initialValue: draft)
         _emailRows = State(initialValue: draft.emails.map(DetailRow.init))
         _phoneRows = State(initialValue: draft.phones.map(DetailRow.init))
+        _birthdayDay = State(initialValue: draft.birthday.map { String($0.day) } ?? "")
+        _birthdayMonth = State(initialValue: draft.birthday?.month ?? 0)
+        _birthdayYear = State(initialValue: draft.birthday?.year.map { String($0) } ?? "")
         original = person
         isNew = person == nil
     }
@@ -103,6 +109,11 @@ struct PersonEditor: View {
 
                     tags
                     duplicateNotice
+
+                    BirthdayField(day: $birthdayDay, month: $birthdayMonth, year: $birthdayYear, onSubmit: save)
+                    if !typedBirthday.exists {
+                        Text("That day does not exist.").font(.small).foregroundStyle(Palette.late)
+                    }
 
                     DisclosureGroup("Contact details", isExpanded: $showingContacts) {
                         VStack(alignment: .leading, spacing: 20) {
@@ -186,7 +197,8 @@ struct PersonEditor: View {
     }
 
     private var header: some View {
-        SheetHeader(title: isNew ? "New person" : "Edit person", canSave: !sanitisedName.isEmpty,
+        SheetHeader(title: isNew ? "New person" : "Edit person",
+                    canSave: !sanitisedName.isEmpty && typedBirthday.exists,
                     cancel: requestCancel, save: save)
     }
 
@@ -316,9 +328,18 @@ struct PersonEditor: View {
         }
     }
 
+    private var typedBirthday: (birthday: Birthday?, exists: Bool) {
+        BirthdayField.read(day: birthdayDay, month: birthdayMonth, year: birthdayYear, today: model.today)
+    }
+
+    private var birthdayChanged: Bool {
+        !typedBirthday.exists || typedBirthday.birthday != original?.birthday
+    }
+
     private func save() {
-        guard !sanitisedName.isEmpty else { return }
+        guard !sanitisedName.isEmpty, typedBirthday.exists else { return }
         draft.name = sanitisedName
+        draft.birthday = typedBirthday.birthday
         draft.role = cleaned(draft.role)
         draft.organisation = cleaned(draft.organisation)
         draft.linkedIn = cleaned(draft.linkedIn)
@@ -408,11 +429,12 @@ struct PersonEditor: View {
 
     private var hasChanges: Bool {
         guard let original else {
-            return !draft.name.isEmpty || hasDetailsBesidesName
+            return !draft.name.isEmpty || hasDetailsBesidesName || birthdayChanged
         }
         return draft.name != original.name || draft.role != original.role
             || draft.organisation != original.organisation || draft.linkedIn != original.linkedIn
             || draft.caresAbout != original.caresAbout || draft.promised != original.promised
+            || birthdayChanged
             || draft.tags != original.tags || emailRows.map(\.text) != original.emails
             || phoneRows.map(\.text) != original.phones || draft.groupID != original.groupID
             || draft.followUp != original.followUp || !tagText.isEmpty

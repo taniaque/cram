@@ -347,6 +347,7 @@ struct ImportFlow: View {
         if person.role != merged.role { filled.append("role") }
         if person.organisation != merged.organisation { filled.append("organisation") }
         if person.linkedIn != merged.linkedIn { filled.append("LinkedIn") }
+        if person.birthday != merged.birthday { filled.append("birthday") }
         if person.emails != merged.emails { filled.append("email address") }
         if person.phones != merged.phones { filled.append("phone number") }
         guard !filled.isEmpty else { return "Already up to date" }

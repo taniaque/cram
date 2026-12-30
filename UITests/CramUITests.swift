@@ -282,9 +282,9 @@ final class CramUITests: XCTestCase {
     func testSettingsOpenAndClose() {
         for (key, modifiers) in [(XCUIKeyboardKey.escape.rawValue, XCUIElement.KeyModifierFlags()), ("w", .command)] {
             app.typeKey(",", modifierFlags: .command)
-            see("Follow-up reminders")
+            see("Reminders for follow-ups and birthdays")
             app.typeKey(key, modifierFlags: modifiers)
-            gone(element("Follow-up reminders"))
+            gone(element("Reminders for follow-ups and birthdays"))
         }
         title("Today")
     }
