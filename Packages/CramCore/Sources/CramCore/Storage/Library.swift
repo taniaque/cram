@@ -100,6 +100,14 @@ public struct Library: Sendable, Equatable {
         )
         peopleByID[id] = tombstone
         changedPeople.insert(id)
+        // The others' histories keep their link and stored name; their own record loses the pointer.
+        for other in peopleByID.values where other.deleted == nil && other.metThrough?.personID == id {
+            var updated = other
+            updated.metThrough = nil
+            updated.modified = max(other.modified, now)
+            peopleByID[other.id] = updated
+            changedPeople.insert(other.id)
+        }
     }
 
     public mutating func deleteGroup(_ id: PersonGroup.ID, now: Date) {
@@ -148,19 +156,55 @@ public struct Library: Sendable, Equatable {
         _ text: String, for id: Person.ID, today: CalendarDay,
         followUp: CalendarDay?, kind: InteractionKind, now: Date, kindIsChosen: Bool = false
     ) {
+        log(
+            text, for: id, today: today, followUp: followUp, kind: kind, now: now,
+            kindIsChosen: kindIsChosen, introduced: []
+        )
+    }
+
+    /// The shared body of `log`: one entry, written to the page's person and to each introduced
+    /// person with the same id, each history keeping its own links.
+    mutating func log(
+        _ text: String, for id: Person.ID, today: CalendarDay,
+        followUp: CalendarDay?, kind: InteractionKind, now: Date, kindIsChosen: Bool = false,
+        introduced: [Person.ID]
+    ) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, var person = peopleByID[id], person.deleted == nil else { return }
-        person.record(Interaction(
+        // Unknown, deleted, doubled ids and the page's own id are left out.
+        var others: [Person.ID] = []
+        for other in introduced where other != id {
+            guard let candidate = peopleByID[other], candidate.deleted == nil, !others.contains(other) else { continue }
+            others.append(other)
+        }
+        var entry = Interaction(
             day: today, text: text, kind: kind, kindIsChosen: kindIsChosen, created: now
-        ))
-        let next = followUp ?? {
-            guard let current = person.followUp else { return nil as CalendarDay? }
-            return current <= today ? today.adding(months: 1) : current
-        }()
-        person.followUp = next
+        )
+        entry.introduced = others.map { PersonLink(personID: $0, name: peopleByID[$0]?.name ?? "") }
+        person.record(entry)
+        person.followUp = Self.rolled(followUp: followUp, current: person.followUp, today: today)
         person.modified = max(person.modified, now)
         peopleByID[id] = person
         changedPeople.insert(id)
+        // One introduction is one entry: the same id in each history, linked to the page only.
+        for other in others {
+            guard var introduced = peopleByID[other], introduced.deleted == nil else { continue }
+            var linked = entry
+            linked.introduced = [PersonLink(personID: id, name: person.name)]
+            introduced.record(linked)
+            // A date in the note concerns only the page's person, so this rolls like a note without one.
+            introduced.followUp = Self.rolled(followUp: nil, current: introduced.followUp, today: today)
+            introduced.modified = max(introduced.modified, now)
+            peopleByID[other] = introduced
+            changedPeople.insert(other)
+        }
+    }
+
+    /// An explicit follow-up wins; otherwise an expired one rolls one month, a future one stays.
+    private static func rolled(followUp: CalendarDay?, current: CalendarDay?, today: CalendarDay) -> CalendarDay? {
+        if let followUp { return followUp }
+        guard let current else { return nil }
+        return current <= today ? today.adding(months: 1) : current
     }
 
     public mutating func setFollowUp(_ day: CalendarDay?, for id: Person.ID, now: Date) {
@@ -169,6 +213,31 @@ public struct Library: Sendable, Equatable {
         person.modified = max(person.modified, now)
         peopleByID[id] = person
         changedPeople.insert(id)
+    }
+
+    /// Every entry that introduces these two to each other, newest first, so a second one stands out.
+    public func introductions(between first: Person.ID, and second: Person.ID) -> [Interaction] {
+        var seen: Set<Interaction.ID> = []
+        let entries = [first, second].flatMap { id -> [Interaction] in
+            guard let person = peopleByID[id], person.deleted == nil else { return [] }
+            return person.history.filter { entry in
+                seen.insert(entry.id).inserted
+                    && entry.introduced.contains { $0.personID == (id == first ? second : first) }
+            }
+        }
+        return entries.sorted(by: Interaction.newestFirst)
+    }
+
+    /// Everyone living whose `metThrough` points to that person, sorted by name.
+    public func metThrough(_ id: Person.ID) -> [Person] {
+        people.filter { $0.metThrough?.personID == id }
+            .sorted { Text.compare($0.name, $1.name) == .orderedAscending }
+    }
+
+    /// The name a link shows: the living person's name when the id is known, else the stored one.
+    public func name(of link: PersonLink) -> String {
+        guard let personID = link.personID else { return link.name }
+        return person(personID)?.name ?? link.name
     }
 
     /// Makes this library look like `target`, for undo and redo. Whatever `target` does not know is
@@ -203,6 +272,13 @@ public struct Library: Sendable, Equatable {
         public var isEmpty: Bool {
             people.isEmpty && groups.isEmpty
         }
+    }
+
+    /// The living people whose history holds an entry with this id.
+    func peopleWithInteraction(_ interaction: Interaction.ID) -> [Person.ID] {
+        peopleByID.values.filter {
+            $0.deleted == nil && $0.history.contains { $0.id == interaction }
+        }.map(\.id)
     }
 
     /// What stays of a deleted record is only its id, its dates and the deletion mark, so no
