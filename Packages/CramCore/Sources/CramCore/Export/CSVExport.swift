@@ -3,7 +3,7 @@ import Foundation
 /// For spreadsheets: a byte order mark so Excel reads accents correctly, CRLF, quoting per RFC 4180.
 public enum CSVExport {
     public static func people(_ people: [Person], groups: [PersonGroup]) -> String {
-        let header = ["Name", "Role", "Organisation", "Emails", "Phones", "LinkedIn", "Birthday", "Group", "Tags", "Follow up", "Not suggested", "Cares about", "You promised", "Family", "Met through", "Last contact"]
+        let header = ["Name", "Role", "Organisation", "Emails", "Phones", "LinkedIn", "Birthday", "Group", "Tags", "Follow up", "Not suggested", "Cares about", "You promised", "Family", "Met through", "No reply since", "Last contact"]
         let groupNames = Dictionary(groups.map { ($0.id, $0) }, uniquingKeysWith: { current, incoming in
             incoming.modified > current.modified ? incoming : current
         }).mapValues(\.name)
@@ -27,6 +27,7 @@ public enum CSVExport {
                 person.promised,
                 Self.familyCell(familyIndex.entries(for: person.id)),
                 person.metThrough.map { name(of: $0, names) } ?? "",
+                person.noReplySince.map { $0.description } ?? "",
                 person.lastInteraction.map { $0.day.description } ?? "",
             ]
         }
@@ -55,7 +56,7 @@ public enum CSVExport {
     /// One row per interaction across all people, newest first. An introduction appears in each
     /// history, with the names it links to.
     public static func history(_ people: [Person]) -> String {
-        let header = ["Date", "Name", "Organisation", "Type", "Note", "Introduced to"]
+        let header = ["Date", "Name", "Organisation", "Type", "Note", "Introduced to", "Reply"]
         let living = people.filter { $0.deleted == nil }
         let names = names(of: living)
         let entries = living.flatMap { person in
@@ -66,9 +67,17 @@ public enum CSVExport {
                 interaction.day.description, person.name, person.organisation,
                 interaction.kind.rawValue.capitalized, interaction.text,
                 interaction.introduced.map { name(of: $0, names) }.joined(separator: ", "),
+                interaction.noReply ? "No reply" : "",
             ]
         }
         return csv(header: header, rows: rows)
+    }
+
+    /// One row per introduction, newest first, made by the owner or for them.
+    public static func introductions(_ people: [Person]) -> String {
+        csv(header: ["Date", "Introduced by", "Person", "Introduced to", "Note"], rows: Introductions.all(people).map {
+            [$0.day?.description ?? "", $0.introducer?.name ?? "You", $0.person.name, $0.to?.name ?? "You", $0.note]
+        })
     }
 
     private static func csv(header: [String], rows: [[String]]) -> String {

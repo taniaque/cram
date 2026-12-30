@@ -41,6 +41,10 @@ enum FileService {
         await saveFile(title: "Save History", name: "History.csv", types: [csvType])
     }
 
+    static func saveIntroductionsCSV() async -> URL? {
+        await saveFile(title: "Save Introductions", name: "Introductions.csv", types: [csvType])
+    }
+
     /// Backups and spreadsheets hold private details in plain text, so only the owner can read
     /// them. A disk that does not support permissions still keeps the export.
     static func restrictToOwner(_ url: URL) {

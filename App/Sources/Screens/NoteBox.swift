@@ -36,8 +36,10 @@ struct NoteBox: View {
                       isFocused: $focus, label: "What happened with \(person.firstName)?",
                       undoKey: person.id, ignoredPhrase: ignoredPhrase.wrappedValue,
                       introductions: introductions, onEscape: leave)
-            HStack(alignment: introductions.isEmpty ? .center : .bottom, spacing: 16) {
+            let introducedBy = introducedBy
+            HStack(alignment: introductions.isEmpty && introducedBy.isEmpty ? .center : .bottom, spacing: 16) {
                 NoteHints(text: text.wrappedValue, person: person, introductions: introductions,
+                          introducedBy: introducedBy,
                           notice: savedMessage.flatMap { savedEntry == nil ? nil : $0 },
                           announcesChanges: savedMessage == nil, ignoredPhrase: ignoredPhrase)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -64,6 +66,10 @@ struct NoteBox: View {
         }
     }
 
+    private var introducedBy: [IntroducedByHint] {
+        window.introducedBy(in: text.wrappedValue, on: person, library: model.library)
+    }
+
     private var introductions: [Introduction] {
         window.introductions(in: text.wrappedValue, on: person, library: model.library)
     }
@@ -74,7 +80,8 @@ struct NoteBox: View {
         // Nothing saved means the words stay where they are.
         guard let entry = model.log(
             value, for: person.id, ignoring: ignoredPhrase.wrappedValue,
-            introduced: introductions.filter { !$0.ignored }.compactMap(\.person)
+            introduced: introductions.filter { !$0.ignored }.compactMap(\.person),
+            metThrough: introducedBy.filter { !$0.ignored }.map(\.found)
         ) else { return }
         window.noteDrafts[person.id] = nil
         window.ignoredPhrases[person.id] = nil

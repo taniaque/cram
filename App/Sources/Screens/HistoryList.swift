@@ -82,7 +82,7 @@ private struct HistoryRow: View {
                     }
                 }
                 Button { pickingDate = true } label: {
-                    Text("\(entry.kind.title), \(date)")
+                    Text("\(entry.kind.title), \(date)\(entry.noReply ? ", no reply" : "")")
                         .font(.small)
                         .foregroundStyle(hoveringDate ? Palette.action : Palette.secondary)
                         .contentShape(Rectangle())
@@ -90,7 +90,7 @@ private struct HistoryRow: View {
                 .buttonStyle(.plain)
                 .onHover { hoveringDate = $0 }
                 .help("Change the date")
-                .accessibilityLabel("\(entry.kind.title), \(date), change the date")
+                .accessibilityLabel("\(entry.kind.title), \(date)\(entry.noReply ? ", no reply" : ""), change the date")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, 5)
@@ -112,12 +112,18 @@ private struct HistoryRow: View {
         }
         .contextMenu {
             Button("Edit entry") { begin() }
+            Button(entry.noReply ? "They replied" : "No reply") {
+                model.setNoReply(!entry.noReply, interaction: entry.id, person: person.id)
+            }
             Button(deleteTitle, role: .destructive) {
                 model.delete(interaction: entry.id, person: person.id)
             }
         }
         .accessibilityActions {
             Button("Edit entry") { begin() }
+            Button(entry.noReply ? "They replied" : "No reply") {
+                model.setNoReply(!entry.noReply, interaction: entry.id, person: person.id)
+            }
             Button(deleteTitle, role: .destructive) {
                 model.delete(interaction: entry.id, person: person.id)
             }

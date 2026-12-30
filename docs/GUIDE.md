@@ -69,7 +69,7 @@ Saving sets that follow-up. The date must be after today. Without a year, Cram c
 ### Introductions
 Write `Introduced her to Rafael over coffee` on Amina's page. Cram finds Rafael, shows **Also on Rafael Costa’s page** and keeps the one note in both histories. If a name fits several people, Cram asks which one. Click **Ignore** to keep the note off the other page.
 Under the note in History, **Introduced to** names the others; click a name to open that page. Correcting the note corrects it on every page. **Delete entry from every page** removes it from all of them.
-For the other direction, use **Before you meet > Met through**: who introduced you to this person. Type a name and choose a suggestion, or keep the name as text when they are not in Cram. Their own page then shows **Introduced you to**.
+When somebody introduced you, write that too: `Lunch. Jonas introduced us` on Mei's page, or `Introduced me to Mei` on Jonas's page. Cram shows **Jonas Lindqvist introduced you to Mei Tanaka** and keeps it under **Before you meet > Met through**, unless you click **Ignore** or somebody stands there already. You can also click that line yourself and type a name. Choose a suggestion, or keep the name as text when they are not in Cram. Their own page then shows **Introduced you to**.
 
 ### Types in notes
 | Example note | Type |
@@ -85,6 +85,7 @@ The first matching word usually decides. `Met Amina for lunch` is **Over a meal*
 ### Follow-ups, promises, birthdays and family
 - **Follow-ups:** On a page, click the date or **Set a follow-up** to choose a day. **In a week**, **In a month** and **In 3 months** are quicker. **No follow-up** clears it.
 - **Don’t suggest:** For somebody you want to keep but not be reminded of, click the follow-up line and choose **Don’t suggest**. It is also in the menu of a right-click on a person and in the **People** menu. Their page and history stay. Cram clears the follow-up, stops suggesting them and stops their birthday notices, their family's included. A day you set yourself still counts. In **Everyone** they stand under **Not suggested**. **Suggest again** turns it round.
+- **No reply:** When a call, email or note got no answer, click **No reply?** beside **Last time**. Writing `Emailed again, no reply` does the same. The person stays, but Cram stops suggesting them, and **Everyone > No reply** lists everybody who has not answered. Your next note ends it, or click **They replied**. A day you set yourself still counts.
 - **Late people:** **Spread out** appears on Today with five or more late people. **People > Spread out late people…** works with two or more. Cram gives every late person a new day over the next two weeks, skipping weekends.
 - **Promises:** Under **Before you meet**, click **Add what you promised** beside **You promised**. Type, then click elsewhere to save. **Kept** or **People > Promise kept** clears it. Undo brings it back.
 - **Birthdays:** Choose **Edit person** and fill in **Birthday**. Day and month are needed; year is optional. Save. On the day, the person stays in **Talk to** until you log something with them.
@@ -146,7 +147,7 @@ Open **Cram > Settings…**. Under **Your data**, click **Show in Finder**. The 
 To restore, click **Restore a backup**, choose a `.crambackup` file, then confirm **Restore backup**. People and groups are added. People you deleted since that backup come back. Where someone is in both, the newer version stays. People only in your current library are not removed.
 
 ### CSV and a new Mac
-- **Export people** saves `People.csv`, one row per person. **Export history** saves `History.csv`, one row per note.
+- **Export people** saves `People.csv`, one row per person. **Export history** saves `History.csv`, one row per note. **Export introductions** saves `Introductions.csv`, one row per introduction: when, by whom, who and to whom.
 - These files open in a spreadsheet. They are not backups and cannot be used by **Restore a backup**. Backup and CSV files are not encrypted. Keep them private.
 
 On a new Mac, install Cram and copy your latest `.crambackup` file to it. Open **Settings > Restore a backup** and choose that file. Allow notifications again and set your reminder hour. Unfinished drafts are not in the backup.

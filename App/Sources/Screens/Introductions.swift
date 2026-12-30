@@ -32,6 +32,27 @@ extension WindowState {
     }
 }
 
+/// Somebody a note names as the one who introduced the owner, and what the owner said about it.
+struct IntroducedByHint: Identifiable {
+    let found: IntroducedBy
+    let ignored: Bool
+
+    /// Its place among the choices, beside the phrases of the other introductions.
+    var id: String { "by \(found.introducer.id) \(found.newcomer.id)" }
+    var words: String {
+        ignored ? "Not kept as an introduction" : "\(found.introducer.name) introduced you to \(found.newcomer.name)"
+    }
+}
+
+extension WindowState {
+    func introducedBy(in text: String, on page: Person, library: Library) -> [IntroducedByHint] {
+        IntroductionFinder.introducers(in: text, on: page, people: library.people).map { found in
+            let hint = IntroducedByHint(found: found, ignored: false)
+            return introductionChoices[page.id]?[hint.id] == .ignored ? IntroducedByHint(found: found, ignored: true) : hint
+        }
+    }
+}
+
 /// The lines under a note: the follow-up Cram has understood, and on whose page the note stands too.
 struct NoteHints: View {
     @Environment(AppModel.self) private var model
@@ -39,6 +60,7 @@ struct NoteHints: View {
     let text: String
     let person: Person?
     let introductions: [Introduction]
+    var introducedBy: [IntroducedByHint] = []
     var notice: String?
     var announcesChanges = true
     @Binding var ignoredPhrase: String?
@@ -56,9 +78,24 @@ struct NoteHints: View {
                 .font(.small)
                 .buttonStyle(.plain)
             }
+            ForEach(introducedBy) { hint in
+                FlowLayout(spacing: 12) {
+                    Text(hint.words)
+                        .foregroundStyle(hint.ignored ? Palette.secondary : Palette.action)
+                        .fixedSize(horizontal: false, vertical: true)
+                    quiet(hint.ignored ? "Use it" : "Ignore",
+                          label: hint.ignored ? "Keep who introduced you" : "Don’t keep who introduced you") {
+                        guard let person else { return }
+                        window.introductionChoices[person.id, default: [:]][hint.id] = hint.ignored ? nil : .ignored
+                    }
+                }
+                .font(.small)
+                .buttonStyle(.plain)
+            }
         }
         .modifier(LiveAnnouncement(
-            message: introductions.map { words(for: $0).first + words(for: $0).then }.joined(separator: ". "),
+            message: (introductions.map { words(for: $0).first + words(for: $0).then } + introducedBy.map(\.words))
+                .joined(separator: ". "),
             enabled: announcesChanges
         ))
     }
