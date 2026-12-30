@@ -65,15 +65,10 @@ public enum ReminderPlanner {
             people: sorted.map(\.id))
     }
 
+    /// Only the role and organisation. A reminder can be read on a locked screen, so it never
+    /// holds text from a note.
     private static func soloBody(_ person: Person) -> String {
-        var parts: [String] = []
         let place = [person.role, person.organisation].filter { !$0.isEmpty }.joined(separator: ", ")
-        if !place.isEmpty { parts.append("\(place).") }
-        if !person.promised.isEmpty {
-            guard let last = person.promised.last else { return parts.joined(separator: " ") }
-            let end = ".?!".contains(last) ? "" : "."
-            parts.append("You promised: \(person.promised)\(end)")
-        }
-        return parts.joined(separator: " ")
+        return place.isEmpty ? "" : "\(place)."
     }
 }
