@@ -5,7 +5,6 @@ import SwiftUI
 struct PersonHeader: View {
     @Environment(AppModel.self) private var model
     @Environment(WindowState.self) private var window
-    @Environment(\.openURL) private var openURL
     let person: Person
     @State private var checkID = 0
 
@@ -60,6 +59,7 @@ struct PersonHeader: View {
             Button("Edit") { window.sheet = .person(person) }
                 .foregroundStyle(Palette.action)
         }
+        .buttonStyle(.plain)
         .font(.small)
         .foregroundStyle(Palette.secondary)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -95,8 +95,6 @@ private struct ContactDetail: View {
             }
         }
         .contextMenu { Button("Copy") { copy(copyText ?? text) } }
-        .accessibilityLabel(label)
-        .accessibilityElement(children: .combine)
     }
 
     private func copy(_ text: String) {
