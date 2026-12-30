@@ -84,6 +84,7 @@ The first matching word usually decides. `Met Amina for lunch` is **Over a meal*
 
 ### Follow-ups, promises, birthdays and family
 - **Follow-ups:** On a page, click the date or **Set a follow-up** to choose a day. **In a week**, **In a month** and **In 3 months** are quicker. **No follow-up** clears it.
+- **Don’t suggest:** For somebody you want to keep but not be reminded of, click the follow-up line and choose **Don’t suggest**. It is also in the menu of a right-click on a person and in the **People** menu. Their page and history stay. Cram clears the follow-up, stops suggesting them and stops their birthday notices, their family's included. A day you set yourself still counts. In **Everyone** they stand under **Not suggested**. **Suggest again** turns it round.
 - **Late people:** **Spread out** appears on Today with five or more late people. **People > Spread out late people…** works with two or more. Cram gives every late person a new day over the next two weeks, skipping weekends.
 - **Promises:** Under **Before you meet**, click **Add what you promised** beside **You promised**. Type, then click elsewhere to save. **Kept** or **People > Promise kept** clears it. Undo brings it back.
 - **Birthdays:** Choose **Edit person** and fill in **Birthday**. Day and month are needed; year is optional. Save. On the day, the person stays in **Talk to** until you log something with them.

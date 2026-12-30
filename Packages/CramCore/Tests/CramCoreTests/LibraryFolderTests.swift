@@ -31,6 +31,16 @@ private func remove(_ folder: LibraryFolder) {
     #expect(metadata == ["version": 3])
 }
 
+@Test func savingIntoAVersionOneFolderRaisesItFirst() throws {
+    let folder = temporaryFolder()
+    defer { remove(folder) }
+    _ = try folder.load()
+    let metadata = folder.url.appendingPathComponent("library.json")
+    try Data(#"{"version": 1}"#.utf8).write(to: metadata)
+    try folder.save(Person(name: "Daniel Mensah", isQuiet: true, created: Date(timeIntervalSince1970: 1_790_000_000)))
+    #expect(try JSONSerialization.jsonObject(with: Data(contentsOf: metadata)) as? [String: Int] == ["version": 3])
+}
+
 @Test func everyFieldSurvivesARoundTripIncludingDeletedRecords() throws {
     let folder = temporaryFolder()
     defer { remove(folder) }

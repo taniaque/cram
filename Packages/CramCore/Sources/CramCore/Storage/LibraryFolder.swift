@@ -80,6 +80,7 @@ public struct LibraryFolder: Sendable {
                 Metadata.self, from: Data(contentsOf: metadataURL)
             ).version
             guard version <= Self.formatVersion else { throw LibraryError.newerVersion(version) }
+            if version < Self.formatVersion { try write(Metadata(version: Self.formatVersion), to: metadataURL) }
         } else {
             try write(Metadata(version: Self.formatVersion), to: metadataURL)
         }
