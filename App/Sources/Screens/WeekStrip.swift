@@ -11,39 +11,36 @@ struct WeekStrip: View {
     @State private var hoveredDay: CalendarDay?
     @State private var hoveredPerson: Person.ID?
 
+    private var motion: Animation? { reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.7) }
+
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
             ForEach(model.day.week) { column($0) }
         }
         .padding(.vertical, 12)
-        .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.7), value: hoveredPerson)
-        .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.7), value: hoveredDay)
         .overlay(alignment: .top) { Rectangle().fill(Palette.line).frame(height: 1) }
         .overlay(alignment: .bottom) { Rectangle().fill(Palette.line).frame(height: 1) }
     }
 
     private func column(_ day: DayPlan.Day) -> some View {
         let isToday = day.day == model.today
+        let hovered = hoveredDay == day.day
         return VStack(alignment: .leading, spacing: 2) {
             Text(day.weekday).font(.small)
                 .foregroundStyle(isToday ? AppIcon.today.colour : Palette.secondary)
             Text("\(day.day.day)").font(.composerTitle)
                 .foregroundStyle(dropTarget == day.day ? Palette.action : isToday ? AppIcon.today.colour : Palette.ink)
-                .modifier(SparkScale(scale: dropTarget == day.day ? 1.15 : 1))
+                .scaleEffect(dropTarget == day.day ? 1.2 : 1, anchor: .leading)
             HStack(spacing: 5) {
-                HStack(spacing: hoveredDay == day.day && day.people.count > 1 ? -3 : -10) {
-                    ForEach(day.people.prefix(3)) { circle($0, on: day.day) }
+                HStack(spacing: hovered ? -3 : -10) {
+                    ForEach(day.people.prefix(3)) { circle($0) }
                 }
                 if day.people.count > 3 {
                     Text("+\(day.people.count - 3)").font(.small).foregroundStyle(Palette.secondary)
                 }
                 if !day.birthdays.isEmpty {
-                    #if os(macOS)
                     Image(systemName: "gift").font(.system(size: 13, weight: .medium)).foregroundStyle(Palette.rose)
-                        .symbolEffect(.bounce, value: hoveredDay == day.day)
-                    #else
-                    Image(systemName: "gift").font(.system(size: 13, weight: .medium)).foregroundStyle(Palette.rose)
-                    #endif
+                        .scaleEffect(hovered ? 1.25 : 1)
                 }
             }
             .frame(height: 30)
@@ -51,30 +48,35 @@ struct WeekStrip: View {
             .padding(.leading, day.people.isEmpty ? 0 : -2)
             .padding(.top, 5)
         }
+        .animation(motion, value: hoveredDay)
+        .animation(motion, value: hoveredPerson)
+        .animation(motion, value: dropTarget)
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
-        .onHover {
-            hoveredDay = $0 ? day.day : nil
-            hoveredPerson = nil
+        .onHover { inside in
+            if inside { hoveredDay = day.day } else if hoveredDay == day.day { hoveredDay = nil }
         }
         .onDrop(of: [CramDrag.person], delegate: DayDrop(model: model, day: day.day, target: $dropTarget))
         .help(label(for: day))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label(for: day))
+        .accessibilityActions {
+            ForEach(day.people.prefix(3)) { person in
+                Button("Open \(person.name)") { openPage(person.id) }
+            }
+        }
     }
 
-    private func circle(_ person: Person, on day: CalendarDay) -> some View {
+    private func circle(_ person: Person) -> some View {
         PersonCardButton(person: person, openProfile: { openPage(person.id) }) {
             PersonCircle(initials: person.initials, colour: model.library.group(person.groupID)?.colour, size: 26)
                 .padding(2)
                 .background(Palette.background, in: Circle())
         }
-        .accessibilityLabel("Open \(person.name)")
-        .onHover { hovering in
-            hoveredDay = hovering ? day : nil
-            hoveredPerson = hovering ? person.id : nil
+        .scaleEffect(hoveredPerson == person.id ? 1.12 : 1)
+        .onHover { inside in
+            if inside { hoveredPerson = person.id } else if hoveredPerson == person.id { hoveredPerson = nil }
         }
-        .modifier(SparkScale(scale: hoveredPerson == person.id ? 1.12 : 1))
         .onDrag { CramDrag.start(person.id, as: CramDrag.person) }
     }
 

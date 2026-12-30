@@ -12,6 +12,7 @@ enum Snapshots {
         let cases: [(name: String, size: NSSize, view: @MainActor () -> AnyView)] = [
             ("today", tall, { SnapshotContent.mode(.today) }),
             ("today-open", tall, { SnapshotContent.mode(.todayOpen) }),
+            ("today-card", large, { SnapshotContent.mode(.todayCard) }),
             ("today-done", large, { SnapshotContent.mode(.todayDone) }),
             ("today-page", large, { SnapshotContent.mode(.todayPage) }),
             ("person-late", large, { SnapshotContent.mode(.person) }),
@@ -68,7 +69,7 @@ enum Snapshots {
 }
 
 private enum SnapshotMode {
-    case today, todayOpen, todayDone, todayPage, person, composing, everyone, everyoneDue,
+    case today, todayOpen, todayCard, todayDone, todayPage, person, composing, everyone, everyoneDue,
          search, searchNotes, manyLate, empty, caughtUp, longList, notice
 }
 
@@ -94,7 +95,7 @@ private enum SnapshotContent {
         let model = AppModel.sample()
         let amina = model.library.people.first(where: { $0.name == "Amina Okello" })?.id
         switch mode {
-        case .today, .todayOpen, .todayDone, .todayPage, .caughtUp:
+        case .today, .todayOpen, .todayCard, .todayDone, .todayPage, .caughtUp:
             break
         case .person, .composing, .everyone, .everyoneDue, .search, .searchNotes, .notice:
             model.filter = .everyone
@@ -125,6 +126,9 @@ private enum SnapshotContent {
         if mode == .todayOpen, let amina {
             model.openInToday = amina
             state.noteDrafts[amina] = "Coffee, wants the term sheet. Follow up in 2 weeks"
+        }
+        if mode == .todayCard {
+            state.cardInSnapshot = model.library.people.first { $0.name == "Mei Tanaka" }?.id
         }
         if mode == .todayPage, let amina {
             model.pageInToday = amina

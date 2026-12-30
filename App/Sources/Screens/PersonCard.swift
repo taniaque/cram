@@ -1,64 +1,52 @@
 import CramCore
 import SwiftUI
 
-/// A person without leaving the day behind.
+/// What matters about a person right now, for the places where their whole page is too much.
 struct PersonCard: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     let person: Person
     let openProfile: () -> Void
 
-    private var entry: BirthdayEntry? {
-        model.day.week.first?.birthdays.first { $0.person.id == person.id }
+    private var subtitle: String {
+        [person.role, person.organisation].filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+    private var birthdays: [BirthdayEntry] {
+        model.day.week.first?.birthdays.filter { $0.person.id == person.id } ?? []
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .center, spacing: 14) {
+            HStack(spacing: 14) {
                 PersonCircle(initials: person.initials, colour: model.library.group(person.groupID)?.colour, size: 52)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(person.name).font(.system(size: 19, weight: .semibold))
-                        .foregroundStyle(Palette.ink).fixedSize(horizontal: false, vertical: true)
-                    let subtitle = [person.role, person.organisation].filter { !$0.isEmpty }.joined(separator: ", ")
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(person.name).font(.system(size: 19, weight: .semibold)).foregroundStyle(Palette.ink)
                     if !subtitle.isEmpty {
                         Text(subtitle).font(.small).foregroundStyle(Palette.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
             }
-            if person.emails.isEmpty && person.phones.isEmpty && person.linkedIn.isEmpty {
-            } else {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    ContactDetails(person: person, showsEdit: false, oneLine: true)
-                }.frame(height: 18)
+            ForEach(birthdays, id: \.self) { entry in
+                BirthdayWords(words: Birthdays.today(entry, today: model.today))
             }
-            if let entry {
-                HStack(alignment: .top, spacing: 7) {
-                    Image(systemName: "gift.fill").font(.system(size: 13)).foregroundStyle(Palette.rose)
-                        .accessibilityHidden(true)
-                    Text(Birthdays.today(entry, today: model.today))
-                        .font(.bodyStrong).foregroundStyle(Palette.rose)
-                }
+            if !(person.emails + person.phones + [person.linkedIn]).allSatisfy(\.isEmpty) {
+                ContactDetails(person: person, showsEdit: false)
             }
             if !person.promised.isEmpty {
-                HStack(alignment: .top, spacing: 9) {
-                    PromiseKeepButton(person: person).padding(.top, 2)
-                    Text(person.promised).font(.bodyStrong).foregroundStyle(Palette.ink)
-                        .lineLimit(3).multilineTextAlignment(.leading)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(alignment: .top, spacing: 8) {
+                    PromiseKeepButton(person: person).padding(.top, 1)
+                    Text(person.promised).font(.bodyStrong).foregroundStyle(Palette.ink).lineLimit(3)
                 }
             }
             if let last = person.lastInteraction {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("\(last.kind.title), \(DueText.date(last.day, today: model.today))")
                         .font(.small).foregroundStyle(Palette.secondary)
-                    Text(last.text).font(.bodyText).foregroundStyle(Palette.ink)
-                        .lineLimit(4).multilineTextAlignment(.leading)
+                    Text(last.text).font(.bodyText).foregroundStyle(Palette.ink).lineLimit(4)
                 }
             }
             FollowUpLine(person: person)
-            Divider().overlay(Palette.line)
             HStack {
                 Button {
                     model.gotInTouch(person.id)
@@ -71,73 +59,59 @@ struct PersonCard: View {
                 }
                 .buttonStyle(DoneButtonStyle())
                 .disabled(model.isReadOnly)
-                .accessibilityElement(children: .contain)
                 Spacer(minLength: 8)
                 Button("Open full profile", action: openProfile)
                     .buttonStyle(.plain).font(.small).foregroundStyle(Palette.action)
-                    .fixedSize(horizontal: false, vertical: true)
             }
+            .padding(.top, 2)
         }
         .padding(20)
-        .frame(width: 340)
+        .frame(width: 340, alignment: .leading)
         .popoverSurface()
-        .onChange(of: model.library.person(person.id)) { _, fresh in
-            if fresh == nil { dismiss() }
-        }
     }
 }
 
-/// A plain button with a card of its own, pointing back at it.
-struct PersonCardButton<Label: View>: View {
-    @Environment(AppModel.self) private var model
-    let person: Person
-    #if os(macOS)
-    var arrowEdge: Edge = .bottom
-    #else
-    var arrowEdge: Int = 0
-    #endif
-    let openProfile: () -> Void
-    @ViewBuilder let label: () -> Label
-    @State private var presented = false
+/// "Turns 38 today", with the present that stands for birthdays everywhere on Today.
+struct BirthdayWords: View {
+    let words: String
 
     var body: some View {
-        Button { presented = true } label: {
-            HStack(alignment: .firstTextBaseline, spacing: 9) { label() }
-                .font(.bodyText)
-                .contentShape(Rectangle())
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Image(systemName: "gift.fill").font(.system(size: 13)).accessibilityHidden(true)
+            Text(words).font(.bodyStrong)
         }
-        .buttonStyle(.plain)
-        #if os(macOS)
-        .popover(isPresented: $presented, arrowEdge: arrowEdge) { card }
-        #else
-        .popover(isPresented: $presented) { card }
-        #endif
-        .onChange(of: model.library.person(person.id)) { _, fresh in
-            if fresh == nil { presented = false }
-        }
-        .onAppear {
-            if let id = PersonCardOpening.requestedID, id == person.id { presented = true }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: PersonCardOpening.name)) { note in
-            if note.object as? Person.ID == person.id { presented = true }
-        }
-    }
-    @ViewBuilder private var card: some View {
-        if let fresh = model.library.person(person.id) {
-            PersonCard(person: fresh) {
-                presented = false
-                openProfile()
-            }
-        }
+        .foregroundStyle(Palette.rose)
     }
 }
 
-/// Only Snapshots sends this, to photograph a card without a normal-use flag.
-enum PersonCardOpening {
-    static let name = Notification.Name("CramSnapshotPersonCard")
-    static var requestedID: Person.ID?
-    static func request(_ id: Person.ID) {
-        requestedID = id
-        NotificationCenter.default.post(name: name, object: id)
+/// Shows a person's card, pointing at what was clicked.
+struct PersonCardButton<Label: View>: View {
+    @Environment(AppModel.self) private var model
+    @Environment(WindowState.self) private var window
+    let person: Person
+    let openProfile: () -> Void
+    @ViewBuilder let label: () -> Label
+    @State private var open = false
+
+    var body: some View {
+        Button { open = true } label: { label() }
+            .buttonStyle(.plain)
+            .popover(isPresented: $open, arrowEdge: .bottom) {
+                // Read anew, because a promise can be ticked off or the day moved on the card itself.
+                if let person = model.library.person(person.id) {
+                    PersonCard(person: person) {
+                        open = false
+                        openProfile()
+                    }
+                }
+            }
+            .onChange(of: model.library.person(person.id) == nil) { _, gone in
+                if gone { open = false }
+            }
+            .onAppear {
+                guard window.cardInSnapshot == person.id else { return }
+                window.cardInSnapshot = nil
+                open = true
+            }
     }
 }

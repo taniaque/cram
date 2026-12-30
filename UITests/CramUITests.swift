@@ -76,6 +76,27 @@ final class CramUITests: XCTestCase {
         see(row("Amina Okello"))
     }
 
+    func testTheRoundTickLogsAPerson() {
+        app.buttons["Got in touch with Amina Okello"].firstMatch.click()
+        value(sidebar("Today"), "2 people")
+        see(done("Amina Okello"))
+        see("Saved. Next follow-up 30 Jan")
+    }
+
+    func testACardOpensTheFullProfile() {
+        let birthday = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Leo turns 2'")).firstMatch
+        see(birthday)
+        if !birthday.isHittable {
+            app.windows["main"].scrollViews.element(boundBy: 1).scroll(byDeltaX: 0, deltaY: -500)
+        }
+        birthday.click()
+        inPopover("Open full profile").click()
+        see("Back to Today")
+        see("What happened with Amina?")
+        app.typeKey(.escape, modifierFlags: [])
+        title("Wednesday 30 December")
+    }
+
     func testAnIgnoredDateIsNotUsed() {
         row("Amina Okello").click()
         see(note)
@@ -256,7 +277,7 @@ final class CramUITests: XCTestCase {
         row("Amina Okello").click()
         scrollToFamily()
         element("Add family").click()
-        see(familyElement("Name"))
+        see(inPopover("Name"))
         let name = familyField("Name")
         name.click()
         app.typeText("Nia")
@@ -266,11 +287,11 @@ final class CramUITests: XCTestCase {
         see(added)
 
         added.click()
-        see(familyElement("Name"))
+        see(inPopover("Name"))
         let note = familyField("Note")
         note.click()
         app.typeText(familyNote)
-        familyElement("Save").click()
+        inPopover("Save").click()
         gone(familyField("Name"))
         see(row("Nia"))
         XCTAssertTrue(row("Nia").label.contains(familyNote), "The note belongs to Nia's family line")
@@ -288,8 +309,8 @@ final class CramUITests: XCTestCase {
         amina.click()
         scrollToFamily()
         row("Nia").click()
-        see(familyElement("Name"))
-        familyElement("Remove").click()
+        see(inPopover("Name"))
+        inPopover("Remove").click()
         gone(row("Nia"))
 
         app.typeKey("z", modifierFlags: .command)
@@ -303,7 +324,7 @@ final class CramUITests: XCTestCase {
         row("Amina Okello").click()
         scrollToFamily()
         element("Add family").click()
-        see(familyElement("Name"))
+        see(inPopover("Name"))
         let name = familyField("Name")
         name.click()
         app.typeText("Jon")
@@ -368,13 +389,13 @@ final class CramUITests: XCTestCase {
         app.windows.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
     }
 
-    /// A family popover can be its own window or a child of the main window.
-    private func familyElement(_ words: String) -> XCUIElement {
+    /// A popover can be its own window or a child of the main window.
+    private func inPopover(_ words: String) -> XCUIElement {
         let predicate = NSPredicate(
             format: "label == %@ OR title == %@ OR value == %@ OR identifier == %@", words, words, words, words
         )
-        let inPopover = app.popovers.descendants(matching: .any).matching(predicate).firstMatch
-        return inPopover.waitForExistence(timeout: 5) ? inPopover : element(words)
+        let found = app.popovers.descendants(matching: .any).matching(predicate).firstMatch
+        return found.waitForExistence(timeout: 5) ? found : element(words)
     }
 
     private func familyField(_ label: String) -> XCUIElement {

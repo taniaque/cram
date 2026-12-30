@@ -34,6 +34,8 @@ final class WindowState {
     /// Whether the cursor stands in the note. The note is an AppKit text view, which SwiftUI's own
     /// focus does not know, so asking SwiftUI to focus it would leave the cursor nowhere.
     var noteFocused = false
+    /// Whose card a picture of the app shows. Only `Snapshots` sets it.
+    var cardInSnapshot: Person.ID?
     struct Draft: Codable {
         var personID: Person.ID?
         /// True for someone who is saved only together with the note. Their name is `personText`.

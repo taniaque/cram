@@ -58,7 +58,7 @@ struct PersonHeader: View {
     }
 
     private var contactDetails: some View {
-        ContactDetails(person: person, showsEdit: true)
+        ContactDetails(person: person)
     }
 
     private var subtitle: String {
@@ -66,20 +66,14 @@ struct PersonHeader: View {
     }
 }
 
+/// Email, phone and LinkedIn as links.
 struct ContactDetails: View {
     @Environment(WindowState.self) private var window
     let person: Person
     var showsEdit = true
-    var oneLine = false
 
     var body: some View {
-        Group {
-            if oneLine {
-                HStack(spacing: 14) { details }
-            } else {
-                FlowLayout(spacing: 14) { details }
-            }
-        }
+        FlowLayout(spacing: 14) { details }
         .buttonStyle(.plain)
         .font(.small)
         .foregroundStyle(Palette.secondary)
@@ -110,7 +104,7 @@ struct ContactDetails: View {
     }
 }
 
-struct ContactDetail: View {
+private struct ContactDetail: View {
     @Environment(\.openURL) private var openURL
     @State private var hovering = false
     let text: String
