@@ -115,6 +115,7 @@ When shown as links, email, phone and LinkedIn open the relevant app or website.
 | Return or Right arrow in the Today list | Unfold the line; add Command for the full profile |
 | Home or End in the list | First or last person |
 | Page Up or Page Down in the list | Move one page |
+| Arrows, Page Up, Page Down, Home or End on a profile opened from Today | Scroll the profile |
 | Escape in a search | Clear the search |
 | Escape with the Today list focused | Fold the open line |
 | Escape on a profile opened from Today | Go back to Today |

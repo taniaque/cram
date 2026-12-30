@@ -52,3 +52,41 @@ private let due = CalendarDay(year: 2027, month: 1, day: 13)!
         "Emile 2", "émile 3", "Person 2", "person 10",
     ])
 }
+
+/// The quick ways must give what the full ones give, on Linux and on a Mac.
+@Test func theQuickOrderIsTheFullOrder() {
+    var random = SeededNumbers(seed: 7)
+    let letters = "aAbBzZ eEéÉßøØ-'’.2 10ł".map(String.init) + ["e\u{301}", "🙂", "م"]
+    let words = (0..<700).map { _ in
+        (0..<Int.random(in: 0...5, using: &random)).map { _ in letters.randomElement(using: &random)! }.joined()
+    }
+    var quick = 0
+    for left in words {
+        for right in words.prefix(300) {
+            guard let answer = Text.quickly(left, right) else { continue }
+            quick += 1
+            if answer != Text.slowly(left, right) {
+                Issue.record("\(left.debugDescription) and \(right.debugDescription)")
+                return
+            }
+        }
+    }
+    #expect(quick > 20_000)
+}
+
+@Test func plainLettersFoldAsTheyDoInFull() {
+    let plain = String(decoding: (0x20..<0x7F).map { UInt8($0) }, as: UTF8.self)
+    #expect(Text.folded(plain) == plain.folding(
+        options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: Locale(identifier: "en")
+    ).lowercased())
+}
+
+private struct SeededNumbers: RandomNumberGenerator {
+    var state: UInt64
+    init(seed: UInt64) { state = seed }
+
+    mutating func next() -> UInt64 {
+        state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+        return state ^ (state >> 31)
+    }
+}
