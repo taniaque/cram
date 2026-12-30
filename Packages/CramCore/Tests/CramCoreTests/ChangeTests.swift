@@ -1,0 +1,78 @@
+import Foundation
+import Testing
+@testable import CramCore
+
+private let today = CalendarDay("2027-01-10")!
+private let british = Locale(identifier: "en_GB")
+
+@Test func everyChangeHasTheNameTheUndoMenuShows() {
+    let names: [(Change, String)] = [
+        (.gotInTouch, "Got in touch"),
+        (.addEntry, "Add history entry"),
+        (.changeFollowUp, "Change follow-up"),
+        (.changeEntryKind, "Change history type"),
+        (.editEntry, "Edit history entry"),
+        (.deleteEntry, "Delete history entry"),
+        (.savePerson, "Save person"),
+        (.saveGroup, "Save group"),
+        (.deletePerson, "Delete person"),
+        (.deleteGroup, "Delete group"),
+        (.moveGroups, "Move groups"),
+        (.importPeople, "Import people"),
+        (.restoreBackup, "Restore backup"),
+    ]
+    for (change, name) in names {
+        #expect(change.actionName == name)
+    }
+}
+
+@Test func gettingInTouchAndLoggingANotePointAtTheNextFollowUp() {
+    let followUp = CalendarDay("2027-02-10")!
+    #expect(Change.gotInTouch.notice(today: today, followUp: followUp, locale: british) == "Saved. Next follow-up 10 Feb")
+    #expect(Change.addEntry.notice(today: today, followUp: followUp, locale: british) == "Saved. Next follow-up 10 Feb")
+    // A follow-up in another year shows the year.
+    let nextYear = CalendarDay("2028-02-10")!
+    #expect(Change.addEntry.notice(today: today, followUp: nextYear, locale: british) == "Saved. Next follow-up 10 Feb 2028")
+    // With no follow-up there is nothing to point at.
+    #expect(Change.gotInTouch.notice(today: today, locale: british) == "Saved.")
+    #expect(Change.addEntry.notice(today: today, locale: british) == "Saved.")
+}
+
+@Test func changingAFollowUpSaysWhatItBecame() {
+    #expect(Change.changeFollowUp.notice(today: today, locale: british) == "Follow-up cleared.")
+    let followUp = CalendarDay("2027-01-17")!
+    #expect(Change.changeFollowUp.notice(today: today, followUp: followUp, locale: british) == "Saved. Next follow-up 17 Jan")
+}
+
+@Test func aCorrectedTypeIsSaidWithItsArticle() {
+    #expect(Change.changeEntryKind.notice(today: today, kind: .email) == "Saved as an email.")
+    #expect(Change.changeEntryKind.notice(today: today, kind: .call) == "Saved as a call.")
+    #expect(Change.changeEntryKind.notice(today: today, kind: .meal) == "Saved as a meal.")
+    #expect(Change.changeEntryKind.notice(today: today, kind: .meeting) == "Saved as a meeting.")
+    #expect(Change.changeEntryKind.notice(today: today, kind: .note) == "Saved as a note.")
+}
+
+@Test func anEditedEntrySaysTheTypeItWasSavedAs() {
+    #expect(Change.editEntry.notice(today: today, kind: .email) == "Saved as an email.")
+    #expect(Change.editEntry.notice(today: today, kind: .call) == "Saved as a call.")
+    #expect(Change.editEntry.notice(today: today, kind: .note) == "Saved as a note.")
+}
+
+@Test func deletionsSavesAndRestoresSayTheirPiece() {
+    #expect(Change.deleteEntry.notice(today: today) == "History entry deleted.")
+    #expect(Change.savePerson.notice(today: today) == "Saved.")
+    #expect(Change.saveGroup.notice(today: today) == "Saved.")
+    #expect(Change.deletePerson.notice(today: today) == "Person deleted.")
+    #expect(Change.deleteGroup.notice(today: today) == "Group deleted.")
+    #expect(Change.restoreBackup.notice(today: today) == "Backup restored.")
+}
+
+@Test func movingGroupsSaysNothingAfterwards() {
+    #expect(Change.moveGroups.notice(today: today) == nil)
+}
+
+@Test func anImportCountsOnePersonAndMany() {
+    #expect(Change.importPeople.notice(today: today, imported: 1) == "Imported 1 person.")
+    #expect(Change.importPeople.notice(today: today, imported: 2) == "Imported 2 people.")
+    #expect(Change.importPeople.notice(today: today, imported: 0) == "Imported 0 people.")
+}
