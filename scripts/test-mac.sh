@@ -9,13 +9,13 @@ xcodegen generate --quiet
 arch="$(uname -m)"
 echo "Testing CramUITests for $arch"
 status=0
-# Leave half a minute for xcresulttool within the eight-minute limit.
+# Leave a minute for xcresulttool and startup within the eight-minute limit.
 xcodebuild test -project Cram.xcodeproj -scheme CramUITests -configuration Debug \
   -derivedDataPath build-tests -resultBundlePath out/tests.xcresult \
   -destination "platform=macOS,arch=$arch" ARCHS="$arch" ONLY_ACTIVE_ARCH=YES \
   > out/tests.log 2>&1 &
 test_pid=$!
-( sleep 450; kill "$test_pid" 2>/dev/null; sleep 5; kill -9 "$test_pid" 2>/dev/null || true ) &
+( sleep 420; kill "$test_pid" 2>/dev/null; sleep 5; kill -9 "$test_pid" 2>/dev/null || true ) &
 watch_pid=$!
 wait "$test_pid" || status=$?
 kill "$watch_pid" 2>/dev/null || true
