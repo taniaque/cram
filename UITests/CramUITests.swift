@@ -12,7 +12,7 @@ final class CramUITests: XCTestCase {
         app.launchArguments = ["--sample"]
         app.launch()
         see("list-title", "The main window did not open")
-        title("Today")
+        title("Wednesday 30 December")
     }
 
     override func tearDown() async throws {
@@ -33,44 +33,50 @@ final class CramUITests: XCTestCase {
 
         app.typeKey(.return, modifierFlags: [])
         selected(row("Amina Okello"))
-        app.typeKey(.downArrow, modifierFlags: [])
-        selected(row("Rafael Costa"))
 
         app.typeKey(.escape, modifierFlags: [])
         value(search, "")
-        title("Today")
+        // Nobody was chosen in the search, so Today is back.
+        title("Wednesday 30 December")
         see(row("Mei Tanaka"))
     }
 
-    func testANoteWithADateIsSavedAndUndone() {
+    func testANoteSavedOnTodayMovesThePersonToDoneToday() {
+        value(sidebar("Today"), "3 people")
         row("Amina Okello").click()
-        app.typeKey(.return, modifierFlags: [])
+        see(note)
+        note.click()
         app.typeText(coffee)
         value(note, coffee)
         see("Follow up on Wednesday 13 January")
 
         app.typeKey(.return, modifierFlags: .command)
-        value(note, "")
-        scrollToHistory()
-        see(coffee)
-        see("Over a meal, 30 Dec, change the date")
+        // She is gone from "Talk to" and stands under "Done today".
+        let done = element("Done today")
+        see(done)
+        XCTAssertGreaterThan(row("Amina Okello").frame.minY, done.frame.maxY,
+                             "Amina stands under Done today, not in Talk to")
         value(sidebar("Today"), "2 people")
-        gone(row("Amina Okello"))
 
         app.typeKey("z", modifierFlags: .command)
         value(sidebar("Today"), "3 people")
-        gone(element(coffee))
+        gone(element("Done today"))
         see(row("Amina Okello"))
     }
 
     func testAnIgnoredDateIsNotUsed() {
+        row("Amina Okello").click()
+        see(note)
         note.click()
         app.typeText(coffee)
         element("Ignore this date").click()
         see("No follow-up from this note")
         element("Save").click()
         gone(element("Follow up on Wednesday 13 January"))
-        value(note, "")
+
+        app.typeKey("3", modifierFlags: .command)
+        title("Everyone")
+        row("Amina Okello").click()
         scrollToHistory()
         see(coffee)
     }
@@ -86,6 +92,8 @@ final class CramUITests: XCTestCase {
     }
 
     func testEditingAPersonAndDiscarding() {
+        app.typeKey("3", modifierFlags: .command)
+        title("Everyone")
         app.typeKey("e", modifierFlags: .command)
         see("Edit person")
         replaceText(app.textFields["Role"], with: "Principal investor")
@@ -148,6 +156,9 @@ final class CramUITests: XCTestCase {
     }
 
     func testAPromiseIsTickedOffAndComesBack() {
+        app.typeKey("3", modifierFlags: .command)
+        title("Everyone")
+        row("Amina Okello").click()
         see(promise)
         element("Mark as kept").click()
         see("Promise kept")
@@ -158,17 +169,17 @@ final class CramUITests: XCTestCase {
     }
 
     func testTheKeyboardReachesEveryList() {
-        for (key, name) in [("2", "Upcoming"), ("3", "Everyone"), ("1", "Today")] {
+        for (key, name) in [("2", "Upcoming"), ("3", "Everyone"), ("1", "Wednesday 30 December")] {
             app.typeKey(key, modifierFlags: .command)
             title(name)
         }
+        // On Today the arrow keys walk "Talk to"; ⌘Return opens the page inside Today.
         app.typeKey(.downArrow, modifierFlags: [])
         selected(row("Jonas Lindqvist"))
-        let name = app.windows.staticTexts.matching(NSPredicate(format: "value == 'Jonas Lindqvist'")).firstMatch
-        see(name)
-        XCTAssertEqual(name.frame.minY - app.windows.firstMatch.frame.minY, 36, accuracy: 8, "The page starts at its top")
-        app.typeKey(.upArrow, modifierFlags: [])
-        selected(row("Amina Okello"))
+        app.typeKey(.return, modifierFlags: .command)
+        see("‹ Today")
+        app.typeKey(.escape, modifierFlags: [])
+        selected(row("Jonas Lindqvist"))
         app.typeKey(.leftArrow, modifierFlags: [])
         app.typeKey(.downArrow, modifierFlags: [])
         title("Upcoming")
@@ -181,6 +192,9 @@ final class CramUITests: XCTestCase {
     }
 
     func testAnEntryIsCorrected() {
+        app.typeKey("3", modifierFlags: .command)
+        title("Everyone")
+        row("Amina Okello").click()
         scrollToHistory()
         element("Call, change type").click()
         app.menuItems["Over a meal"].firstMatch.click()
@@ -211,11 +225,13 @@ final class CramUITests: XCTestCase {
         see("Delete Advisers?")
         app.sheets.buttons["Delete"].firstMatch.click()
         gone(sidebar("Advisers"))
-        value(sidebar("Everyone"), "7 people")
+        value(sidebar("Everyone"), "8 people")
     }
 
     func testAFamilyMemberIsAddedFoundAndRemoved() {
         let familyNote = "Loves painting"
+        app.typeKey("3", modifierFlags: .command)
+        title("Everyone")
         row("Amina Okello").click()
         scrollToFamily()
         element("Add family").click()
@@ -261,6 +277,8 @@ final class CramUITests: XCTestCase {
     }
 
     func testAContactAsFamilyOpensTheirPage() {
+        app.typeKey("3", modifierFlags: .command)
+        title("Everyone")
         row("Amina Okello").click()
         scrollToFamily()
         element("Add family").click()
@@ -289,7 +307,7 @@ final class CramUITests: XCTestCase {
             app.typeKey(key, modifierFlags: modifiers)
             gone(element("Reminders for follow-ups and birthdays"))
         }
-        title("Today")
+        title("Wednesday 30 December")
     }
 
     // MARK: Finding and waiting

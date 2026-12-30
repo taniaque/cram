@@ -30,6 +30,51 @@ struct TodayView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Palette.background)
+        .onMoveCommand { direction in
+            guard focus == .list, !noteFocused, model.pageInToday == nil else { return }
+            let ids = day.waiting.map(\.person.id)
+            guard !ids.isEmpty else { return }
+            let current = model.selection.flatMap { ids.firstIndex(of: $0) } ?? -1
+            model.selection = ids[max(0, min(ids.count - 1, current + (direction == .up ? -1 : 1)))]
+            keyboardMoved = true
+        }
+        .onKeyPress(phases: .down) { press in
+            switch press.key {
+            case .escape:
+                if model.pageInToday != nil { model.pageInToday = nil; return .handled }
+                guard focus == .list, !noteFocused, model.openInToday != nil else { return .ignored }
+                model.openInToday = nil
+                return .handled
+            case "[":
+                guard press.modifiers.contains(.command), model.pageInToday != nil else { return .ignored }
+                model.pageInToday = nil
+                return .handled
+            case .return:
+                guard focus == .list, !noteFocused, model.pageInToday == nil,
+                      let id = model.selection, day.waiting.contains(where: { $0.person.id == id })
+                else { return .ignored }
+                if press.modifiers.contains(.command) {
+                    model.pageInToday = id
+                } else {
+                    model.openInToday = id
+                    noteFocused = true
+                }
+                return .handled
+            case .rightArrow:
+                guard focus == .list, !noteFocused, model.pageInToday == nil,
+                      let id = model.selection, day.waiting.contains(where: { $0.person.id == id })
+                else { return .ignored }
+                model.openInToday = id
+                noteFocused = true
+                return .handled
+            case .leftArrow:
+                guard focus == .list, model.pageInToday == nil else { return .ignored }
+                focus = .sidebar
+                return .handled
+            default:
+                return .ignored
+            }
+        }
     }
 
     private var screen: some View {
@@ -60,48 +105,6 @@ struct TodayView: View {
         .focused($focus, equals: .list)
         .focusSection()
         .typeToSearch(focus: $focus)
-        .onMoveCommand { direction in
-            guard focus == .list, !noteFocused else { return }
-            let ids = day.waiting.map(\.person.id)
-            guard !ids.isEmpty else { return }
-            let current = model.selection.flatMap { ids.firstIndex(of: $0) } ?? -1
-            model.selection = ids[max(0, min(ids.count - 1, current + (direction == .up ? -1 : 1)))]
-            keyboardMoved = true
-        }
-        .onKeyPress(phases: .down) { press in
-            guard focus == .list, !noteFocused else { return .ignored }
-            switch press.key {
-            case .return:
-                guard let id = model.selection, day.waiting.contains(where: { $0.person.id == id })
-                else { return .ignored }
-                if press.modifiers.contains(.command) {
-                    model.pageInToday = id
-                } else {
-                    model.openInToday = id
-                    noteFocused = true
-                }
-                return .handled
-            case .rightArrow:
-                guard let id = model.selection, day.waiting.contains(where: { $0.person.id == id })
-                else { return .ignored }
-                model.openInToday = id
-                noteFocused = true
-                return .handled
-            case .leftArrow:
-                focus = .sidebar
-                return .handled
-            case .escape:
-                if model.pageInToday != nil { model.pageInToday = nil; return .handled }
-                if model.openInToday != nil { model.openInToday = nil; return .handled }
-                return .ignored
-            case "[":
-                guard press.modifiers.contains(.command), model.pageInToday != nil else { return .ignored }
-                model.pageInToday = nil
-                return .handled
-            default:
-                return .ignored
-            }
-        }
     }
 
     // MARK: Title
@@ -402,6 +405,7 @@ struct TodayView: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel("\(entry.person.name), \(entry.entry.text)")
                     }
                 }
             }
