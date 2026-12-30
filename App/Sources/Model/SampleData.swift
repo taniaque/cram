@@ -57,6 +57,7 @@ enum SampleData {
                 group: partners.id, followUpIn: 0,
                 caresAbout: "Traceable materials and long-term relationships with mills.",
                 promised: "Introduce her to the regenerative cotton cooperative.",
+                birthday: Birthday(day: 30, month: 12, year: 1988),
                 history: [
                     (12, "Lunch. Talked through the new supplier standards and her plans for Osaka.", .meal),
                     (61, "Video call. The mill visit went better than expected.", .call),
@@ -118,7 +119,8 @@ enum SampleData {
     private static func person(
         _ uuid: String, _ name: String, role: String, organisation: String,
         group: PersonGroup.ID, followUpIn days: Int, caresAbout: String, promised: String,
-        family: [FamilyMember] = [], history: [(daysAgo: Int, text: String, kind: InteractionKind)]
+        birthday: Birthday? = nil, family: [FamilyMember] = [],
+        history: [(daysAgo: Int, text: String, kind: InteractionKind)]
     ) -> Person {
         let entries = history.map { entry in
             Interaction(
@@ -128,7 +130,7 @@ enum SampleData {
         }
         return Person(
             id: UUID(uuidString: uuid)!, name: name, role: role, organisation: organisation,
-            groupID: group, followUp: day.adding(days: days),
+            groupID: group, followUp: day.adding(days: days), birthday: birthday,
             caresAbout: caresAbout, promised: promised, family: family, history: entries,
             created: date(daysAgo: (history.last?.daysAgo ?? 0) + 1),
             modified: date(daysAgo: history.first?.daysAgo ?? 0)

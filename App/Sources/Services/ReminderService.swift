@@ -54,7 +54,7 @@ final class ReminderService {
 
     private func askAndSchedule() async {
         guard let wanted else { return }
-        if !requested, wanted.people.contains(where: { $0.followUp != nil }) {
+        if !requested, ReminderPlanner.hasSomethingToRemember(wanted.people) {
             requested = true
             do {
                 _ = try await center.requestAuthorization(options: [.alert, .sound])
