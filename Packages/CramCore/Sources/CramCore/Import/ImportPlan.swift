@@ -44,7 +44,8 @@ public struct ImportPlan: Sendable {
 
     public init(candidates: [ImportCandidate], existing: [Person]) {
         let index = PersonIndex(existing: existing)
-        let candidates = CandidateDedup.deduplicated(candidates)
+        // No name, no person: a candidate blank after trimming is left out, whatever the source.
+        let candidates = CandidateDedup.deduplicated(candidates.filter { !ImportKeys.isBlank($0.name) })
         items = candidates.enumerated().map { position, candidate in
             Item(id: position, candidate: candidate, outcome: index.outcome(for: candidate))
         }

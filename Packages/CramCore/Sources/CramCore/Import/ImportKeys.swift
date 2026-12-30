@@ -6,15 +6,29 @@ enum ImportKeys {
         text.allSatisfy(\.isWhitespace)
     }
 
-    /// Two names could belong to the same person: same surname or same first name, unless either is a single word or initial.
+    /// Two names could belong to the same person. An empty name fits any name. A name of one word
+    /// must be the other's first name or surname, or their beginning from two letters. An initial
+    /// must be the first letter of the other first name. Otherwise the surname or first name must agree.
     static func namesCouldMatch(_ first: String, _ second: String) -> Bool {
-        let firstWords = nameKey(first).split(separator: " ")
-        let secondWords = nameKey(second).split(separator: " ")
-        if firstWords.count <= 1 || secondWords.count <= 1 { return true }
-        let firstFirst = firstWords.first.map(String.init) ?? ""
-        let secondFirst = secondWords.first.map(String.init) ?? ""
-        if firstFirst.count == 1 || secondFirst.count == 1 { return true }
+        let firstWords = nameKey(first).split(separator: " ").map(String.init)
+        let secondWords = nameKey(second).split(separator: " ").map(String.init)
+        if firstWords.isEmpty || secondWords.isEmpty { return true }
+        if firstWords.count == 1 { return oneWord(firstWords[0], fits: secondWords) }
+        if secondWords.count == 1 { return oneWord(secondWords[0], fits: firstWords) }
+        let firstFirst = firstWords[0]
+        let secondFirst = secondWords[0]
+        if firstFirst.count == 1, firstFirst.first != secondFirst.first { return false }
+        if secondFirst.count == 1, secondFirst.first != firstFirst.first { return false }
         return firstWords.last == secondWords.last || firstFirst == secondFirst
+    }
+
+    /// A one-word name fits when it is the other's first name or surname, or their beginning from two letters.
+    private static func oneWord(_ word: String, fits other: [String]) -> Bool {
+        let first = other[0]
+        let surname = other[other.count - 1]
+        if word == first || word == surname { return true }
+        guard word.count >= 2 else { return false }
+        return first.hasPrefix(word) || surname.hasPrefix(word)
     }
 
     /// Two people with different profiles are not duplicates, even if their other details agree.
@@ -75,7 +89,23 @@ enum ImportKeys {
         return result.split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 
-    static func nameKey(_ text: String) -> String { normalised(text) }
+    /// Words that stand in front of a name without being part of it, with or without a full stop.
+    private static let titles: Set<String> = [
+        "dr", "prof", "professor", "mr", "mrs", "ms", "mx", "sir", "dame", "ir"
+    ]
+
+    static func nameKey(_ text: String) -> String {
+        let normalised = normalised(text)
+        let words = normalised.split(separator: " ")
+        var start = words.startIndex
+        while start < words.endIndex, titles.contains(String(words[start])) { start += 1 }
+        // A person called only "Dr" keeps the name as key.
+        if start == words.endIndex { return normalised }
+        return words[start...].joined(separator: " ")
+    }
+
+    /// Endings that may be a parent and a child rather than the same person: Jr, Sr, II, III, IV.
+    static let nameSuffixes: Set<String> = ["jr", "sr", "ii", "iii", "iv"]
 
     private static let organisationEndings: Set<String> = [
         "ltd", "limited", "inc", "incorporated", "gmbh", "bv", "llc", "plc", "llp",
