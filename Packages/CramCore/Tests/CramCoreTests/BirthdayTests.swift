@@ -165,8 +165,10 @@ private func member(
     let entries = Birthdays.all([amina, jonas])
     let leos = entries.filter { Text.folded($0.name) == "leo" }
     #expect(leos.count == 1)
-    // The person whose name sorts first.
+    // The person whose name sorts first, whichever page is read first.
     #expect(leos[0].person.name == "Amina Okello")
+    let other = Birthdays.all([jonas, amina]).filter { Text.folded($0.name) == "leo" }
+    #expect(other.map(\.person.name) == ["Amina Okello"])
 }
 
 // MARK: The reminder plan
@@ -407,6 +409,10 @@ private func member(
     #expect(plan.items[0].candidate.birthday == first.birthday)
     let saved = plan.apply([:], existing: [], now: now)
     #expect(saved[0].birthday == first.birthday)
+    // A first candidate without a birthday takes the one of the second.
+    let without = ImportCandidate(name: "Amina Okello", emails: ["amina@example.com"])
+    let filled = ImportPlan(candidates: [without, second], existing: [])
+    #expect(filled.items.map(\.candidate.birthday) == [second.birthday])
 }
 
 // MARK: Reading a birthday from date components

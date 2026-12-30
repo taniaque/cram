@@ -383,3 +383,16 @@ extension DayPlan.Hello {
     #expect(plan.hellos.count == 20)
     #expect(plan.done.isEmpty)
 }
+
+@Test func anExpectedBabyIsNoBirthdayOnToday() {
+    let today = CalendarDay("2027-01-05")!
+    let amina = Person(name: "Amina Okello", family: [
+        FamilyMember(relation: .child, name: "Expected", birthday: Birthday(day: 9, month: 1, year: 2027)),
+        FamilyMember(relation: .child, name: "Leo", birthday: Birthday(day: 9, month: 1, year: 2025)),
+    ])
+    let plan = DayPlan(people: [amina], today: today)
+    #expect(plan.birthdays.map(\.text) == ["Leo turns 2"])
+    #expect(plan.week.flatMap(\.birthdays).map(\.name) == ["Leo"])
+    // On the day of birth itself nobody turns anything yet.
+    #expect(DayPlan(people: [amina], today: CalendarDay("2027-01-09")!).waiting.map(\.birthday) == ["Leo turns 2 today"])
+}
