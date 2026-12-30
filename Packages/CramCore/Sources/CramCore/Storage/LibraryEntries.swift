@@ -50,14 +50,16 @@ extension Library {
         }
     }
 
-    /// Replaces one history entry with its edited version in every history that has it, each
-    /// keeping its own links. Unknown people and entries are ignored.
+    /// Replaces one history entry with its edited version in every history that has it. Each
+    /// history keeps its own links. Unknown people and entries are ignored.
     public mutating func save(_ entry: Interaction, for personID: Person.ID, now: Date) {
         for id in peopleLinked(to: entry.id, including: personID) {
             guard var updated = person(id),
-                  updated.history.contains(where: { $0.id == entry.id })
+                  let stored = updated.history.first(where: { $0.id == entry.id })
             else { continue }
-            updated.record(entry)
+            var edited = entry
+            edited.introduced = stored.introduced
+            updated.record(edited)
             put(updated, now: now)
         }
     }
@@ -78,13 +80,8 @@ extension Library {
     /// change was made on. A change that reaches several people is one change, so one undo
     /// brings everything back.
     private func peopleLinked(to interaction: Interaction.ID, including personID: Person.ID) -> [Person.ID] {
-        guard pageHolds(interaction, personID) else { return [] }
-        return peopleWithInteraction(interaction)
-    }
-
-    /// Whether the page's person holds the entry, so a change made on their page reaches no one else.
-    private func pageHolds(_ interaction: Interaction.ID, _ personID: Person.ID) -> Bool {
-        person(personID)?.history.contains { $0.id == interaction } == true
+        let ids = peopleWithInteraction(interaction)
+        return ids.contains(personID) ? ids : []
     }
 
     /// Removes a family member and the reciprocal link held by its contact. Both records change
