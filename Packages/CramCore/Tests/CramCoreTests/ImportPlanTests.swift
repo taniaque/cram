@@ -102,7 +102,7 @@ import Testing
     @Test func phoneMatchingUsesLastNineDigitsAndSharedSurname() {
         let original = Person(name: "Amina Okello", phones: ["+44 20 7946 0958"], created: created)
         let same = ImportCandidate(name: "Amina Okello", phones: ["02079460958"])
-        let differentSurname = ImportCandidate(name: "Amina Smith", phones: ["02079460958"])
+        let differentSurname = ImportCandidate(name: "Jonas Smith", phones: ["02079460958"])
         let tooShort = ImportCandidate(name: "Amina Smith", phones: ["1234"])
 
         guard case .unchanged = ImportPlan(candidates: [same], existing: [original]).items[0].outcome else {
@@ -148,7 +148,7 @@ import Testing
         guard case .perhaps = ImportPlan(candidates: [candidate], existing: [original]).items[0].outcome else {
             Issue.record("Expected a possible short-name match"); return
         }
-        let notAPrefix = Person(name: "Da Okello", organisation: "Baobab", created: created)
+        let notAPrefix = Person(name: "Xz Okello", organisation: "Baobab", created: created)
         guard case .new = ImportPlan(
             candidates: [ImportCandidate(name: "Daniel Okello", organisation: "Baobab")],
             existing: [notAPrefix]
@@ -384,12 +384,14 @@ import Testing
         #expect(id == byPhone.id)
     }
 
-    @Test func equalStrengthCertainTieChoosesEarliestPerson() {
-        let first = Person(name: "Amina Okello", emails: ["shared@example.com"], created: created)
-        let second = Person(name: "Amina Smith", emails: ["shared@example.com"], created: created)
+    @Test func equalStrengthCertainTieChoosesLowestID() throws {
+        let firstID = try #require(UUID(uuidString: "00000000-0000-0000-0000-000000000001"))
+        let secondID = try #require(UUID(uuidString: "00000000-0000-0000-0000-000000000002"))
+        let first = Person(id: firstID, name: "Amina Okello", emails: ["shared@example.com"], created: created)
+        let second = Person(id: secondID, name: "Amina Smith", emails: ["shared@example.com"], created: created)
         let candidate = ImportCandidate(name: "Amina Okello", emails: ["SHARED@example.com"])
         guard case .perhaps(let id) = ImportPlan(
-            candidates: [candidate], existing: [first, second]
+            candidates: [candidate], existing: [second, first]
         ).items[0].outcome else {
             Issue.record("Two certain matches must be ambiguous"); return
         }
@@ -408,11 +410,13 @@ import Testing
         #expect(id == certain.id)
     }
 
-    @Test func equalStrengthPerhapsTieChoosesEarliestPerson() {
-        let first = Person(name: "Jonah Reed", created: created)
-        let second = Person(name: "Jonah Reed", created: created)
+    @Test func equalStrengthPerhapsTieChoosesLowestID() throws {
+        let firstID = try #require(UUID(uuidString: "00000000-0000-0000-0000-000000000001"))
+        let secondID = try #require(UUID(uuidString: "00000000-0000-0000-0000-000000000002"))
+        let first = Person(id: firstID, name: "Jonah Reed", created: created)
+        let second = Person(id: secondID, name: "Jonah Reed", created: created)
         guard case .perhaps(let id) = ImportPlan(
-            candidates: [ImportCandidate(name: "Jonah Reed")], existing: [first, second]
+            candidates: [ImportCandidate(name: "Jonah Reed")], existing: [second, first]
         ).items[0].outcome else {
             Issue.record("Expected a possible match"); return
         }
