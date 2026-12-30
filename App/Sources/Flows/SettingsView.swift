@@ -6,8 +6,6 @@ struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
 
-    @AppStorage("cram.remindersEnabled") private var remindersEnabled = true
-    @AppStorage("cram.reminderHour") private var reminderHour = 9
     @State private var busy = false
     @State private var restoreBackup: Backup?
     @State private var showingRestore = false
@@ -16,6 +14,7 @@ struct SettingsView: View {
     init() {}
 
     var body: some View {
+        @Bindable var model = model
         VStack(spacing: 0) {
             HStack {
                 Spacer()
@@ -32,20 +31,21 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 32) {
                     VStack(alignment: .leading, spacing: 14) {
                         Text("Reminders").font(.sectionTitle)
-                        Toggle("Follow-up reminders", isOn: $remindersEnabled)
+                        Toggle("Follow-up reminders", isOn: $model[dynamicMember: \.remindersEnabled])
                             .toggleStyle(.switch)
                             .tint(Palette.done)
                         HStack {
                             Text("At").font(.bodyText)
-                            Picker("Hour", selection: $reminderHour) {
+                            Picker("Hour", selection: $model[dynamicMember: \.reminderHour]) {
                                 ForEach(0..<24, id: \.self) { hour in
                                     Text(String(format: "%02d:00", hour)).tag(hour)
                                 }
                             }
                             .labelsHidden()
                             .fixedSize()
+                            .disabled(!model.remindersEnabled)
                         }
-                        Text(model.reminderStatus ?? "Set a follow-up to turn on reminders.")
+                        Text(model.reminderStatus)
                             .font(.small)
                             .foregroundStyle(Palette.secondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -153,15 +153,16 @@ struct SettingsView: View {
 
     private func export(history: Bool) {
         busy = true
-        let text = history ? CSVExport.history(model.library.people) : CSVExport.people(model.library.people, groups: model.library.groups)
-        let data = Data(text.utf8)
+        let people = model.library.people
+        let groups = model.library.groups
         Task {
             defer { busy = false }
             do {
                 let url = history ? await FileService.saveHistoryCSV() : await FileService.savePeopleCSV()
                 guard let url else { return }
                 try await Task.detached(priority: .userInitiated) {
-                    try data.write(to: url, options: .atomic)
+                    let text = history ? CSVExport.history(people) : CSVExport.people(people, groups: groups)
+                    try Data(text.utf8).write(to: url, options: .atomic)
                 }.value
                 FileService.restrictToOwner(url)
             } catch {
@@ -186,7 +187,8 @@ struct SettingsView: View {
     }
 
     private func openNotificationSettings() {
-        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.notifications") {
+        let query = Bundle.main.bundleIdentifier.map { "?\($0)" } ?? ""
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.notifications\(query)") {
             NSWorkspace.shared.open(url)
         }
     }

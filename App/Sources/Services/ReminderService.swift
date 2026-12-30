@@ -28,10 +28,15 @@ final class ReminderService {
         Task { await self.refreshPermission() }
     }
 
-    func libraryChanged(_ people: [Person], today: CalendarDay) {
+    func libraryChanged(_ people: [Person], today: CalendarDay, enabled: Bool, hour: Int) {
         pending?.cancel()
         revision += 1
         let currentRevision = revision
+        center.removeAllPendingNotificationRequests()
+        guard enabled else {
+            permissionPending = false
+            return
+        }
         if people.contains(where: { $0.followUp != nil }), !requested {
             permissionPending = true
         } else if !people.contains(where: { $0.followUp != nil }) {
@@ -39,9 +44,9 @@ final class ReminderService {
         }
         let requestPermission = permissionPending
         pending = Task { [weak self] in
-            do { try await Task.sleep(for: .seconds(1)) } catch { return }
             await self?.replaceNotifications(
-                people: people, today: today, requestPermission: requestPermission, revision: currentRevision
+                people: people, today: today, enabled: enabled, hour: hour,
+                requestPermission: requestPermission, revision: currentRevision
             )
         }
     }
@@ -59,8 +64,10 @@ final class ReminderService {
     }
 
     private func replaceNotifications(
-        people: [Person], today: CalendarDay, requestPermission: Bool, revision: Int
+        people: [Person], today: CalendarDay, enabled: Bool, hour: Int,
+        requestPermission: Bool, revision: Int
     ) async {
+        guard enabled, revision == self.revision else { return }
         if requestPermission {
             permissionPending = false
             if !requested {
@@ -69,14 +76,14 @@ final class ReminderService {
                     _ = try await center.requestAuthorization(options: [.alert, .sound])
                 } catch {
                     requested = false
-                    permissionPending = true
+                    if revision == self.revision { permissionPending = true }
                 }
             }
         }
         await refreshPermission()
-        guard revision == self.revision else { return }
-        let hour = Calendar.current.component(.hour, from: Date())
-        let plan = ReminderPlanner.plan(people, today: today, currentHour: hour)
+        guard enabled, revision == self.revision else { return }
+        let currentHour = Calendar.current.component(.hour, from: Date())
+        let plan = ReminderPlanner.plan(people, today: today, currentHour: currentHour, hour: hour)
         replaceWaitingNotifications(with: plan)
     }
 

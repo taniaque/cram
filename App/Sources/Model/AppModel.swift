@@ -33,8 +33,36 @@ final class AppModel {
     private(set) var notice: String?
     var alert: AppAlert?
     private(set) var isReadOnly = false
+    var remindersEnabled: Bool {
+        didSet {
+            defaults?.set(remindersEnabled, forKey: Self.enabledKey)
+            replanReminders()
+        }
+    }
+    var reminderHour: Int {
+        didSet {
+            let valid = max(0, min(23, reminderHour))
+            if valid != reminderHour { reminderHour = valid; return }
+            defaults?.set(reminderHour, forKey: Self.hourKey)
+            replanReminders()
+        }
+    }
     /// Settings uses this to explain how to turn reminders back on.
-    private(set) var reminderStatus: String?
+    var reminderStatus: String {
+        guard remindersEnabled else {
+            return "Follow-up reminders are off in Cram. Turn them on to choose an hour."
+        }
+        guard let permissionStatus else { return "Set a follow-up to turn on reminders." }
+        switch permissionStatus {
+        case .authorized, .provisional: return "Follow-up reminders are on."
+        case .denied: return "Reminders are off. Turn on Cram in System Settings > Notifications to receive follow-up reminders."
+        case .notDetermined: return "Set a follow-up to turn on reminders."
+        default: return "Reminders are unavailable in this version of macOS."
+        }
+    }
+    private var permissionStatus: UNAuthorizationStatus?
+    private static let enabledKey = "cram.remindersEnabled"
+    private static let hourKey = "cram.reminderHour"
 
     var list: PeopleList {
         _ = library
@@ -49,6 +77,8 @@ final class AppModel {
     @ObservationIgnored
     private let todayProvider: () -> CalendarDay
     @ObservationIgnored
+    private let defaults: UserDefaults?
+    @ObservationIgnored
     private var saver: LibrarySaver?
     @ObservationIgnored
     private var saveTask: Task<Void, Never>?
@@ -59,25 +89,29 @@ final class AppModel {
     @ObservationIgnored
     private var wakeObserver: (any NSObjectProtocol)?
 
-    init(library: Library, saver: LibrarySaver?, today: @escaping () -> CalendarDay) {
+    init(library: Library, saver: LibrarySaver?, today: @escaping () -> CalendarDay, defaults: UserDefaults? = nil) {
         let currentDay = today()
         self.library = library
         self.saver = saver
         self.todayProvider = today
+        self.defaults = defaults
+        self.remindersEnabled = defaults?.object(forKey: Self.enabledKey) as? Bool ?? true
+        let storedHour = defaults?.object(forKey: Self.hourKey) as? Int ?? 9
+        self.reminderHour = max(0, min(23, storedHour))
         self.filter = .today
         self.search = ""
         self.selection = nil
         self.notice = nil
         self.alert = nil
-        self.reminderStatus = nil
         self.today = currentDay
         self.cachedList = PeopleList(people: library.people, groups: library.groups, today: currentDay)
         startWatchingDay()
     }
 
     static func live() -> AppModel {
+        let defaults: UserDefaults? = CommandLine.arguments.contains("--snapshots") ? nil : .standard
         guard let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
-            let model = AppModel(library: Library(), saver: nil, today: { CalendarDay.today() })
+            let model = AppModel(library: Library(), saver: nil, today: { CalendarDay.today() }, defaults: defaults)
             model.isReadOnly = true
             model.alert = AppAlert(
                 title: "Your library could not be opened",
@@ -91,17 +125,20 @@ final class AppModel {
         )
         do {
             let loaded = try folder.load()
+            var opened = Library(people: loaded.people, groups: loaded.groups)
+            let initialChanges = opened.takeChanges()
             let model = AppModel(
-                library: Library(people: loaded.people, groups: loaded.groups),
-                saver: nil, today: { CalendarDay.today() }
+                library: opened, saver: nil, today: { CalendarDay.today() }, defaults: defaults
             )
             model.saver = LibrarySaver(folder: folder) { [weak model] message in
                 model?.alert = AppAlert(title: "Your library was not saved", message: message)
             }
+            model.enqueueSave(initialChanges)
             model.reminderService = ReminderService(
                 open: { [weak model] reminder in model?.openReminder(reminder) },
                 permission: { [weak model] status in model?.remindersPermissionChanged(status) }
             )
+            model.replanReminders()
             if !loaded.unreadable.isEmpty {
                 model.alert = AppAlert(
                     title: "Some records could not be read",
@@ -110,7 +147,7 @@ final class AppModel {
             }
             return model
         } catch {
-            let model = AppModel(library: Library(), saver: nil, today: { CalendarDay.today() })
+            let model = AppModel(library: Library(), saver: nil, today: { CalendarDay.today() }, defaults: defaults)
             model.isReadOnly = true
             model.alert = AppAlert(
                 title: "Your library could not be opened",
@@ -251,20 +288,22 @@ final class AppModel {
         updated.change(to: target, now: Date())
         let changes = updated.takeChanges()
         library = updated
-        if let saver {
-            let previous = saveTask
-            let changesToSave = changes
-            saveTask = Task {
-                await previous?.value
-                await saver.save(changesToSave)
-            }
-        }
+        enqueueSave(changes)
         remember(action, before: before)
     }
 
-    func finishSaving() async {
+    private func enqueueSave(_ changes: Library.Changes) {
+        guard let saver, !changes.isEmpty else { return }
+        let previous = saveTask
+        saveTask = Task {
+            await previous?.value
+            _ = await saver.save(changes)
+        }
+    }
+
+    func finishSaving() async -> String? {
         await saveTask?.value
-        await saver?.finish()
+        return await saver?.finish()
     }
 
     private func remember(_ action: Change, before: Library) {
@@ -293,7 +332,9 @@ final class AppModel {
     }
 
     private func replanReminders() {
-        Task { await reminderService?.libraryChanged(library.people, today: today) }
+        reminderService?.libraryChanged(
+            library.people, today: today, enabled: remindersEnabled, hour: reminderHour
+        )
     }
 
     private func startWatchingDay() {
@@ -335,19 +376,11 @@ final class AppModel {
     }
 
     private func remindersPermissionChanged(_ status: UNAuthorizationStatus) {
-        switch status {
-        case .authorized, .provisional:
-            reminderStatus = "Follow-up reminders are on."
-        case .denied:
-            reminderStatus = "Reminders are off. Turn on Cram in System Settings > Notifications to receive follow-up reminders."
-            alert = AppAlert(
-                title: "Reminders are off",
-                message: "Cram will keep working without notifications. To turn them on, open System Settings > Notifications and allow Cram."
-            )
-        case .notDetermined:
-            reminderStatus = "Reminders are off. Set a follow-up to turn them on."
-        default:
-            reminderStatus = "Reminders are unavailable in this version of macOS."
-        }
+        permissionStatus = status
+        guard remindersEnabled, status == .denied else { return }
+        alert = AppAlert(
+            title: "Reminders are off",
+            message: "Cram will keep working without notifications. To turn them on, open System Settings > Notifications and allow Cram."
+        )
     }
 }

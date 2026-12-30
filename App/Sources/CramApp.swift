@@ -34,7 +34,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         Task { @MainActor in
-            await model.finishSaving()
+            var failure = await model.finishSaving()
+            while let message = failure {
+                let alert = NSAlert()
+                alert.messageText = "Your last changes are not saved"
+                alert.informativeText = message
+                // The first button is the default, so Return tries again.
+                alert.addButton(withTitle: "Try Again")
+                alert.addButton(withTitle: "Quit Anyway")
+                alert.addButton(withTitle: "Cancel")
+                switch alert.runModal() {
+                case .alertFirstButtonReturn:
+                    failure = await model.finishSaving()
+                case .alertSecondButtonReturn:
+                    NSApplication.shared.reply(toApplicationShouldTerminate: true)
+                    return
+                default:
+                    NSApplication.shared.reply(toApplicationShouldTerminate: false)
+                    return
+                }
+            }
             NSApplication.shared.reply(toApplicationShouldTerminate: true)
         }
         return .terminateLater
