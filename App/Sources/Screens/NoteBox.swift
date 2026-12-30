@@ -55,7 +55,7 @@ struct NoteBox: View {
         window.noteDrafts[person.id] = nil
         window.persistDrafts()
         focus = false
-        confirmation = model.notice
+        confirmation = model.notice?.text
         onSave()
     }
 }

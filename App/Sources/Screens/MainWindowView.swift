@@ -22,12 +22,13 @@ struct MainWindowView: View {
     var body: some View {
         @Bindable var window = window
         HStack(spacing: 0) {
-            SidebarView(focus: $focus)
+            SidebarView(focus: $focus, keyboardFocus: focus == .sidebar)
             PeopleColumnView(focus: $focus)
             PersonPageView(person: person, focus: $focus)
         }
         .frame(minWidth: 960, minHeight: 600)
         .background(Palette.background)
+        .overlay(alignment: .bottom) { NoticeBar() }
         .sheet(item: $window.sheet) { route in
             switch route.destination {
             case .person(let person): PersonEditor(person: person)
@@ -87,6 +88,64 @@ struct MainWindowView: View {
         if let id = model.selection, people.contains(where: { $0.id == id }) { return }
         if selectingPlace || model.selection == nil {
             model.selection = people.first?.id
+        }
+    }
+}
+
+/// One quiet line at the bottom centre of the window: what just happened, and Undo when the
+/// change can be undone. An overlay, so it never moves the content.
+private struct NoticeBar: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.undoManager) private var undoManager
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    @State private var current: Notice?
+    @State private var visible = false
+
+    var body: some View {
+        Group {
+            if let current {
+                HStack(spacing: 16) {
+                    Text(current.text)
+                        .font(.small)
+                        .foregroundStyle(Palette.ink)
+                        .lineLimit(1)
+                    if undoManager?.canUndo == true {
+                        Button("Undo") { visible = false; undoManager?.undo() }
+                            .buttonStyle(.plain)
+                            .font(.small)
+                            .foregroundStyle(Palette.action)
+                    }
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .background(Palette.field, in: RoundedRectangle(cornerRadius: Metrics.fieldRadius))
+                .overlay(RoundedRectangle(cornerRadius: Metrics.fieldRadius)
+                    .strokeBorder(Palette.line, lineWidth: 1))
+                .opacity(visible ? 1 : 0)
+                .allowsHitTesting(visible)
+                .accessibilityHidden(!visible)
+            }
+        }
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: visible)
+        .padding(.bottom, 20)
+        .onChange(of: model.notice) { _, new in
+            guard let new, new.showsInWindow else { return }
+            current = new
+            visible = true
+            AccessibilityNotification.Announcement(new.text).post()
+        }
+        .task(id: current?.id) {
+            guard current != nil else { return }
+            do {
+                try await Task.sleep(for: .seconds(6))
+                visible = false
+                // Let the fade finish before the line leaves the window.
+                try await Task.sleep(for: .milliseconds(300))
+                current = nil
+            } catch {
+                // A newer notice replaced this one; its own task runs now.
+            }
         }
     }
 }

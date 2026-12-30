@@ -66,7 +66,8 @@ struct PeopleColumnView: View {
                 .focusEffectDisabled()
                 .focused($focus, equals: .list)
                 .onChange(of: model.selection) { _, id in
-                    if let id { proxy.scrollTo(id) }
+                    // No anchor: the shortest scroll that shows the row, never a jump to the centre.
+                    if let id { proxy.scrollTo(ListRow.scrollID(for: id), anchor: nil) }
                 }
                 .onMoveCommand { direction in
                     let ids = sections.flatMap(\.people).map(\.id)
@@ -92,6 +93,11 @@ struct PeopleColumnView: View {
             guard !model.search.isEmpty else { return .ignored }
             model.search = ""
             focus = .list
+            return .handled
+        }
+        .onKeyPress(.leftArrow) {
+            guard focus == .list else { return .ignored }
+            focus = .sidebar
             return .handled
         }
     }
@@ -206,9 +212,12 @@ private enum ListRow: Identifiable {
     var id: String {
         switch self {
         case .heading(let section): return "heading-\(section.rawValue)"
-        case .person(let person): return person.id.uuidString
+        case .person(let person): return Self.scrollID(for: person.id)
         }
     }
+
+    /// The id a person's row carries in the scroll view, so a selection can scroll to it.
+    static func scrollID(for personID: Person.ID) -> String { personID.uuidString }
 }
 
 private struct SectionHeading: View {
