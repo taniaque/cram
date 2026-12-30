@@ -34,11 +34,22 @@ public struct Backup: Equatable, Sendable {
         "Cram backup \(day).crambackup"
     }
 
-    /// For the same id the later `modified` wins; on a tie what is there now stays.
+    /// For the same id the later `modified` wins; on a tie what is there now stays. A deleted
+    /// record comes back when the backup has it alive, and a live record is never deleted.
     /// A person that refers to a group that is in neither place loses the reference.
     public func merged(withPeople currentPeople: [Person], groups currentGroups: [PersonGroup]) -> (people: [Person], groups: [PersonGroup]) {
-        let peopleByID = Self.merging(people, with: currentPeople, id: \.id, modified: \.modified)
-        let groupsByID = Self.merging(groups, with: currentGroups, id: \.id, modified: \.modified)
+        merged(withPeople: currentPeople, groups: currentGroups, now: created)
+    }
+
+    func merged(
+        withPeople currentPeople: [Person], groups currentGroups: [PersonGroup], now: Date
+    ) -> (people: [Person], groups: [PersonGroup]) {
+        let peopleByID = Self.merging(
+            people, with: currentPeople, id: \.id, modified: \.modified, deleted: \.deleted, now: now
+        )
+        let groupsByID = Self.merging(
+            groups, with: currentGroups, id: \.id, modified: \.modified, deleted: \.deleted, now: now
+        )
         let groupIDs = Set(groupsByID.filter { $0.deleted == nil }.map(\.id))
         let mergedPeople = peopleByID.map { person -> Person in
             var person = person
@@ -50,16 +61,26 @@ public struct Backup: Equatable, Sendable {
     }
 
     private static func merging<T, ID: Hashable>(
-        _ incoming: [T], with current: [T], id: KeyPath<T, ID>, modified: KeyPath<T, Date>
+        _ incoming: [T], with current: [T], id: KeyPath<T, ID>,
+        modified: WritableKeyPath<T, Date>, deleted: KeyPath<T, Date?>, now: Date
     ) -> [T] {
         var result: [ID: T] = [:]
         for value in current { result[value[keyPath: id]] = value }
         for value in incoming {
             let key = value[keyPath: id]
-            if let existing = result[key] {
-                if value[keyPath: modified] > existing[keyPath: modified] { result[key] = value }
-            } else {
+            guard let existing = result[key] else {
                 result[key] = value
+                continue
+            }
+            switch (existing[keyPath: deleted], value[keyPath: deleted]) {
+            case (nil, nil):
+                if value[keyPath: modified] > existing[keyPath: modified] { result[key] = value }
+            case (.some, nil):
+                var restored = value
+                restored[keyPath: modified] = now
+                result[key] = restored
+            case (_, .some):
+                break
             }
         }
         return Array(result.values)
@@ -93,10 +114,10 @@ public struct Backup: Equatable, Sendable {
     }
 }
 
-enum BackupError: LocalizedError, Equatable {
+public enum BackupError: LocalizedError, Equatable, Sendable {
     case notABackup, newerVersion(Int), damaged
 
-    var errorDescription: String? {
+    public var errorDescription: String? {
         switch self {
         case .notABackup: "This file is not a Cram backup."
         case .newerVersion: "This backup comes from a newer version of Cram. Update Cram, then try again."
