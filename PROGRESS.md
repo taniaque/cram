@@ -28,14 +28,17 @@ Milestone 2, the screens, is merged. Cram builds, starts and quits on a real Mac
 - [x] More spark on Today and a small card for a person, both asked for by the owner on 30 December 2026: a sun whose rays light up as the day is done, movement when someone is ticked off, a greeting. The card opens from the week, promises, birthdays, "Worth a hello" and "Done today"; the full profile stays one click away
 - [x] Photos in the circles, from Apple Contacts, asked for by the owner on 30 December 2026. A small square JPEG stands in the person's own record, so backup, undo and deletion include it. A ring in the group's colour stays around it. Whoever has no photo keeps the initials. The sample people have drawn portraits
 - [x] Today is about people, not tasks. The owner said on 30 December 2026: "Dont make it a todo app. Strictly relationship management." So the circles to tick, the list "You promised" and "Done today" are gone. Each person shows what was last talked about and how long ago, a promise is part of that line, up to three people are worth a hello, and "In touch today" closes the page. This rule holds for every screen: no checkboxes, no task lists, no "done"
+- [x] Corrections from two more checks of the whole app: keyboard and search on Today, saving at once, reminders that open a closed window, family links. The sun is always full and turns when somebody was reached; it no longer measures the day
+- [x] A guide for the owner in `docs/GUIDE.md`, written against the code
+- [ ] The clicking tests froze from the first version with cards on Today: any question for the whole accessibility tree never returned. Main suspect was `WeekStrip`, whose columns hid buttons with popovers from VoiceOver; now each circle is a button of its own. `scripts/test-mac.sh` records what the app does meanwhile (`sample-*.txt` in the failures)
 - [ ] Second versions kept for a comparison by picture: `work/window-b`, `work/import-b`
 
 Milestone 3, the first version on the owner's Mac: accessibility pass, keyboard only, 5,000 people, first release build.
 
 Milestone 4, two features the owner chose after a look at other products. Both are built and wait until the first version runs on the owner's Mac. Nothing else is added without asking.
 
-- [ ] A rhythm per person (`work/rhythm`). Raises the stored version from 1 to 2. Before merging, use a Picker for the tick in the menu
-- [ ] A quick note from any app (`work/shortcut`). Needs a try on a real Mac
+- [ ] A rhythm per person (`work/rhythm`). Raises the stored version from 1 to 2. Reviewed and up to date with the main version
+- [ ] A quick note from any app (`work/shortcut`). Reviewed and up to date with the main version. Needs a try on a real Mac
 
 Rule for the stored files: any new field, type or date format raises `version` in `library.json` and in the backup, because an older app would otherwise drop it when it saves.
 

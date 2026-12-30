@@ -239,6 +239,7 @@ final class CramUITests: XCTestCase {
         value(sidebar("Today"), "2 people")
         see("Saved. Next follow-up 30 Jan")
         app.buttons["Undo"].firstMatch.click()
+        gone(app.buttons["Undo"].firstMatch)
         value(sidebar("Today"), "3 people")
         see(row("Amina Okello"))
     }
