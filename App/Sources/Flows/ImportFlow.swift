@@ -459,7 +459,7 @@ private extension ImportSummary {
     var resultText: String {
         var parts: [String] = []
         if added > 0 { parts.append("\(added) \(added == 1 ? "person" : "people") added") }
-        if updated > 0 { parts.append(updated == 1 ? "1 updated" : "\(updated) people updated") }
+        if updated > 0 { parts.append(added > 0 ? "\(updated) updated" : "\(updated) \(updated == 1 ? "person" : "people") updated") }
         return parts.isEmpty ? "Nothing has changed" : parts.joined(separator: ", ")
     }
 }
@@ -607,7 +607,7 @@ private struct ImportReview: View {
                     decisions[item.id] = .merge(person.id, useFileDetails: !usesFile(item.id))
                 }
             } else {
-                Text(filledDetails(item, person: person, answer: decisions[item.id]))
+                Text(existingID(item).flatMap { peopleByID[$0] }.map { filledDetails(item, person: $0) } ?? "No longer in Cram")
                     .font(.small)
                     .foregroundStyle(Palette.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -667,14 +667,10 @@ private struct ImportReview: View {
         }
     }
 
-    private func filledDetails(
-        _ item: ImportPlan.Item, person: Person, answer: ImportPlan.Decision?
-    ) -> String {
-        guard let id = existingID(item) else { return "Already up to date" }
-        let decision = answer ?? {
-            if case .same = item.outcome { return ImportPlan.Decision.merge(id) }
-            return ImportPlan.Decision.skip
-        }()
+    /// Carries the import out for this one person and names what is different afterwards.
+    private func filledDetails(_ item: ImportPlan.Item, person: Person) -> String {
+        var decision = decisions[item.id] ?? .skip
+        if decisions[item.id] == nil, case .same = item.outcome { decision = .merge(person.id) }
         let plan = ImportPlan(candidates: [item.candidate], existing: [person])
         let merged = plan.apply([0: decision], existing: [person], now: Date()).first ?? person
         var filled: [String] = []
