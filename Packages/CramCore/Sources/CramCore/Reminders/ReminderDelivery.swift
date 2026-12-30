@@ -1,0 +1,40 @@
+import Foundation
+
+/// A delivered Cram notification, without the framework objects that own it.
+public struct DeliveredReminder: Hashable, Sendable {
+    public let id: String
+    public let title: String
+    public let body: String
+
+    public init(id: String, title: String, body: String) {
+        self.id = id
+        self.title = title
+        self.body = body
+    }
+}
+
+extension ReminderPlanner {
+    /// Delivered notifications that no longer describe the people waiting on their day.
+    /// Identifiers Cram does not recognise are left alone.
+    public static func deliveredToRemove(
+        _ delivered: [DeliveredReminder], people: [Person], today: CalendarDay, enabled: Bool
+    ) -> [String] {
+        delivered.compactMap { notification in
+            guard let day = day(named: notification.id) else { return nil }
+            guard enabled else { return notification.id }
+            let waiting = people.filter { $0.followUp == day }
+            guard let current = plan(waiting, today: day, currentHour: 0).first,
+                  current.title == notification.title, tells(current.body, notification.body)
+            else { return notification.id }
+            return nil
+        }
+    }
+
+    /// The first notification of a plan also says how many others are late. That count belongs
+    /// to the moment it was planned, so it does not make the notification untrue.
+    private static func tells(_ current: String, _ delivered: String) -> Bool {
+        guard delivered.hasPrefix(current) else { return false }
+        let rest = delivered.dropFirst(current.count)
+        return rest.isEmpty || rest.hasSuffix(" is late.") || rest.hasSuffix(" are late.")
+    }
+}

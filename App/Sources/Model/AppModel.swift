@@ -383,12 +383,20 @@ final class AppModel {
         }
     }
 
+    func applicationDidBecomeActive() {
+        Task { [weak self] in
+            guard let self, await self.reminderService?.refreshPermission() == true else { return }
+            self.replanReminders()
+        }
+    }
+
     private func openReminder(_ id: String) {
         refreshDay()
         filter = .today
         search = ""
         guard ReminderPlanner.day(named: id) != nil else { return }
-        selection = ReminderPlanner.person(toShowFor: id, in: library.people)
+        // When nobody of that day is waiting any more, Today opens as it does from the sidebar.
+        if let person = ReminderPlanner.person(toShowFor: id, in: library.people) { selection = person }
         NSRunningApplication.current.activate(options: [])
     }
 
