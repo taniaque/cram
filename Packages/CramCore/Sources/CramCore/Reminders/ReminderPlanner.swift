@@ -18,7 +18,6 @@ public enum ReminderPlanner {
             guard person.deleted == nil, let followUp = person.followUp else { return nil }
             return (person, followUp)
         }
-        let lateCount = due.filter { $0.day < today }.count
         var byDay: [CalendarDay: [Person]] = [:]
         for entry in due where entry.day > today || (entry.day == today && currentHour < hour) {
             byDay[entry.day, default: []].append(entry.person)
@@ -26,17 +25,23 @@ public enum ReminderPlanner {
         var reminders = byDay.keys.sorted().prefix(max(0, limit)).map { day in
             reminder(for: byDay[day] ?? [], on: day, hour: hour)
         }
-        if lateCount > 0, let first = reminders.first {
-            let late = lateCount == 1 ? " 1 other is late." : " \(lateCount) others are late."
-            reminders[0] = Reminder(
-                id: first.id, day: first.day, hour: first.hour,
-                title: first.title, body: first.body + late, people: first.people)
+        if let first = reminders.first {
+            let lateCount = due.filter { entry in
+                entry.day < first.day && (entry.day < today || currentHour >= hour)
+            }.count
+            if lateCount > 0 {
+                let late = lateCount == 1 ? "1 other is late." : "\(lateCount) others are late."
+                let body = first.body.isEmpty ? late : first.body + " " + late
+                reminders[0] = Reminder(
+                    id: first.id, day: first.day, hour: first.hour,
+                    title: first.title, body: body, people: first.people)
+            }
         }
         return reminders
     }
 
     private static func reminder(for people: [Person], on day: CalendarDay, hour: Int) -> Reminder {
-        let sorted = people.sorted(by: nameFirst)
+        let sorted = people.sorted { Text.compare($0.name, $1.name) == .orderedAscending }
         let title: String
         if sorted.count == 1 {
             title = "Follow up with \(sorted[0].name)"
@@ -64,13 +69,11 @@ public enum ReminderPlanner {
         var parts: [String] = []
         let place = [person.role, person.organisation].filter { !$0.isEmpty }.joined(separator: ", ")
         if !place.isEmpty { parts.append("\(place).") }
-        if !person.promised.isEmpty { parts.append("You promised: \(person.promised).") }
+        if !person.promised.isEmpty {
+            guard let last = person.promised.last else { return parts.joined(separator: " ") }
+            let end = ".?!".contains(last) ? "" : "."
+            parts.append("You promised: \(person.promised)\(end)")
+        }
         return parts.joined(separator: " ")
-    }
-
-    private static func nameFirst(_ a: Person, _ b: Person) -> Bool {
-        let foldedA = a.name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
-        let foldedB = b.name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
-        return foldedA != foldedB ? foldedA < foldedB : a.name < b.name
     }
 }

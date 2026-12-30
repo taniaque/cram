@@ -195,7 +195,7 @@ public struct ImportPlan: Sendable {
         return candidate.phones.contains(where: { !phoneKey($0).isEmpty && !phones.contains(phoneKey($0)) })
     }
 
-    private static func appendUnique(
+    fileprivate static func appendUnique(
         _ values: [String], to destination: inout [String], key: (String) -> String
     ) {
         var seen = Set(destination.map(key))
@@ -213,7 +213,7 @@ public struct ImportPlan: Sendable {
         return result
     }
 
-    private static func isBlank(_ text: String) -> Bool {
+    fileprivate static func isBlank(_ text: String) -> Bool {
         text.allSatisfy(\.isWhitespace)
     }
 
@@ -242,11 +242,8 @@ public struct ImportPlan: Sendable {
     }
 
     private static func normalised(_ text: String) -> String {
-        let folded = text.folding(
-            options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX")
-        ).lowercased()
         var result = ""
-        for scalar in folded.unicodeScalars {
+        for scalar in Text.folded(text).unicodeScalars {
             if CharacterSet.alphanumerics.contains(scalar) {
                 result.unicodeScalars.append(scalar)
             } else if CharacterSet.whitespacesAndNewlines.contains(scalar) {
@@ -310,7 +307,7 @@ public struct ImportPlan: Sendable {
         var names: [String: [Int]] = [:]
         var surnameOrganisationInitials: [String: [Int]] = [:]
         var surnameOrganisationSingleInitials: [String: [Int]] = [:]
-        var surnameOrganisationPrefixes: [String: [Int]] = [:]
+        var surnameOrganisationFirstNames: [String: [(name: String, position: Int)]] = [:]
 
         init(existing: [Person]) {
             self.existing = existing
@@ -346,8 +343,7 @@ public struct ImportPlan: Sendable {
                         }
                     }
                     if first.count >= 3 {
-                        let prefix = String(first.prefix(3))
-                        surnameOrganisationPrefixes["\(base)\u{1F}\(prefix)", default: []].append(position)
+                        surnameOrganisationFirstNames[base, default: []].append((first, position))
                     }
                 }
             }
@@ -437,11 +433,10 @@ public struct ImportPlan: Sendable {
                         addPerhaps(surnameOrganisationSingleInitials[key], strength: 10)
                     }
                 }
-                if first.count >= 3 {
-                    addPerhaps(
-                        surnameOrganisationPrefixes["\(base)\u{1F}\(String(first.prefix(3)))"],
-                        strength: 10
-                    )
+                if first.count >= 3, let names = surnameOrganisationFirstNames[base] {
+                    addPerhaps(names.filter {
+                        $0.name.hasPrefix(first) || first.hasPrefix($0.name)
+                    }.map(\.position), strength: 10)
                 }
             }
             if let bestPerhaps = best(perhaps) { return .perhaps(bestPerhaps.0) }
@@ -452,23 +447,13 @@ public struct ImportPlan: Sendable {
 
 fileprivate extension ImportCandidate {
     mutating func fill(from candidate: ImportCandidate) {
-        if isBlankForImport(name), !isBlankForImport(candidate.name) { name = candidate.name }
-        if isBlankForImport(role), !isBlankForImport(candidate.role) { role = candidate.role }
-        if isBlankForImport(organisation), !isBlankForImport(candidate.organisation) {
+        if ImportPlan.isBlank(name), !ImportPlan.isBlank(candidate.name) { name = candidate.name }
+        if ImportPlan.isBlank(role), !ImportPlan.isBlank(candidate.role) { role = candidate.role }
+        if ImportPlan.isBlank(organisation), !ImportPlan.isBlank(candidate.organisation) {
             organisation = candidate.organisation
         }
-        if isBlankForImport(linkedIn), !isBlankForImport(candidate.linkedIn) { linkedIn = candidate.linkedIn }
-        var emailKeys = Set(emails.map(ImportPlan.emailKey))
-        for email in candidate.emails {
-            let key = ImportPlan.emailKey(email)
-            if !key.isEmpty, emailKeys.insert(key).inserted { emails.append(email) }
-        }
-        var phoneKeys = Set(phones.map(ImportPlan.phoneKey))
-        for phone in candidate.phones {
-            let key = ImportPlan.phoneKey(phone)
-            if !key.isEmpty, phoneKeys.insert(key).inserted { phones.append(phone) }
-        }
+        if ImportPlan.isBlank(linkedIn), !ImportPlan.isBlank(candidate.linkedIn) { linkedIn = candidate.linkedIn }
+        ImportPlan.appendUnique(candidate.emails, to: &emails) { ImportPlan.emailKey($0) }
+        ImportPlan.appendUnique(candidate.phones, to: &phones) { ImportPlan.phoneKey($0) }
     }
-
-    private func isBlankForImport(_ text: String) -> Bool { text.allSatisfy(\.isWhitespace) }
 }

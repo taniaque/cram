@@ -50,8 +50,8 @@ private enum RecordDate {
 
     static func parse(_ text: String) throws -> Date {
         let bytes = Array(text.utf8)
-        guard bytes.count == 24, bytes[23] == 90,
-              bytes[4] == 45, bytes[7] == 45, bytes[13] == 58, bytes[16] == 58, bytes[19] == 46
+        guard bytes.count == 20 || bytes.count == 24,
+              bytes[4] == 45, bytes[7] == 45, bytes[13] == 58, bytes[16] == 58
         else { throw invalid(text) }
 
         func number(_ range: Range<Int>) -> Int? {
@@ -64,9 +64,15 @@ private enum RecordDate {
             return value
         }
         guard let year = number(0..<4), let month = number(5..<7), let day = number(8..<10),
-              let hour = number(11..<13), let minute = number(14..<16), let second = number(17..<19),
-              let milliseconds = number(20..<23)
+              let hour = number(11..<13), let minute = number(14..<16), let second = number(17..<19)
         else { throw invalid(text) }
+        var milliseconds = 0
+        if bytes.count == 24 {
+            guard bytes[19] == 46, bytes[23] == 90, let value = number(20..<23) else { throw invalid(text) }
+            milliseconds = value
+        } else if bytes[19] != 90 {
+            throw invalid(text)
+        }
 
         let components = DateComponents(
             year: year, month: month, day: day, hour: hour, minute: minute, second: second
