@@ -208,6 +208,12 @@ final class CramUITests: XCTestCase {
             now = brief.frame.minY
         }
         XCTAssertLessThan(now, before)
+        app.typeKey(.home, modifierFlags: [])
+        for _ in 0..<20 where now < before {
+            usleep(200_000)
+            now = brief.frame.minY
+        }
+        XCTAssertEqual(now, before)
     }
 
     func testAHelloCardSetsAFollowUpAndLeavesWorthAHello() {
@@ -641,15 +647,16 @@ final class CramUITests: XCTestCase {
     }
 
     private func gone(_ found: XCUIElement, line: UInt = #line) {
-        wait(for: "exists == false", found, line: line)
+        wait(for: NSPredicate(format: "exists == false"), found, line: line)
     }
 
     private func selected(_ found: XCUIElement, line: UInt = #line) {
-        wait(for: "exists == true AND isSelected == true", found, line: line)
+        wait(for: NSPredicate(format: "exists == true AND isSelected == true"), found, line: line)
     }
 
     private func value(_ found: XCUIElement, _ words: String, line: UInt = #line) {
-        wait(for: words.isEmpty ? "value == '' OR value == nil" : "value == '\(words)'", found, line: line)
+        let written = NSPredicate(format: "value == %@", words)
+        wait(for: words.isEmpty ? NSCompoundPredicate(orPredicateWithSubpredicates: [written, NSPredicate(format: "value == nil")]) : written, found, line: line)
     }
 
     private func title(_ words: String, line: UInt = #line) {
@@ -663,8 +670,8 @@ final class CramUITests: XCTestCase {
         }
     }
 
-    private func wait(for condition: String, _ found: XCUIElement, line: UInt) {
-        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: condition), object: found)
+    private func wait(for condition: NSPredicate, _ found: XCUIElement, line: UInt) {
+        let expectation = XCTNSPredicateExpectation(predicate: condition, object: found)
         XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 5), .completed, "Not in time: \(condition)", line: line)
     }
 

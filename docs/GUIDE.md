@@ -41,7 +41,7 @@ Cram still shows every follow-up in the app when notifications are off.
 - **Talk to** lists follow-ups due today or late. It also lists someone with a birthday today until you log something with them. The first seven show; **Show all** lists the rest.
 - Click a line to unfold its follow-up buttons and note box. **Open full profile** opens the whole page.
 - The seven-day strip shows who is coming. Drag a person's circle onto a day to set that follow-up.
-- When three or fewer people are waiting, **Worth a hello** suggests up to three people whose last History entry was long ago. **Others** shows more.
+- When three or fewer people are waiting, **Worth a hello** suggests three people, each with a reason: something you wrote about them around this date in an earlier year, a silence of more than three months, or somebody you have not written about yet. People you just imported are suggested after a week. **Others** shows more.
 - **Birthdays** lists birthdays from tomorrow to 14 days ahead, including family birthdays.
 - **In touch today** lists people whose newest History entry is dated today.
 
@@ -115,6 +115,7 @@ When shown as links, email, phone and LinkedIn open the relevant app or website.
 | Return or Right arrow in the Today list | Unfold the line; add Command for the full profile |
 | Home or End in the list | First or last person |
 | Page Up or Page Down in the list | Move one page |
+| Arrows, Page Up, Page Down, Home or End on a profile opened from Today | Scroll the profile |
 | Escape in a search | Clear the search |
 | Escape with the Today list focused | Fold the open line |
 | Escape on a profile opened from Today | Go back to Today |

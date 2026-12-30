@@ -241,7 +241,7 @@ struct TodayView: View {
                                     .foregroundStyle(Palette.ink)
                                 Text(hello.when).font(.small).foregroundStyle(Palette.secondary)
                                 if !hello.text.isEmpty {
-                                    Text("“\(hello.text)”").font(.bodyText).foregroundStyle(Palette.ink)
+                                    Text(hello.isNew ? hello.text : "“\(hello.text)”").font(.bodyText).foregroundStyle(Palette.ink)
                                         .multilineTextAlignment(.leading).lineLimit(4)
                                 }
                             }

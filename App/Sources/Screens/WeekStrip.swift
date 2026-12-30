@@ -30,9 +30,9 @@ struct WeekStrip: View {
         return VStack(alignment: .leading, spacing: 2) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(day.weekday).font(.small)
-                    .foregroundStyle(isToday ? AppIcon.today.colour : Palette.secondary)
+                    .foregroundStyle(isToday ? Palette.amberText : Palette.secondary)
                 Text("\(day.day.day)").font(.composerTitle)
-                    .foregroundStyle(dropTarget == day.day ? Palette.action : isToday ? AppIcon.today.colour : Palette.ink)
+                    .foregroundStyle(dropTarget == day.day ? Palette.action : isToday ? Palette.amberText : Palette.ink)
                     .scaleEffect(dropTarget == day.day ? 1.2 : 1, anchor: .leading)
             }
             .accessibilityElement(children: .ignore)
