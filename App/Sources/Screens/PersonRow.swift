@@ -114,6 +114,11 @@ struct PersonContextMenu: ViewModifier {
             Button("Edit person") { window.sheet = .person(person) }
             Divider()
             Button("Got in touch") { model.gotInTouch(person.id) }
+            if let last = person.lastInteraction {
+                Button(last.noReply ? "They replied" : "No reply") {
+                    model.setNoReply(!last.noReply, interaction: last.id, person: person.id)
+                }
+            }
             Button("In a week") { model.setFollowUp(model.today.adding(days: 7), for: person.id) }
             Button("In a month") { model.setFollowUp(model.today.adding(months: 1), for: person.id) }
             Button("In 3 months") { model.setFollowUp(model.today.adding(months: 3), for: person.id) }
