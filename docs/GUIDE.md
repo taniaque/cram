@@ -66,6 +66,11 @@ These examples use Wednesday 30 December 2026 as today.
 
 Saving sets that follow-up. The date must be after today. Without a year, Cram chooses the next occurrence. Without a cue, only a relative date at the end works, as in `Coffee tomorrow`. After a cue, Cram ignores ambiguous `03/04/2027`; use a month name or `2027-03-14`.
 
+### Introductions
+Write `Introduced her to Rafael over coffee` on Amina's page. Cram finds Rafael, shows **Also on Rafael Costa’s page** and keeps the one note in both histories. If a name fits several people, Cram asks which one. Click **Ignore** to keep the note off the other page.
+Under the note in History, **Introduced to** names the others; click a name to open that page. Correcting the note corrects it on every page. **Delete entry from every page** removes it from all of them.
+For the other direction, use **Before you meet > Met through**: who introduced you to this person. Type a name and choose a suggestion, or keep the name as text when they are not in Cram. Their own page then shows **Introduced you to**.
+
 ### Types in notes
 | Example note | Type |
 | --- | --- |
@@ -92,7 +97,7 @@ In the person editor's **Tags** field, type a tag and press Return or a comma. T
 Open a page from a list, or choose **Open full profile** on Today. It shows:
 - Photo or initials, name, role and organisation. Up to two email addresses and phone numbers appear, with LinkedIn when present. **Edit** changes these details.
 - The next follow-up and a box for a new note.
-- **Before you meet**: **Last time**, **Cares about**, **You promised**, **Birthday** when known, and **Family**. Click the words beside **Cares about** or **You promised** to edit them.
+- **Before you meet**: **Last time**, **Cares about**, **You promised**, **Birthday** when known, **Family** and **Met through**. Click the words beside **Cares about** or **You promised** to edit them.
 - **History**: every note, newest first. Click a note to edit it. Click its date to choose today or an earlier day. Click its icon to change the type. Right-click for **Edit entry** or **Delete entry**.
 
 When shown as links, email, phone and LinkedIn open the relevant app or website.
