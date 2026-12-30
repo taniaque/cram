@@ -54,13 +54,15 @@ public enum Birthdays {
         }
         // The same baby on both partners' pages counts once, under the name that sorts first.
         var unique: [BirthdayEntry] = []
+        // Only names on the same day of the year are compared, so a large library stays quick.
+        var positions: [Int: [Int]] = [:]
         for entry in members {
-            let twin = unique.indices.first { position in
+            let day = entry.birthday.month * 100 + entry.birthday.day
+            let twin = positions[day, default: []].first { position in
                 let other = unique[position]
-                guard !entry.name.isEmpty, Text.folded(other.name) == Text.folded(entry.name),
-                      partners(other.person.id, entry.person.id)
-                else { return false }
-                return Self.compatible(other.birthday, entry.birthday)
+                return !entry.name.isEmpty && Text.folded(other.name) == Text.folded(entry.name)
+                    && partners(other.person.id, entry.person.id)
+                    && Self.compatible(other.birthday, entry.birthday)
             }
             if let twin {
                 let current = unique[twin]
@@ -71,6 +73,7 @@ public enum Birthdays {
                     unique[twin] = entry
                 }
             } else {
+                positions[day, default: []].append(unique.count)
                 unique.append(entry)
             }
         }
