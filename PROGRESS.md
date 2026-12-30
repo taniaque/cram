@@ -8,15 +8,17 @@ Step 0 is done: pushing, key guard, StepFun, Mistral Vibe and the Mac build all 
 
 Milestone 1, the foundation, is complete: data model, storage, reminders, backup, CSV export, import with duplicate handling, dates and types read from a note, undo, saving.
 
-Milestone 2, the screens, is merged and waits for its first pictures from a Mac.
+Milestone 2, the screens, is merged. Cram builds, starts and quits on a real Mac, and every build photographs its windows.
 
 - [x] Main window, import, editing, quick log and settings are joined to the app
-- [x] All faults from the four written checks and from the first Mac compile
 - [x] Notices with Undo in the window, sidebar by arrow keys, a question before a group is deleted, drafts that survive quitting
-- [x] Safer matching at import: different profiles and different numbers stay two people
-- [ ] A Mac build that passes, and its pictures compared with the prototype
-- [ ] More ways to write a date or a type (`work/dates-more`), four gaps in matching (`work/names-more`), speed with 5,000 people (`work/speed`)
-- [ ] Faults from the review of every screen and of 14 whole situations: being checked again against the code of today
+- [x] Safer matching at import, more ways to write a date or a type, speed with 5,000 people
+- [x] A restore brings back people deleted since the backup. Old notifications go away when a follow-up moves
+- [x] Design decisions after a look at how other apps behave: editing a person, contact links, search by typing, dragging a person onto a group, correcting history by clicking on it, ticking off a promise, words that are a date shown in blue and refusable, differences shown at import
+- [x] First comparison with the prototype: sidebar in one line, "Last time" shows what was said, one header for all sheets
+- [ ] The search also looks in the notes (`work/search-notes`)
+- [ ] Tests that operate the real app on the Mac builder (`work/ui-tests`)
+- [ ] A new check of the whole app against 14 real situations
 - [ ] Second versions kept for a comparison by picture: `work/window-b`, `work/import-b`
 
 Milestone 3, the first version on the owner's Mac: accessibility pass, keyboard only, 5,000 people, first release build.
@@ -33,7 +35,7 @@ Rule for the stored files: any new field, type or date format raises `version` i
 - `Packages/CramCore` holds all logic and is tested on Linux. `App` holds only interface code and Apple-only services.
 - The Xcode project is generated from `project.yml` with XcodeGen and is not committed.
 - macOS 14 or later, for Intel and Apple silicon. Sandboxed, signed ad hoc, no paid developer account.
-- `Cram --snapshots` saves pictures of the main screens in light and dark mode. Every Mac build runs it. The build machine has a small screen without Retina, so screens must be drawn at a fixed size and at double resolution.
+- `Cram --snapshots` saves pictures of the main screens in light and dark mode. Every Mac build runs it. Each screen is shown in a real window and `scripts/build-mac.sh` photographs it. The build machine has no Retina screen, so the pictures are at single resolution.
 
 - Mac builds run on an ARM and an Intel Mac at GitHub, because either can be without free machines. `[skip ci]` in the last commit message pushes without starting a build.
 
