@@ -44,7 +44,6 @@ public struct PeopleList: Sendable {
                           person.groupID.flatMap { groupNames[$0] } ?? ""] + person.tags
             return Entry(person: person, searchWords: fields.flatMap(Self.words))
         }
-        let nameOrder = PersonNameOrder()
         dueSorted = entries.sorted { a, b in
             switch (a.person.followUp, b.person.followUp) {
             case let (left?, right?):
@@ -53,7 +52,7 @@ public struct PeopleList: Sendable {
             case (nil, _?): return false
             case (nil, nil): break
             }
-            let comparison = nameOrder.compare(a.person.name, right: b.person.name)
+            let comparison = Text.compare(a.person.name, b.person.name)
             if comparison != .orderedSame { return comparison == .orderedAscending }
             return a.person.id.uuidString < b.person.id.uuidString
         }
@@ -117,14 +116,6 @@ public struct PeopleList: Sendable {
     }
 
     private static func words(_ text: String) -> [String] {
-        let folded = text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive],
-                                  locale: Locale(identifier: "en"))
-        return folded.split { !$0.isLetter && !$0.isNumber }.map(String.init)
-    }
-}
-
-private struct PersonNameOrder {
-    func compare(_ left: String, right: String) -> ComparisonResult {
-        left.compare(right, options: [.numeric, .caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en"))
+        return Text.folded(text).split { !$0.isLetter && !$0.isNumber }.map(String.init)
     }
 }

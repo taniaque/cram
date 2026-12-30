@@ -14,13 +14,7 @@ public struct Backup: Equatable, Sendable {
 
     /// Readable JSON with sorted keys, dates in ISO 8601 exact to the millisecond.
     public func data() throws -> Data {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        encoder.dateEncodingStrategy = .custom { date, encoder in
-            var box = encoder.singleValueContainer()
-            try box.encode(Backup.iso8601.string(from: date))
-        }
-        return try encoder.encode(Contents(format: "cram-backup", version: 1, created: created, people: people, groups: groups))
+        return try RecordCoding.encoder.encode(Contents(format: "cram-backup", version: 1, created: created, people: people, groups: groups))
     }
 
     public init(data: Data) throws {
@@ -29,15 +23,7 @@ public struct Backup: Equatable, Sendable {
         else { throw BackupError.notABackup }
         guard let version = object["version"] as? Int else { throw BackupError.damaged }
         guard version <= 1 else { throw BackupError.newerVersion(version) }
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .custom { decoder in
-            let box = try decoder.singleValueContainer()
-            let text = try box.decode(String.self)
-            guard let date = Backup.parseISO8601(text) else {
-                throw DecodingError.dataCorruptedError(in: box, debugDescription: "Not an ISO 8601 date: \(text)")
-            }
-            return date
-        }
+        let decoder = RecordCoding.decoder
         do {
             let contents = try decoder.decode(Contents.self, from: data)
             self.init(created: contents.created, people: contents.people, groups: contents.groups)
@@ -53,32 +39,32 @@ public struct Backup: Equatable, Sendable {
     /// For the same id the later `modified` wins; on a tie what is there now stays.
     /// A person that refers to a group that is in neither place loses the reference.
     public func merged(withPeople currentPeople: [Person], groups currentGroups: [PersonGroup]) -> (people: [Person], groups: [PersonGroup]) {
-        var peopleByID: [Person.ID: Person] = [:]
-        for person in currentPeople { peopleByID[person.id] = person }
-        for person in people {
-            if let existing = peopleByID[person.id] {
-                if person.modified > existing.modified { peopleByID[person.id] = person }
-            } else {
-                peopleByID[person.id] = person
-            }
-        }
-        var groupsByID: [PersonGroup.ID: PersonGroup] = [:]
-        for group in currentGroups { groupsByID[group.id] = group }
-        for group in groups {
-            if let existing = groupsByID[group.id] {
-                if group.modified > existing.modified { groupsByID[group.id] = group }
-            } else {
-                groupsByID[group.id] = group
-            }
-        }
-        let groupIDs = Set(groupsByID.values.filter { $0.deleted == nil }.map(\.id))
-        let mergedPeople = peopleByID.values.map { person -> Person in
+        let peopleByID = Self.merging(people, with: currentPeople, id: \.id, modified: \.modified)
+        let groupsByID = Self.merging(groups, with: currentGroups, id: \.id, modified: \.modified)
+        let groupIDs = Set(groupsByID.filter { $0.deleted == nil }.map(\.id))
+        let mergedPeople = peopleByID.map { person -> Person in
             var person = person
             if let groupID = person.groupID, !groupIDs.contains(groupID) { person.groupID = nil }
             return person
-        }.sorted { Backup.nameFirst($0.name, $1.name) }
-        let mergedGroups = groupsByID.values.sorted { ($0.order, $0.name) < ($1.order, $1.name) }
+        }.sorted { Text.compare($0.name, $1.name) == .orderedAscending }
+        let mergedGroups = groupsByID.sorted { ($0.order, $0.name) < ($1.order, $1.name) }
         return (mergedPeople, mergedGroups)
+    }
+
+    private static func merging<T, ID: Hashable>(
+        _ incoming: [T], with current: [T], id: KeyPath<T, ID>, modified: KeyPath<T, Date>
+    ) -> [T] {
+        var result: [ID: T] = [:]
+        for value in current { result[value[keyPath: id]] = value }
+        for value in incoming {
+            let key = value[keyPath: id]
+            if let existing = result[key] {
+                if value[keyPath: modified] > existing[keyPath: modified] { result[key] = value }
+            } else {
+                result[key] = value
+            }
+        }
+        return Array(result.values)
     }
 
     private struct Contents: Codable {
@@ -87,25 +73,6 @@ public struct Backup: Equatable, Sendable {
         var created: Date
         var people: [Person]
         var groups: [PersonGroup]
-    }
-
-    private static var iso8601: ISO8601DateFormatter {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return formatter
-    }
-
-    private static func parseISO8601(_ text: String) -> Date? {
-        if let date = iso8601.date(from: text) { return date }
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime]
-        return formatter.date(from: text)
-    }
-
-    private static func nameFirst(_ a: String, _ b: String) -> Bool {
-        let foldedA = a.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
-        let foldedB = b.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
-        return foldedA != foldedB ? foldedA < foldedB : a < b
     }
 }
 
