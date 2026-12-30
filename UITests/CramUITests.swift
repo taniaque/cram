@@ -96,6 +96,9 @@ final class CramUITests: XCTestCase {
         app.typeKey("e", modifierFlags: .command)
         see("Edit person")
         replaceText(app.textFields["Role"], with: "Someone else")
+        // macOS keeps an app open while a sheet is, so ⌘Q loses nothing.
+        app.typeKey("q", modifierFlags: .command)
+        value(app.textFields["Role"], "Someone else")
         app.typeKey(.escape, modifierFlags: [])
         see("Discard your changes?")
         element("Discard changes").click()

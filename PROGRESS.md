@@ -20,9 +20,10 @@ Milestone 2, the screens, is merged. Cram builds, starts and quits on a real Mac
 - [x] Late people can be spread over the next two weeks in one step, from the heading "Late" or the People menu
 - [x] The import counts what really changes and names it per person
 - [x] Family members on a person's page, contacts or not, with birthdays. A link is stored once, on one person, and shown on both
-- [ ] Birthdays for contacts too, and a notification on the day for everyone's, family included. The owner chose this on 30 December 2026. The rules, reminders and the import are merged; the screens are on `work/birthday-screen`. On the day the person also stands in Today until something is logged with them
-- [x] Tests that operate the real app on the Mac builder (`UITests`, `scripts/test-mac.sh`): all 13 pass. Family and birthdays still need theirs
-- [ ] Corrections from a check of the whole app against 14 real situations: `work/situations-fix`
+- [x] Birthdays for contacts too, and a notification on the day for everyone's, family included. The owner chose this on 30 December 2026. On the day the person also stands in Today until something is logged with them
+- [x] Tests that operate the real app on the Mac builder (`UITests`, `scripts/test-mac.sh`): all 13 pass. Those for family are written, birthdays still need one
+- [x] Corrections from a check of the whole app against 14 real situations
+- [ ] Today becomes a screen of its own for the day, and its filter moves into Everyone. The owner asked for this on 30 December 2026: Today looked like Everyone with a filter. Two workers look at how other apps, not only contact apps, build their first screen; then the lead decides the design
 - [ ] Second versions kept for a comparison by picture: `work/window-b`, `work/import-b`
 
 Milestone 3, the first version on the owner's Mac: accessibility pass, keyboard only, 5,000 people, first release build.
