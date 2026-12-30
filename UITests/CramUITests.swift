@@ -153,7 +153,9 @@ final class CramUITests: XCTestCase {
     }
 
     func testACircleInTheWeekOpensItsCard() {
-        let rafael = app.buttons["Rafael Costa"].firstMatch
+        let rafael = app.buttons.matching(NSPredicate(
+            format: "label == 'Rafael Costa' AND identifier == 'week-circle'"
+        )).firstMatch
         see(rafael)
         rafael.click()
         see(inPopover("Open full profile"))
@@ -168,8 +170,8 @@ final class CramUITests: XCTestCase {
         see(brief)
         let before = brief.frame.minY
         app.typeKey(.pageDown, modifierFlags: [])
-        wait(for: "exists == true", brief)
-        XCTAssertLessThan(brief.frame.minY, before)
+        let moved = NSPredicate { _, _ in brief.frame.minY < before }
+        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: moved, object: nil)], timeout: 5), .completed)
     }
 
     func testAHelloCardSetsAFollowUpAndLeavesWorthAHello() {
@@ -202,11 +204,12 @@ final class CramUITests: XCTestCase {
 
     func testDownContinuesWhereTheLeftLineStood() {
         app.typeKey(.downArrow, modifierFlags: [])
-        selected(row("Amina Okello"))
+        app.typeKey(.downArrow, modifierFlags: [])
+        selected(row("Jonas Lindqvist"))
         app.typeKey("d", modifierFlags: .command)
         value(sidebar("Today"), "2 people")
         app.typeKey(.downArrow, modifierFlags: [])
-        selected(row("Jonas Lindqvist"))
+        selected(row("Mei Tanaka"))
     }
 
     func testTodayKeepsItsPartsInOrder() {
@@ -530,7 +533,10 @@ final class CramUITests: XCTestCase {
 
     /// A person in the list. Its words are the name, the organisation and when to talk next.
     private func row(_ name: String) -> XCUIElement {
-        app.buttons.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", name, name + ", ")).firstMatch
+        // A circle in the week has the same name, but is not a line.
+        app.buttons.matching(NSPredicate(
+            format: "(label == %@ OR label BEGINSWITH %@) AND identifier != 'week-circle'", name, name + ", "
+        )).firstMatch
     }
 
     /// A line under "In touch today": the name, what was written and the next day.
