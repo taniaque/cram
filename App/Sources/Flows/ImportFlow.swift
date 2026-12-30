@@ -657,7 +657,8 @@ private struct ImportReview: View {
                 Spacer()
                 if let id {
                     let name = peopleByID[id]?.name ?? item.candidate.name
-                    answer("Yes, combine", chosen: decisions[item.id] == .merge(id), label: "Yes, combine with \(name)") {
+                    let combines = if case .merge = decisions[item.id] { true } else { false }
+                    answer("Yes, combine", chosen: combines, label: "Yes, combine with \(name)") {
                         decisions[item.id] = .merge(id)
                     }
                     answer("No, add as new", chosen: decisions[item.id] == .add,

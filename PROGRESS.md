@@ -21,7 +21,7 @@ Milestone 2, the screens, is merged. Cram builds, starts and quits on a real Mac
 - [x] The import counts what really changes and names it per person
 - [x] Family members on a person's page, contacts or not, with birthdays. A link is stored once, on one person, and shown on both
 - [x] Birthdays for contacts too, and a notification on the day for everyone's, family included. The owner chose this on 30 December 2026. On the day the person also stands in Today until something is logged with them
-- [x] Tests that operate the real app on the Mac builder (`UITests`, `scripts/test-mac.sh`): all 13 pass. Those for family are written, birthdays still need one
+- [x] Tests that operate the real app on the Mac builder (`UITests`, `scripts/test-mac.sh`): all 34 passed on macOS 26 and macOS 15 on 30 December 2026, the first run without a failure
 - [x] Corrections from a check of the whole app against 14 real situations
 - [x] Corrections for VoiceOver, keyboard and dark mode from a check of the whole app
 - [x] Today is a screen of its own for the day, and its filter moved into Everyone as "Due". The owner asked for this on 30 December 2026: Today looked like Everyone with a filter. The design came after a look at planners, briefings, plant care and other apps: the date and one sentence, a strip of seven days, "Talk to" with the note unfolding in place, "You promised", "Birthdays", "Worth a hello" with one person a day, "Done today". The rules are `DayPlan` in CramCore
