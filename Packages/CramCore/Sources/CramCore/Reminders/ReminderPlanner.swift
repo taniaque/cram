@@ -97,7 +97,7 @@ public enum ReminderPlanner {
         let sorted = entries.sorted { Text.compare($0.name, $1.name) == .orderedAscending }
         let title: String
         if sorted.count == 1 {
-            title = birthdayTitle(sorted[0], on: day)
+            title = Birthdays.title(sorted[0], on: day)
         } else if sorted.count == 2 {
             title = "\(firstName(sorted[0].name)) and \(firstName(sorted[1].name)) have birthdays today"
         } else {
@@ -118,22 +118,8 @@ public enum ReminderPlanner {
             people: sorted.map { $0.person.id })
     }
 
-    /// "Leo turns 2 today", or "Leo has a birthday today" without a year. A contact is named in full.
-    private static func birthdayTitle(_ entry: BirthdayEntry, on day: CalendarDay) -> String {
-        if let age = entry.birthday.turning(on: day) {
-            return "\(entry.name) turns \(age) today"
-        }
-        return "\(entry.name) has a birthday today"
-    }
-
-    /// The relation with the page's name in full: "Amina Okello's child." A name that ends in s
-    /// gets only the apostrophe.
     private static func birthdayBody(_ entry: BirthdayEntry) -> String {
-        guard let member = entry.member else { return soloBody(entry.person) }
-        let relation = member.relation == .sibling ? "brother or sister" : member.relation.rawValue
-        let name = entry.person.name
-        let apostrophe = name.lowercased().hasSuffix("s") ? "'" : "'s"
-        return "\(name)\(apostrophe) \(relation)."
+        entry.member == nil ? soloBody(entry.person) : Birthdays.memberDetail(entry) + "."
     }
 
     private static func firstName(_ name: String) -> String {
