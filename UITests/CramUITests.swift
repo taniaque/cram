@@ -230,10 +230,12 @@ final class CramUITests: XCTestCase {
     }
 
     func testDontSuggestKeepsSomebodyOutOfWorthAHello() {
+        // The cards stand below the edge of the window and exist only once they are scrolled into view.
         let daniel = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Daniel Mensah")).firstMatch
+        let grace = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Grace Nakato")).firstMatch
         // The heading in the list has the same words, but is no button.
         let quietLine = app.buttons["Not suggested"].firstMatch
-        see(daniel)
+        scrollTo(daniel)
         app.typeKey("3", modifierFlags: .command)
         row("Daniel Mensah").click()
         scrollTo("Set a follow-up")
@@ -243,6 +245,7 @@ final class CramUITests: XCTestCase {
         see("Not suggested any more.")
         app.typeKey("1", modifierFlags: .command)
         title("Wednesday 30 December")
+        scrollTo(grace)
         gone(daniel)
         app.typeKey("z", modifierFlags: .command)
         see(daniel)
@@ -720,7 +723,9 @@ final class CramUITests: XCTestCase {
         see(row("Sofie Maas"))
         gone(row("Amina Okello"))
         element("They replied").click()
-        see("Everybody has replied")
+        // An empty list is read as one sentence: the title, then the explanation.
+        see(app.windows.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH 'Everybody has replied'")).firstMatch)
         gone(row("Sofie Maas"))
     }
 
