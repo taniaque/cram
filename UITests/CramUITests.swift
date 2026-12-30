@@ -724,8 +724,9 @@ final class CramUITests: XCTestCase {
         gone(row("Amina Okello"))
         element("They replied").click()
         // An empty list is read as one sentence: the title, then the explanation.
-        see(app.windows.descendants(matching: .any)
-            .matching(NSPredicate(format: "label BEGINSWITH 'Everybody has replied'")).firstMatch)
+        see(app.windows.staticTexts.matching(NSPredicate(
+            format: "label BEGINSWITH 'Everybody has replied' OR value BEGINSWITH 'Everybody has replied'"
+        )).firstMatch)
         gone(row("Sofie Maas"))
     }
 
