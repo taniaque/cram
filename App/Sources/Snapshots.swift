@@ -2,100 +2,186 @@ import AppKit
 import CramCore
 import SwiftUI
 
-/// Each snapshot gets an off-screen window, so the build screen is never a constraint.
+/// Shows every main screen in a real window, one after the other, and prints the number of each
+/// window. The build script takes the pictures, so they show what the owner sees.
 enum Snapshots {
     static func takeIfRequested() async {
         guard CommandLine.arguments.contains("--snapshots") else { return }
-        let folder = FileManager.default.temporaryDirectory.appending(path: "snapshots")
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let large = NSSize(width: 1180, height: 760)
-        let cases: [(String, NSSize, @MainActor () -> AnyView)] = [
-            ("today", large, { SnapshotContent.mode(.today) }),
+        let tall = NSSize(width: 1180, height: 1240)
+        let cases: [(name: String, size: NSSize, view: @MainActor () -> AnyView)] = [
+            ("today", tall, { SnapshotContent.mode(.today) }),
+            ("today-open", tall, { SnapshotContent.mode(.todayOpen) }),
+            ("today-card", large, { SnapshotContent.mode(.todayCard) }),
+            ("today-done", large, { SnapshotContent.mode(.todayDone) }),
+            ("today-page", large, { SnapshotContent.mode(.todayPage) }),
             ("person-late", large, { SnapshotContent.mode(.person) }),
             ("composing", large, { SnapshotContent.mode(.composing) }),
             ("everyone", large, { SnapshotContent.mode(.everyone) }),
+            ("everyone-due", large, { SnapshotContent.mode(.everyoneDue) }),
             ("search", large, { SnapshotContent.mode(.search) }),
+            ("search-notes", large, { SnapshotContent.mode(.searchNotes) }),
+            ("many-late", large, { SnapshotContent.mode(.manyLate) }),
             ("empty", large, { SnapshotContent.mode(.empty) }),
             ("caught-up", large, { SnapshotContent.mode(.caughtUp) }),
+            ("long-list", large, { SnapshotContent.mode(.longList) }),
+            ("notice", large, { SnapshotContent.mode(.notice) }),
             ("narrow", NSSize(width: 960, height: 600), { SnapshotContent.mode(.person) }),
             ("import", NSSize(width: 640, height: 560), { SnapshotContent.sheet { _ in ImportFlow.sample() } }),
             ("person-editor", NSSize(width: 480, height: 700), { SnapshotContent.sheet { PersonEditor(person: $0) } }),
-            ("group-editor", NSSize(width: 360, height: 320), { SnapshotContent.sheet { _ in GroupEditor(group: nil) } }),
+            ("family-editor", NSSize(width: 340, height: 560), { SnapshotContent.sheet { person in
+                // The sample library always has Amina, with Leo on her record.
+                let amina = person!
+                let family = FamilyIndex(people: SampleData.library.people).entries(for: amina.id)
+                return FamilyEditor(page: amina, entry: family.first { $0.name == "Leo" }, onClose: {})
+            } }),
+            ("group-editor", NSSize(width: 360, height: 250), { SnapshotContent.sheet { _ in GroupEditor(group: nil) } }),
             ("quick-log", NSSize(width: 520, height: 460), { SnapshotContent.sheet { _ in QuickLog() } }),
-            ("settings", NSSize(width: 460, height: 460), { SnapshotContent.sheet { _ in SettingsView() } }),
+            ("settings", NSSize(width: 460, height: 600), { SnapshotContent.sheet { _ in SettingsView() } }),
             ("gallery", large, { AnyView(DesignGallery()) }),
         ]
-        for (name, size, makeView) in cases {
+        for item in cases {
             for (appearanceName, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
-                let window = SnapshotWindow(size: size, view: makeView())
+                let window = SnapshotWindow(size: item.size, view: item.view(), isSheet: item.size.width < 900)
                 window.appearance = NSAppearance(named: appearance)
-                window.orderFront(nil)
-                await settle()
-                guard let content = window.contentView else {
-                    window.close()
-                    continue
-                }
-                content.layoutSubtreeIfNeeded()
-                let bitmap = NSBitmapImageRep(
-                    bitmapDataPlanes: nil,
-                    pixelsWide: Int(ceil(content.bounds.width * 2)),
-                    pixelsHigh: Int(ceil(content.bounds.height * 2)),
-                    bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
-                    colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
-                )
-                if let bitmap {
-                    bitmap.size = content.bounds.size
-                    content.cacheDisplay(in: content.bounds, to: bitmap)
-                    try? bitmap.representation(using: .png, properties: [:])?
-                        .write(to: folder.appending(path: "\(name)-\(appearanceName).png"))
-                }
+                NSApp.activate()
+                window.makeKeyAndOrderFront(nil)
+                await pause(700)
+                report("window \(window.windowNumber) \(item.name)-\(appearanceName)")
+                // Long enough for the script to take the picture.
+                await pause(900)
                 window.close()
             }
         }
-        print("snapshots: \(folder.path(percentEncoded: false))")
-        NSApp.terminate(nil)
+        report("done")
+        // Not `terminate`: called from a task, it would wait for a save that cannot start before it returns.
+        exit(0)
     }
 
-    private static func settle() async {
-        for _ in 0..<8 {
-            try? await Task.sleep(for: .milliseconds(50))
-        }
+    /// Written at once, so the log shows how far a run came even when it had to be stopped.
+    private static func report(_ line: String) {
+        FileHandle.standardOutput.write(Data("\(line)\n".utf8))
+    }
+
+    private static func pause(_ milliseconds: Int) async {
+        try? await Task.sleep(for: .milliseconds(milliseconds))
     }
 }
 
-private enum SnapshotMode { case today, person, composing, everyone, search, empty, caughtUp }
+private enum SnapshotMode {
+    case today, todayOpen, todayCard, todayDone, todayPage, person, composing, everyone, everyoneDue,
+         search, searchNotes, manyLate, empty, caughtUp, longList, notice
+}
 
 private enum SnapshotContent {
+    /// The sample people. Amina's portrait goes the way of a photo from Contacts, so the pictures
+    /// prove that way too: were it broken, her initials would stand there.
+    @MainActor
+    private static let sample: Library = {
+        var library = SampleData.library
+        guard var amina = library.people.first(where: { $0.name == "Amina Okello" }) else { return library }
+        amina.photo = amina.photo.flatMap { NSImage(data: $0)?.tiffRepresentation }.flatMap(PhotoData.square)
+        // A second later, so that a circle drawn before keeps no older picture.
+        library.put(amina, now: amina.modified.addingTimeInterval(1))
+        return library
+    }()
+
     @MainActor
     static func sheet(_ content: (Person?) -> some View) -> AnyView {
-        let model = AppModel.sample()
+        let model = AppModel(library: sample, saver: nil, today: { SampleData.day })
         let person = model.library.people.first { $0.name == "Amina Okello" }
-        return AnyView(content(person).environment(model))
+        return AnyView(content(person).environment(model).environment(WindowState(keepsDrafts: false)))
+    }
+
+    /// Something the owner does once the window is on screen.
+    private static func after(_ action: @escaping @MainActor () -> Void) {
+        Task {
+            try? await Task.sleep(for: .milliseconds(120))
+            action()
+        }
     }
 
     @MainActor
     static func mode(_ mode: SnapshotMode) -> AnyView {
-        let state = WindowState()
-        let model = AppModel.sample()
-        model.selection = model.library.people.first(where: { $0.name == "Amina Okello" })?.id
+        let state = WindowState(keepsDrafts: false)
+        let model = AppModel(library: sample, saver: nil, today: { SampleData.day })
+        let amina = model.library.people.first(where: { $0.name == "Amina Okello" })?.id
         switch mode {
-        case .today, .person, .composing:
-            model.filter = .today
-        case .everyone:
+        case .today, .todayOpen, .todayCard, .todayDone, .todayPage, .caughtUp:
+            break
+        case .person, .composing, .everyone, .everyoneDue, .search, .searchNotes, .notice:
             model.filter = .everyone
-        case .search:
-            model.search = "ba"
+            model.selection = amina
+        case .manyLate:
+            var library = sample
+            let fixed = Date(timeIntervalSince1970: 1_800_000_000)
+            for (index, person) in library.people.enumerated() {
+                library.setFollowUp(SampleData.day.adding(days: -3 * (index + 1)), for: person.id, now: fixed)
+            }
+            let late = AppModel(library: library, saver: nil, today: { SampleData.day })
+            late.selection = library.people.first?.id
+            after { state.catchUpOpen = true }
+            return AnyView(MainWindowView().environment(late).environment(state))
         case .empty:
             let empty = AppModel(library: Library(), saver: nil, today: { SampleData.day })
             return AnyView(MainWindowView().environment(empty).environment(state))
-        case .caughtUp:
-            var library = SampleData.library
+        case .longList:
+            break
+        }
+        if mode == .everyoneDue {
+            model.filter = .due
+        } else if mode == .search {
+            model.search = "ba"
+        } else if mode == .searchNotes {
+            model.search = "growth"
+        }
+        if mode == .todayOpen, let amina {
+            model.openInToday = amina
+            state.noteDrafts[amina] = "Coffee, wants the term sheet. Follow up in 2 weeks"
+        }
+        if mode == .todayCard {
+            state.cardInSnapshot = model.library.people.first { $0.name == "Mei Tanaka" }?.id
+        }
+        if mode == .todayPage, let amina {
+            model.pageInToday = amina
+        }
+        if mode == .todayDone {
+            var library = sample
+            let fixed = Date(timeIntervalSince1970: 1_800_000_000)
+            for person in library.people {
+                library.setFollowUp(SampleData.day.adding(days: 30), for: person.id, now: fixed)
+            }
+            if let amina, let jonas = library.people.first(where: { $0.name == "Jonas Lindqvist" })?.id {
+                library.log("Call. Likes the structure, worried about currency risk.", for: amina,
+                            today: SampleData.day, followUp: nil, kind: .call, now: fixed)
+                library.log("Coffee. Compared notes on the founders we both met at the summit.", for: jonas,
+                            today: SampleData.day, followUp: nil, kind: .meal, now: fixed)
+            }
+            if let mei = library.people.first(where: { $0.name == "Mei Tanaka" })?.id {
+                library.log("Call. Wished her a happy birthday.", for: mei,
+                            today: SampleData.day, followUp: nil, kind: .call, now: fixed)
+            }
+            let done = AppModel(library: library, saver: nil, today: { SampleData.day })
+            return AnyView(MainWindowView().environment(done).environment(state))
+        }
+        if mode == .longList {
+            let people = (1...500).map { Person(name: "Person \(String(format: "%03d", $0)) Example", organisation: "Example Ltd") }
+            let long = AppModel(library: Library(people: people, groups: []), saver: nil, today: { SampleData.day })
+            long.filter = .everyone
+            after { long.selection = people[399].id }
+            return AnyView(MainWindowView().environment(long).environment(state))
+        }
+        if mode == .caughtUp {
+            var library = sample
             let fixed = Date(timeIntervalSince1970: 1_800_000_000)
             for person in library.people {
                 library.setFollowUp(SampleData.day.adding(days: 30), for: person.id, now: fixed)
             }
             let caughtUp = AppModel(library: library, saver: nil, today: { SampleData.day })
             return AnyView(MainWindowView().environment(caughtUp).environment(state))
+        }
+        if mode == .notice, let id = model.selection {
+            after { model.gotInTouch(id) }
         }
         if mode == .composing, let id = model.selection {
             state.noteDrafts[id] = "Coffee, wants the term sheet. Follow up in 2 weeks"
@@ -107,14 +193,16 @@ private enum SnapshotContent {
 private final class SnapshotWindow: NSWindow {
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
 
-    init(size: NSSize, view: AnyView) {
+    override var canBecomeKey: Bool { true }
+
+    init(size: NSSize, view: AnyView, isSheet: Bool) {
         super.init(contentRect: NSRect(origin: .zero, size: size),
-                   styleMask: [.titled, .resizable, .miniaturizable, .fullSizeContentView],
+                   styleMask: isSheet ? [.borderless] : [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView],
                    backing: .buffered, defer: false)
         titleVisibility = .hidden
         titlebarAppearsTransparent = true
         isReleasedWhenClosed = false
-        contentView = NSHostingView(rootView: view)
+        contentView = NSHostingView(rootView: view.ignoresSafeArea(.container, edges: .top))
         setContentSize(size)
     }
 }

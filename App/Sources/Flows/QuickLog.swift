@@ -4,14 +4,13 @@ import SwiftUI
 
 struct QuickLog: View {
     @Environment(AppModel.self) private var model
+    @Environment(WindowState.self) private var window
     @Environment(\.dismiss) private var dismiss
 
-    @State private var personQuery = ""
-    @State private var selectedPerson: Person.ID?
-    @State private var newPerson: Person?
-    @State private var note = ""
+    @State private var matches: [Person] = []
     @State private var highlighted = 0
     @State private var savedMessage: String?
+    @State private var closeTask: Task<Void, Never>?
     @State private var saving = false
     @State private var showingDiscard = false
     @State private var noteFocused = false
@@ -26,49 +25,55 @@ struct QuickLog: View {
         if let close { close() } else { dismiss() }
     }
 
-    private var selected: Person? {
-        if let newPerson { return newPerson }
-        return selectedPerson.flatMap { model.library.person($0) }
-    }
-    private var matches: [Person] { matches(for: nameQuery) }
+    private var selected: Person? { window.quickLogPerson(in: model.library) }
     private var showMatches: Bool { selected == nil && !trimmedQuery.isEmpty }
-    private var trimmedQuery: String { personQuery.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var noteEmpty: Bool { note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private var trimmedQuery: String { window.quickLogDraft.personText.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var noteEmpty: Bool { window.quickLogDraft.note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     /// "Amina: coffee" in the person field means the name "Amina" and a note "coffee".
     private var splitQuery: (name: String, note: String)? {
-        guard note.isEmpty, let colon = personQuery.firstIndex(of: ":") else { return nil }
-        let name = String(personQuery[..<colon]).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let colon = window.quickLogDraft.personText.firstIndex(of: ":") else { return nil }
+        let name = String(window.quickLogDraft.personText[..<colon])
+            .trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return nil }
-        let body = String(personQuery[personQuery.index(after: colon)...])
+        let body = String(window.quickLogDraft.personText[window.quickLogDraft.personText.index(after: colon)...])
             .replacingOccurrences(of: "\r\n", with: "\n")
             .trimmingCharacters(in: .whitespacesAndNewlines)
         return (name, body)
     }
     private var nameQuery: String { splitQuery?.name ?? trimmedQuery }
+    private var personText: Binding<String> {
+        Binding(get: {
+            selected?.name ?? window.quickLogDraft.personText
+        }, set: {
+            guard $0 != selected?.name ?? window.quickLogDraft.personText else { return }
+            closeTask?.cancel()
+            window.quickLogDraft.personID = nil
+            window.quickLogDraft.isNew = false
+            window.quickLogDraft.personText = $0
+            refreshMatches()
+            parseStartingText()
+        })
+    }
+    private var noteText: Binding<String> {
+        Binding(get: { window.quickLogDraft.note }, set: {
+            guard $0 != window.quickLogDraft.note else { return }
+            // Something new after saving keeps the sheet open.
+            closeTask?.cancel()
+            window.quickLogDraft.note = $0
+            savedMessage = nil
+        })
+    }
 
     var body: some View {
+        @Bindable var window = window
         VStack(spacing: 0) {
-            HStack {
-                Button("Cancel") { requestCancel() }
-                    .keyboardShortcut(.cancelAction)
-                    .buttonStyle(.plain)
-                    .foregroundStyle(Palette.ink)
-                Spacer()
-                Text("Log a note").font(.composerTitle)
-                Spacer()
-                Button("Save") { save() }
-                    .buttonStyle(DoneButtonStyle())
-                    .keyboardShortcut(.return, modifiers: .command)
-                    .disabled(selected == nil || noteEmpty || saving)
-            }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 14)
-            Divider()
+            SheetHeader(title: "Log a note", canSave: selected != nil && !noteEmpty && !saving && !model.isReadOnly,
+                        cancel: requestCancel, save: save)
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Person").font(.small).foregroundStyle(Palette.secondary)
-                        TextField("Who did you meet?", text: $personQuery)
+                        TextField("Who did you meet?", text: personText)
                             .textFieldStyle(.plain)
                             .frame(maxWidth: .infinity)
                             .font(.bodyText)
@@ -94,39 +99,42 @@ struct QuickLog: View {
                     }
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Note").font(.small).foregroundStyle(Palette.secondary)
-                        NoteField(text: $note, placeholder: "What happened?", isFocused: $noteFocused)
-                            .frame(minHeight: 140)
-                        FollowUpHint(text: note, notice: nil)
+                        NoteField(text: noteText, placeholder: "What happened?", isFocused: $noteFocused,
+                                  ignoredPhrase: window.quickLogDraft.ignoredPhrase,
+                                  onEscape: requestCancel)
+                            .frame(minHeight: 140, alignment: .top)
+                        FollowUpHint(text: window.quickLogDraft.note, notice: nil,
+                                     ignoredPhrase: $window.quickLogDraft.ignoredPhrase)
                     }
                     if let savedMessage {
                         Text(savedMessage)
                             .font(.bodyText)
-                            .foregroundStyle(Palette.done)
+                            .foregroundStyle(Palette.doneText)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    Text("Tip: start with a name, like “Amina: coffee, follow up in 2 weeks”.")
-                        .font(.small)
-                        .foregroundStyle(Palette.secondary)
+                    if window.quickLogDraft.personText.isEmpty && window.quickLogDraft.note.isEmpty {
+                        Text("Tip: start with a name, like “Amina: coffee, follow up in 2 weeks”.")
+                            .font(.small)
+                            .foregroundStyle(Palette.secondary)
+                    }
                 }
                 .padding(24)
             }
-            .scrollIndicators(.visible)
         }
         .frame(width: 520)
         .frame(minHeight: 420, maxHeight: 540)
         .background(Palette.background)
         .onAppear {
-            focused = .person
+            refreshMatches()
+            if selected == nil { focused = .person } else { noteFocused = true }
             parseStartingText()
         }
-        .onChange(of: personQuery) {
+        .onChange(of: nameQuery) {
             parseStartingText()
-            if let selected, personQuery != selected.name {
-                selectedPerson = nil
-                newPerson = nil
-            }
             highlighted = 0
         }
+        .onChange(of: model.library.people) { _, _ in refreshMatches() }
+        .onDisappear { closeTask?.cancel() }
         .onExitCommand { requestCancel() }
         .confirmationDialog("Discard this note?", isPresented: $showingDiscard, titleVisibility: .visible) {
             Button("Discard note", role: .destructive) { finish() }
@@ -136,6 +144,7 @@ struct QuickLog: View {
         }
     }
 
+    /// Escape and Cancel leave a saved note where it is, and ask before losing a note that is not saved.
     private func requestCancel() {
         if noteEmpty && (savedMessage != nil || trimmedQuery.isEmpty) {
             finish()
@@ -147,13 +156,18 @@ struct QuickLog: View {
     private var matchList: some View {
         VStack(alignment: .leading, spacing: 0) {
             if matches.isEmpty {
-                if !nameQuery.isEmpty {
-                    Button("Add \(nameQuery)") { addPerson() }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(Palette.action)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.vertical, 10)
-                }
+                Button("Add \(nameQuery)") { addPerson() }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Palette.action)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 10)
+                    .accessibilityAddTraits(.isSelected)
+                    .overlay(alignment: .trailing) {
+                        Image(systemName: "return")
+                            .font(.tiny)
+                            .foregroundStyle(Palette.action)
+                            .accessibilityHidden(true)
+                    }
             } else {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
@@ -188,82 +202,96 @@ struct QuickLog: View {
         .overlay(alignment: .top) { Divider() }
     }
 
-    private func matches(for query: String) -> [Person] {
+    private func refreshMatches() {
+        let query = nameQuery
         let people = model.list.sections(.everyone, search: query).flatMap(\.people)
-        let name = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let folded = query.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil).lowercased()
         func rank(_ person: Person) -> Int {
-            if person.name.localizedCaseInsensitiveCompare(name) == .orderedSame { return 0 }
-            if person.name.lowercased().hasPrefix(name.lowercased()) { return 1 }
+            let name = person.name.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil).lowercased()
+            if name == folded { return 0 }
+            if name.hasPrefix(folded) { return 1 }
             return 2
         }
-        return people.enumerated().sorted {
+        matches = people.enumerated().sorted {
             let left = rank($0.element)
             let right = rank($1.element)
             return left == right ? $0.offset < $1.offset : left < right
         }.prefix(8).map(\.element)
+        highlighted = 0
     }
 
     private func parseStartingText() {
-        guard let split = splitQuery else { return }
-        let found = matches(for: split.name)
-        // One match picks itself; several stay open so the owner chooses.
-        guard found.count == 1, let person = found.first else { return }
+        guard selected == nil, let split = splitQuery,
+              let person = QuickNotePerson.match(for: split.name, in: model.library.people) else { return }
         choose(person)
     }
 
+    /// Words typed after the colon come before anything already written in the note.
+    private func addToNote(_ words: String) {
+        window.quickLogDraft.note = [words, window.quickLogDraft.note].filter { !$0.isEmpty }.joined(separator: "\n")
+    }
+
     private func chooseFirst() {
+        guard selected == nil else {
+            noteFocused = true
+            focused = nil
+            return
+        }
         if let person = matches.dropFirst(highlighted).first { choose(person) }
+        else if matches.isEmpty { addPerson() }
     }
 
     private func choose(_ person: Person) {
         let split = splitQuery
-        selectedPerson = person.id
-        newPerson = nil
-        if let split { note = split.note }
-        personQuery = person.name
+        window.quickLogDraft.personID = person.id
+        if let split { addToNote(split.note) }
+        window.quickLogDraft.personText = person.name
         noteFocused = true
     }
 
     private func moveHighlight(_ amount: Int) {
-        guard !matches.isEmpty else { return }
-        highlighted = max(0, min(matches.count - 1, highlighted + amount))
+        highlighted = max(0, min(max(0, matches.count - 1), highlighted + amount))
     }
 
     private func addPerson() {
         guard !nameQuery.isEmpty else { return }
         let split = splitQuery
-        let person = Person(name: nameQuery)
-        // Saved in save() together with the note, so cancelling leaves no bare person behind.
-        newPerson = person
-        if let split { note = split.note }
-        personQuery = person.name
+        // Saved together with the note, so cancelling leaves no bare person behind.
+        let name = nameQuery
+        if let split { addToNote(split.note) }
+        window.quickLogDraft.personText = name
+        window.quickLogDraft.personID = UUID()
+        window.quickLogDraft.isNew = true
         noteFocused = true
     }
 
     private func save() {
-        guard !saving, let selected, !noteEmpty else { return }
+        guard !saving, !model.isReadOnly, let selected, !noteEmpty else { return }
         saving = true
-        if let newPerson {
+        savedMessage = nil
+        let draft = window.quickLogDraft
+        let entry: Interaction.ID?
+        if model.library.person(selected.id) == nil {
             // The person and their first note are one change, so one undo takes both back.
             model.undoManager?.beginUndoGrouping()
-            model.save(newPerson)
-            model.log(note, for: newPerson.id)
+            model.save(selected)
+            entry = model.log(draft.note, for: selected.id, ignoring: draft.ignoredPhrase)
             model.undoManager?.endUndoGrouping()
-            selectedPerson = newPerson.id
-            self.newPerson = nil
         } else {
-            model.log(note, for: selected.id)
+            entry = model.log(draft.note, for: selected.id, ignoring: draft.ignoredPhrase)
         }
+        guard entry != nil else { saving = false; return }
         var message = "Saved for \(selected.firstName)."
         if let day = model.library.person(selected.id)?.followUp {
             message += " Next follow-up \(DueText.date(day, today: model.today))"
         }
         savedMessage = message
         AccessibilityNotification.Announcement(message).post()
-        note = ""
+        window.quickLogDraft = WindowState.Draft()
         focused = nil
         noteFocused = false
-        Task {
+        closeTask?.cancel()
+        closeTask = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(900))
             if noteEmpty {
                 finish()

@@ -154,6 +154,10 @@ public struct LibraryFolder: Sendable {
     }
 }
 
-enum LibraryError: Error, Equatable {
+enum LibraryError: LocalizedError, Equatable {
     case newerVersion(Int)
+
+    var errorDescription: String? {
+        "This library comes from a newer version of Cram. Update Cram, then try again."
+    }
 }

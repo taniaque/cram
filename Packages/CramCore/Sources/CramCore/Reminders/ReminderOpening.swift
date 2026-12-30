@@ -1,12 +1,13 @@
 import Foundation
 
 extension ReminderPlanner {
-    /// The day a reminder id names, such as "followup-2027-01-13", the id format `plan` makes.
-    /// Nil for any other text.
+    /// The day a reminder id names, such as "followup-2027-01-13" or "birthday-2027-01-09",
+    /// the id formats `plan` makes. Nil for any other text.
     public static func day(named reminderID: String) -> CalendarDay? {
-        let prefix = "followup-"
-        guard reminderID.hasPrefix(prefix) else { return nil }
-        return CalendarDay(String(reminderID.dropFirst(prefix.count)))
+        for prefix in ["followup-", "birthday-"] where reminderID.hasPrefix(prefix) {
+            return CalendarDay(String(reminderID.dropFirst(prefix.count)))
+        }
+        return nil
     }
 
     /// The first person to show when a reminder is opened. The whole day counts, so the hour

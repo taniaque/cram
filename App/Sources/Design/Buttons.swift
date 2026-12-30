@@ -7,10 +7,12 @@ struct DoneButtonStyle: ButtonStyle {
     }
 }
 
-/// Blue button for a secondary action.
+/// Blue button that saves or adds what was entered.
 struct ActionButtonStyle: ButtonStyle {
+    var height: CGFloat = 38
+
     func makeBody(configuration: Configuration) -> some View {
-        SolidFace(configuration: configuration, fill: Palette.actionFill, height: 38, radius: 10, font: .bodyStrong)
+        SolidFace(configuration: configuration, fill: Palette.actionFill, height: height, radius: 10, font: .bodyStrong)
     }
 }
 

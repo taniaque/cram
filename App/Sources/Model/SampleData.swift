@@ -17,13 +17,22 @@ enum SampleData {
             id: UUID(uuidString: "00000000-0000-0000-0000-000000000003")!,
             name: "Friends", colour: .coral, order: 2, modified: date(daysAgo: 210)
         )
+        let sofieMaas = UUID(uuidString: "00000000-0000-0000-0000-000000000015")!
         let people = [
             person(
                 "00000000-0000-0000-0000-000000000011", "Amina Okello",
                 role: "Investment director", organisation: "Baobab Growth Fund",
+                photo: SamplePortraits.amina,
                 group: funders.id, followUpIn: -3,
                 caresAbout: "Patient capital, strong governance and the resilience of local currencies.",
                 promised: "Send the repayment figures and a note on the currency hedge.",
+                family: [
+                    FamilyMember(relation: .partner, name: "Tobias Okello"),
+                    FamilyMember(
+                        relation: .child, name: "Leo",
+                        birthday: Birthday(day: 9, month: 1, year: 2025), note: "Loves trains"
+                    ),
+                ],
                 history: [
                     (24, "Call. Likes the structure, worried about currency risk. Asked for repayment figures.", .call),
                     (96, "Met at a conference dinner. Offered to introduce her credit lead.", .meal),
@@ -36,6 +45,7 @@ enum SampleData {
                 group: partners.id, followUpIn: 0,
                 caresAbout: "Founders with a clear plan for sustainable growth across the Nordics.",
                 promised: "Share the shortlist of founders interested in the Stockholm programme.",
+                family: [FamilyMember(relation: .partner, personID: sofieMaas, name: "Sofie Maas")],
                 history: [
                     (18, "Coffee. Compared notes on the founders we both met at the summit.", .meal),
                     (73, "Call. He is refining the investment committee paper.", .call),
@@ -45,9 +55,11 @@ enum SampleData {
             person(
                 "00000000-0000-0000-0000-000000000013", "Mei Tanaka",
                 role: "Head of sourcing", organisation: "Harbour Textiles",
+                photo: SamplePortraits.mei,
                 group: partners.id, followUpIn: 0,
                 caresAbout: "Traceable materials and long-term relationships with mills.",
                 promised: "Introduce her to the regenerative cotton cooperative.",
+                birthday: Birthday(day: 30, month: 12, year: 1988),
                 history: [
                     (12, "Lunch. Talked through the new supplier standards and her plans for Osaka.", .meal),
                     (61, "Video call. The mill visit went better than expected.", .call),
@@ -57,19 +69,21 @@ enum SampleData {
             person(
                 "00000000-0000-0000-0000-000000000014", "Rafael Costa",
                 role: "Credit officer", organisation: "Banco Verde",
-                group: funders.id, followUpIn: 9,
+                photo: SamplePortraits.rafael,
+                group: funders.id, followUpIn: 2,
                 caresAbout: "Careful underwriting and lending that helps small farms thrive.",
                 promised: "Send the updated cash-flow template in Portuguese.",
                 history: [
+                    (0, "Email. Sent the updated cash-flow template in Portuguese.", .email),
                     (8, "Call. Asked whether the repayment schedule changes during harvest.", .call),
                     (47, "Dinner with colleagues. Agreed to compare their credit checklist.", .meal),
                     (182, "Met at a rural finance roundtable. Offered to review our figures.", .meeting),
                 ]
             ),
             person(
-                "00000000-0000-0000-0000-000000000015", "Sofie Maas",
+                sofieMaas.uuidString, "Sofie Maas",
                 role: "Programme lead", organisation: "Delta Foundation",
-                group: funders.id, followUpIn: 16,
+                group: funders.id, followUpIn: 5,
                 caresAbout: "Practical support for community organisations and measurable learning.",
                 promised: "Send the evaluation from the pilot and suggest a time to debrief.",
                 history: [
@@ -81,11 +95,10 @@ enum SampleData {
             person(
                 "00000000-0000-0000-0000-000000000016", "Daniel Mensah",
                 role: "Researcher", organisation: "Accra Policy Lab",
-                group: friends.id, followUpIn: 40,
+                group: friends.id, followUpIn: nil,
                 caresAbout: "Open research and evidence that reflects the people it describes.",
                 promised: "Read his paper on informal markets and send comments.",
                 history: [
-                    (35, "Call. He is collecting interviews for a paper on informal markets.", .call),
                     (128, "Met for lunch near the lab. Talked about the new archive.", .meal),
                     (365, "Email. Sent his reading list and invited me to a seminar.", .email),
                 ]
@@ -93,13 +106,23 @@ enum SampleData {
             person(
                 "00000000-0000-0000-0000-000000000017", "Priti Sharma",
                 role: "Founder", organisation: "Kheti Finance",
-                group: friends.id, followUpIn: 75,
+                group: friends.id, followUpIn: nil,
                 caresAbout: "Simple financial tools for farmers and the stories behind the numbers.",
                 promised: "Make an introduction to Amina once the pilot is ready.",
                 history: [
-                    (52, "Email. The pilot reached its first thousand customers.", .email),
                     (190, "Met at a founder dinner. She described the next stage of the pilot.", .meal),
                     (400, "Call after her talk. Compared notes on lending to small producers.", .call),
+                ]
+            ),
+            person(
+                "00000000-0000-0000-0000-000000000018", "Grace Nakato",
+                role: "Anthropologist", organisation: "Makerere Survey Lab",
+                photo: SamplePortraits.grace,
+                group: friends.id, followUpIn: nil,
+                caresAbout: "How market stalls really work, from the people who run them.",
+                promised: "",
+                history: [
+                    (365, "Long lunch after her seminar. She wants to compare notes on Kampala's markets.", .meal),
                 ]
             ),
         ]
@@ -107,8 +130,9 @@ enum SampleData {
     }()
 
     private static func person(
-        _ uuid: String, _ name: String, role: String, organisation: String,
-        group: PersonGroup.ID, followUpIn days: Int, caresAbout: String, promised: String,
+        _ uuid: String, _ name: String, role: String, organisation: String, photo: Data? = nil,
+        group: PersonGroup.ID, followUpIn days: Int?, caresAbout: String, promised: String,
+        birthday: Birthday? = nil, family: [FamilyMember] = [],
         history: [(daysAgo: Int, text: String, kind: InteractionKind)]
     ) -> Person {
         let entries = history.map { entry in
@@ -119,8 +143,8 @@ enum SampleData {
         }
         return Person(
             id: UUID(uuidString: uuid)!, name: name, role: role, organisation: organisation,
-            groupID: group, followUp: day.adding(days: days),
-            caresAbout: caresAbout, promised: promised, history: entries,
+            birthday: birthday, photo: photo, groupID: group, followUp: days.map { day.adding(days: $0) },
+            caresAbout: caresAbout, promised: promised, family: family, history: entries,
             created: date(daysAgo: (history.last?.daysAgo ?? 0) + 1),
             modified: date(daysAgo: history.first?.daysAgo ?? 0)
         )

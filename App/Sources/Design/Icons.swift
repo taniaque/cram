@@ -13,6 +13,15 @@ enum AppIcon {
         }
     }
 
+    /// Sizes at which the three look equally large; the symbols fill their squares differently.
+    var size: CGFloat {
+        switch self {
+        case .today: return 17
+        case .upcoming: return 18
+        case .everyone: return 15
+        }
+    }
+
     var colour: Color {
         switch self {
         case .today: return Palette.amber

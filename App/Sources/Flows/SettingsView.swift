@@ -4,9 +4,8 @@ import SwiftUI
 
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
 
-    @State private var busy = false
+    @State private var runningJobs = 0
     @State private var restoreBackup: Backup?
     @State private var showingRestore = false
     @State private var backupMessage: String?
@@ -17,27 +16,16 @@ struct SettingsView: View {
         @Bindable var model = model
         @Bindable var shortcut = GlobalShortcut.shared
         VStack(spacing: 0) {
-            HStack {
-                Spacer()
-                Text("Settings").font(.composerTitle)
-                Spacer()
-                Button("Done") { dismiss() }
-                    .buttonStyle(DoneButtonStyle())
-                    .keyboardShortcut(.defaultAction)
-            }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 14)
-            Divider()
             ScrollView {
                 VStack(alignment: .leading, spacing: 32) {
                     VStack(alignment: .leading, spacing: 14) {
                         Text("Reminders").font(.sectionTitle)
-                        Toggle("Follow-up reminders", isOn: $model.remindersEnabled)
+                        Toggle("Reminders for follow-ups and birthdays", isOn: $model.remindersEnabled)
                             .toggleStyle(.switch)
                             .tint(Palette.done)
                         HStack {
-                            Text("At").font(.bodyText)
-                            Picker("Hour", selection: $model.reminderHour) {
+                            Text("Remind me at").font(.bodyText)
+                            Picker("Remind me at", selection: $model.reminderHour) {
                                 ForEach(0..<24, id: \.self) { hour in
                                     Text(String(format: "%02d:00", hour)).tag(hour)
                                 }
@@ -77,8 +65,8 @@ struct SettingsView: View {
                         VStack(alignment: .leading, spacing: 8) {
                             Button("Restore a backup") { restore() }
                                 .buttonStyle(PillButtonStyle())
-                                .disabled(busy)
-                            Text("Adds people and groups from a backup. If the same record is in both places, the newer one wins. Nothing is removed.")
+                                .disabled(runningJobs > 0)
+                            Text("People and groups from the backup are added, and anyone you deleted since then comes back. Where someone is in both, the newer version stays.")
                                 .font(.small)
                                 .foregroundStyle(Palette.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -89,14 +77,19 @@ struct SettingsView: View {
                         dataRow("Export history", detail: "Save every note as a spreadsheet.") {
                             export(history: true)
                         }
+                        Text("These files are not locked. Anyone who has them can read your notes.")
+                            .font(.small)
+                            .foregroundStyle(Palette.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                         Button("Show in Finder") { showData() }
                             .buttonStyle(PillButtonStyle())
+                            .disabled(runningJobs > 0)
                     }
                     Text("Cram has no account and no server. Your people stay on this Mac.")
                         .font(.bodyText)
                         .foregroundStyle(Palette.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                    if busy {
+                    if runningJobs > 0 {
                         HStack(spacing: 8) {
                             ProgressView().controlSize(.small)
                             Text("Working…").font(.small).foregroundStyle(Palette.secondary)
@@ -105,17 +98,21 @@ struct SettingsView: View {
                     if let backupMessage {
                         Text(backupMessage)
                             .font(.bodyText)
-                            .foregroundStyle(Palette.done)
+                            .foregroundStyle(Palette.doneText)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityLabel("Backup saved")
                     }
                 }
                 .padding(24)
             }
-            .scrollIndicators(.visible)
         }
-        .frame(width: 460)
+        .frame(width: 460, height: 600)
         .background(Palette.background)
+        // Escape reaches a shortcut wherever the keyboard is, and onExitCommand only a focused view.
+        .background {
+            Button("Close") { NSApp.keyWindow?.performClose(nil) }
+                .keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true)
+        }
         .confirmationDialog("Restore this backup?", isPresented: $showingRestore, titleVisibility: .visible) {
             Button("Restore backup") {
                 if let restoreBackup { model.restore(restoreBackup) }
@@ -123,7 +120,7 @@ struct SettingsView: View {
             }
             Button("Cancel", role: .cancel) { restoreBackup = nil }
         } message: {
-            Text("People and groups will be added to Cram. Where the same record is already here, the newer copy wins. Nothing will be removed.")
+            Text("People and groups from the backup are added, and anyone you deleted since then comes back. Where someone is in both, the newer version stays.")
         }
     }
 
@@ -131,26 +128,33 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 8) {
             Button(title, action: action)
                 .buttonStyle(PillButtonStyle())
-                .disabled(busy)
+                .disabled(runningJobs > 0)
             Text(detail).font(.small).foregroundStyle(Palette.secondary)
         }
     }
 
     private func backUp() {
-        busy = true
+        guard model.canExport() else { return }
+        runningJobs += 1
         backupMessage = nil
+        let people = model.library.allPeople
+        let groups = model.library.allGroups
+        let today = model.today
         Task {
-            defer { busy = false }
-            if let url = await FileService.saveBackup(model.makeBackup(), today: model.today) {
+            defer { runningJobs -= 1 }
+            let backup = await Task.detached(priority: .userInitiated) {
+                Backup(created: Date(), people: people, groups: groups)
+            }.value
+            if let url = await FileService.saveBackup(backup, today: today) {
                 backupMessage = "Backed up everything to \(url.lastPathComponent)."
             }
         }
     }
 
     private func restore() {
-        busy = true
+        runningJobs += 1
         Task {
-            defer { busy = false }
+            defer { runningJobs -= 1 }
             do {
                 guard let url = await FileService.chooseBackup() else { return }
                 let backup = try await Task.detached(priority: .userInitiated) {
@@ -158,18 +162,21 @@ struct SettingsView: View {
                 }.value
                 restoreBackup = backup
                 showingRestore = true
+            } catch let error as BackupError {
+                model.alert = AppAlert(title: "The backup could not be read", message: error.localizedDescription)
             } catch {
-                model.alert = AppAlert(title: "The backup could not be read", message: "Choose a Cram backup file ending in .crambackup. Your library has not changed.")
+                model.alert = AppAlert(title: "The backup could not be read", message: "The file could not be read. Choose a Cram backup file ending in .crambackup. Your library has not changed.")
             }
         }
     }
 
     private func export(history: Bool) {
-        busy = true
+        guard model.canExport() else { return }
+        runningJobs += 1
         let people = model.library.people
         let groups = model.library.groups
         Task {
-            defer { busy = false }
+            defer { runningJobs -= 1 }
             do {
                 let url = history ? await FileService.saveHistoryCSV() : await FileService.savePeopleCSV()
                 guard let url else { return }

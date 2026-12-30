@@ -52,6 +52,22 @@ private func person(
     #expect(list.sections(.group(UUID())).isEmpty)
 }
 
+@Test func theDueFilterMatchesFollowUpsTodayOrEarlierLikeToday() {
+    let people = [
+        person("Late", due: today.adding(days: -1)),
+        person("Today", due: today),
+        person("Tomorrow", due: today.adding(days: 1)),
+        person("No date"),
+        person("Deleted", due: today, deleted: created)
+    ]
+    let list = PeopleList(people: people, groups: [], today: today)
+    #expect(list.count(.due) == 2)
+    #expect(list.count(.today) == 2)
+    #expect(list.sections(.due).map(\.id) == [.late, .today])
+    #expect(list.sections(.due).flatMap(\.people).map(\.name) == ["Late", "Today"])
+    #expect(list.sections(.today).flatMap(\.people).map(\.name) == ["Late", "Today"])
+}
+
 @Test func emptySectionsAreLeftOut() {
     let list = PeopleList(people: [person("No date")], groups: [], today: today)
     #expect(list.sections(.everyone).map(\.id) == [.noDate])
@@ -123,4 +139,12 @@ private func person(
     #expect(list.count(.today) == 1_667)
     #expect(list.count(.upcoming) == 1_666)
     #expect(list.sections(.everyone, search: "network bao").flatMap(\.people).count == 2_500)
+}
+
+@Test func searchFindsNamesWithAnApostropheHoweverTheyAreTyped() {
+    let people = [Person(name: "Zuri O'Hara"), Person(name: "Nia D’Souza"), Person(name: "Omar Farouk")]
+    let list = PeopleList(people: people, groups: [], today: CalendarDay("2027-03-01")!)
+    func found(_ search: String) -> [String] { list.sections(.everyone, search: search).flatMap(\.people).map(\.name) }
+    for search in ["ohara", "o'hara", "O’Hara", "hara", "zuri oh"] { #expect(found(search) == ["Zuri O'Hara"], "\(search)") }
+    #expect(found("dsouza") == ["Nia D’Souza"])
 }

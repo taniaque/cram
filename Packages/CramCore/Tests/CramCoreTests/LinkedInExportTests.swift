@@ -90,6 +90,18 @@ import Testing
         }
     }
 
+    @Test func fileProblemsHaveOnePlainSentence() {
+        let cases: [(LinkedInExport.Problem, String)] = [
+            (.notText, "This file is not a LinkedIn connections file."),
+            (.noHeader, "This file is not a LinkedIn connections file."),
+            (.empty, "This file has no people in it.")
+        ]
+        for (problem, sentence) in cases {
+            let error = problem as Error
+            #expect(error.localizedDescription == sentence)
+        }
+    }
+
     @Test func preservesUnicodeNamesAndCollapsesWindowsLineBreaks() throws {
         let csv = header + "\"  👩🏽‍💻   Sharma  \",\"  שלום  \",,,,  Lead   engineer  ,\r\n"
         #expect(try LinkedInExport.read(Data(csv.utf8)) == [

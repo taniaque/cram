@@ -28,7 +28,7 @@ private func csvPeopleFixture() -> ([Person], [PersonGroup]) {
 @Test func peopleExportHasHeaderBomAndCrlf() {
     let (people, groups) = csvPeopleFixture()
     let csv = CSVExport.people(people, groups: groups)
-    #expect(csv.hasPrefix(bom + "Name,Role,Organisation,Emails,Phones,LinkedIn,Group,Tags,Follow up,Cares about,You promised,Last contact\r\n"))
+    #expect(csv.hasPrefix(bom + "Name,Role,Organisation,Emails,Phones,LinkedIn,Birthday,Group,Tags,Follow up,Cares about,You promised,Family,Last contact\r\n"))
     #expect(csv.hasSuffix("\r\n"))
     let withoutCrlf = csv.replacingOccurrences(of: "\r\n", with: "")
     #expect(!withoutCrlf.contains("\n") && !withoutCrlf.contains("\r"))
@@ -47,7 +47,7 @@ private func csvPeopleFixture() -> ([Person], [PersonGroup]) {
     #expect(lines[1].contains("energy; board"))
     #expect(lines[1].contains(",2027-01-13,"))
     #expect(lines[1].hasSuffix(",2026-12-06"))
-    #expect(lines[2] == "Jonas Lindqvist" + String(repeating: ",", count: 11))
+    #expect(lines[2] == "Jonas Lindqvist" + String(repeating: ",", count: 13))
 }
 
 @Test func fieldsWithCommasOrQuotesAreQuotedPerRfc4180() {
@@ -104,9 +104,18 @@ private func csvPeopleFixture() -> ([Person], [PersonGroup]) {
         created: Date(timeIntervalSince1970: 1))
     let csv = CSVExport.people([person], groups: [])
     #expect(csv.contains(",'+31 20; +31 20 555 0100,"))
-    #expect(csv.contains(",+31 20,"))
-    #expect(csv.contains(",+31 (20) 555-0100,"))
+    #expect(csv.contains(",'+31 20,"))
+    #expect(csv.contains(",'+31 (20) 555-0100,"))
     #expect(csv.contains(",'+31 20; Board,"))
+}
+
+@Test func phoneExceptionDoesNotApplyToGroupNames() {
+    let group = PersonGroup(name: "+123456789", colour: .teal, modified: Date(timeIntervalSince1970: 1))
+    let person = Person(name: "Amina Okello", phones: ["+123456789"], groupID: group.id,
+                        created: Date(timeIntervalSince1970: 1))
+    let csv = CSVExport.people([person], groups: [group])
+    #expect(csv.contains(",+123456789,"))
+    #expect(csv.contains(",'+123456789,"))
 }
 
 @Test func historyExportUsesOwnerFacingTypeNames() {
@@ -134,7 +143,7 @@ private func csvPeopleFixture() -> ([Person], [PersonGroup]) {
 }
 
 @Test func csvHandlesEmptyAndOddInput() {
-    #expect(CSVExport.people([], groups: []) == bom + "Name,Role,Organisation,Emails,Phones,LinkedIn,Group,Tags,Follow up,Cares about,You promised,Last contact\r\n")
+    #expect(CSVExport.people([], groups: []) == bom + "Name,Role,Organisation,Emails,Phones,LinkedIn,Birthday,Group,Tags,Follow up,Cares about,You promised,Family,Last contact\r\n")
     #expect(CSVExport.history([]) == bom + "Date,Name,Organisation,Type,Note\r\n")
     let emoji = Person(name: "🙂🙃", caresAbout: String(repeating: "و", count: 1000), created: Date(timeIntervalSince1970: 1))
     let csv = CSVExport.people([emoji], groups: [])

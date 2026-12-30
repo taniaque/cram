@@ -6,18 +6,39 @@ enum ImportKeys {
         text.allSatisfy(\.isWhitespace)
     }
 
-    /// Two names could belong to the same person: same surname or same first name, unless either is a single word or initial.
+    /// Two names could belong to the same person. An empty name fits any name. A name of one word
+    /// must be the other's first name or surname, or their beginning from two letters. An initial
+    /// must be the first letter of the other first name. Otherwise the surname or first name must agree.
     static func namesCouldMatch(_ first: String, _ second: String) -> Bool {
-        let firstWords = nameKey(first).split(separator: " ")
-        let secondWords = nameKey(second).split(separator: " ")
-        if firstWords.count <= 1 || secondWords.count <= 1 { return true }
-        let firstFirst = firstWords.first.map(String.init) ?? ""
-        let secondFirst = secondWords.first.map(String.init) ?? ""
-        if firstFirst.count == 1 || secondFirst.count == 1 { return true }
+        let firstWords = nameKey(first).split(separator: " ").map(String.init)
+        let secondWords = nameKey(second).split(separator: " ").map(String.init)
+        if firstWords.isEmpty || secondWords.isEmpty { return true }
+        if firstWords.count == 1 { return oneWord(firstWords[0], fits: secondWords) }
+        if secondWords.count == 1 { return oneWord(secondWords[0], fits: firstWords) }
+        let firstFirst = firstWords[0]
+        let secondFirst = secondWords[0]
+        if firstFirst.count == 1, firstFirst.first != secondFirst.first { return false }
+        if secondFirst.count == 1, secondFirst.first != firstFirst.first { return false }
         return firstWords.last == secondWords.last || firstFirst == secondFirst
     }
 
-    /// "Tom" fits "Thomas" no more than "Anna" fits "Ben", but "A" and "Ann" fit "Anna".
+    /// A one-word name fits when it is the other's first name or surname, or their beginning from two letters.
+    private static func oneWord(_ word: String, fits other: [String]) -> Bool {
+        let first = other[0]
+        let surname = other[other.count - 1]
+        if word == first || word == surname { return true }
+        guard word.count >= 2 else { return false }
+        return first.hasPrefix(word) || surname.hasPrefix(word)
+    }
+
+    /// Two people with different profiles are not duplicates, even if their other details agree.
+    static func linkedInProfilesConflict(_ first: String, _ second: String) -> Bool {
+        let firstKey = linkedInKey(first)
+        let secondKey = linkedInKey(second)
+        return !firstKey.isEmpty && !secondKey.isEmpty && firstKey != secondKey
+    }
+
+    /// First names fit when one is a prefix of the other, including a single initial.
     static func firstNamesFit(_ first: String, _ second: String) -> Bool {
         first.hasPrefix(second) || second.hasPrefix(first)
     }
@@ -31,20 +52,60 @@ enum ImportKeys {
     }
 
     static func phoneKey(_ text: String) -> String {
-        let digits = phoneDigits(text)
-        return digits.count >= 9 ? String(digits.suffix(9)) : digits
+        String(phoneDigits(text).drop { $0 == "0" })
+    }
+
+    /// A country code or leading zero can be omitted, but the remaining digits must agree.
+    static func phoneNumbersMatch(_ first: String, _ second: String) -> Bool {
+        let firstKey = phoneKey(first)
+        let secondKey = phoneKey(second)
+        // An extension such as "12" is not the end of a full number.
+        guard min(firstKey.count, secondKey.count) >= 8 else { return firstKey == secondKey }
+        return firstKey.hasSuffix(secondKey) || secondKey.hasSuffix(firstKey)
+    }
+
+    static func sharePhone(_ first: [String], _ second: [String]) -> Bool {
+        first.contains { number in second.contains { phoneNumbersMatch(number, $0) } }
+    }
+
+    /// Leaves the numbers that are there as they are, also two spellings of the same one.
+    static func appendNewPhones(_ values: [String], to phones: inout [String]) {
+        for value in values where !phoneKey(value).isEmpty && !sharePhone(phones, [value]) {
+            phones.append(value)
+        }
     }
 
     private static func normalised(_ text: String) -> String {
+        var joined = ""
+        for scalar in text.unicodeScalars {
+            if scalar == "'" || scalar == "’" { continue }
+            joined.unicodeScalars.append(scalar.properties.isDash || scalar == "/" ? " " : scalar)
+        }
         var result = ""
-        for scalar in Text.folded(text).unicodeScalars {
+        for scalar in Text.folded(joined).unicodeScalars {
             if CharacterSet.alphanumerics.contains(scalar) { result.unicodeScalars.append(scalar) }
             else if CharacterSet.whitespacesAndNewlines.contains(scalar) { result.append(" ") }
         }
         return result.split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 
-    static func nameKey(_ text: String) -> String { normalised(text) }
+    /// Words that stand in front of a name without being part of it, with or without a full stop.
+    private static let titles: Set<String> = [
+        "dr", "prof", "professor", "mr", "mrs", "ms", "mx", "sir", "dame", "ir"
+    ]
+
+    static func nameKey(_ text: String) -> String {
+        let normalised = normalised(text)
+        let words = normalised.split(separator: " ")
+        var start = words.startIndex
+        while start < words.endIndex, titles.contains(String(words[start])) { start += 1 }
+        // A person called only "Dr" keeps the name as key.
+        if start == words.endIndex { return normalised }
+        return words[start...].joined(separator: " ")
+    }
+
+    /// Endings that may be a parent and a child rather than the same person: Jr, Sr, II, III, IV.
+    static let nameSuffixes: Set<String> = ["jr", "sr", "ii", "iii", "iv"]
 
     private static let organisationEndings: Set<String> = [
         "ltd", "limited", "inc", "incorporated", "gmbh", "bv", "llc", "plc", "llp",
@@ -109,6 +170,8 @@ protocol ImportFields {
     var role: String { get set }
     var organisation: String { get set }
     var linkedIn: String { get set }
+    var birthday: Birthday? { get set }
+    var photo: Data? { get set }
     var emails: [String] { get set }
     var phones: [String] { get set }
 }
@@ -118,18 +181,42 @@ extension ImportCandidate: ImportFields {}
 
 extension ImportFields {
     /// Fills blank fields from the candidate and adds the contacts it does not have yet.
-    /// True when anything changed.
+    /// True when anything changed. A birthday is filled only where there is none, never replaced.
+    /// A photo does replace the one that is here: it can only come from Contacts, where the newer one
+    /// stands. A candidate without a photo never removes one.
     @discardableResult
     mutating func fill(from candidate: ImportCandidate) -> Bool {
-        let before = (name, role, organisation, linkedIn, emails, phones)
-        if ImportKeys.isBlank(name), !ImportKeys.isBlank(candidate.name) { name = candidate.name }
-        if ImportKeys.isBlank(role), !ImportKeys.isBlank(candidate.role) { role = candidate.role }
+        var changed = false
+        if ImportKeys.isBlank(name), !ImportKeys.isBlank(candidate.name) {
+            name = candidate.name
+            changed = true
+        }
+        if ImportKeys.isBlank(role), !ImportKeys.isBlank(candidate.role) {
+            role = candidate.role
+            changed = true
+        }
         if ImportKeys.isBlank(organisation), !ImportKeys.isBlank(candidate.organisation) {
             organisation = candidate.organisation
+            changed = true
         }
-        if ImportKeys.isBlank(linkedIn), !ImportKeys.isBlank(candidate.linkedIn) { linkedIn = candidate.linkedIn }
+        if ImportKeys.isBlank(linkedIn), !ImportKeys.isBlank(candidate.linkedIn) {
+            linkedIn = candidate.linkedIn
+            changed = true
+        }
+        if birthday == nil, candidate.birthday != nil {
+            birthday = candidate.birthday
+            changed = true
+        }
+        if let photo = candidate.photo, photo != self.photo {
+            self.photo = photo
+            changed = true
+        }
+        let emailCount = emails.count
         ImportKeys.appendUnique(candidate.emails, to: &emails) { ImportKeys.emailKey($0) }
-        ImportKeys.appendUnique(candidate.phones, to: &phones) { ImportKeys.phoneKey($0) }
-        return before != (name, role, organisation, linkedIn, emails, phones)
+        if emails.count != emailCount { changed = true }
+        let phoneCount = phones.count
+        ImportKeys.appendNewPhones(candidate.phones, to: &phones)
+        if phones.count != phoneCount { changed = true }
+        return changed
     }
 }

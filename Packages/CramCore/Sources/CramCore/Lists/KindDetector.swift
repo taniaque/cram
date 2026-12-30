@@ -10,10 +10,10 @@ public enum KindDetector {
     private static let mealAfter = ["met", "meet", "meeting", "met up", "saw"]
 
     private static let patterns: [(NSRegularExpression, InteractionKind)] = [
-        (try! NSRegularExpression(pattern: #"(?<![\p{L}\p{N}])(?:coffee|lunch|dinner|drinks|drink|breakfast|brunch|tea|beer|supper|wine|aperitif)(?![\p{L}\p{N}])"#, options: [.caseInsensitive]), .meal),
-        (try! NSRegularExpression(pattern: #"(?<![\p{L}\p{N}])(?:call|called|phone|phoned|video|zoom|rang|spoke|facetime|teams|whatsapp|google[ \t]+meet)(?![\p{L}\p{N}])"#, options: [.caseInsensitive]), .call),
-        (try! NSRegularExpression(pattern: #"(?<![\p{L}\p{N}])(?:email|emailed|e-mail|mail|mailed|wrote|replied|forwarded)(?![\p{L}\p{N}])"#, options: [.caseInsensitive]), .email),
-        (try! NSRegularExpression(pattern: #"(?<![\p{L}\p{N}])(?:met|meeting|meet|saw|met[ \t]+up|visit|visited|walk|together|workshop|conference|pitch|panel|event|demo|interview)(?![\p{L}\p{N}])"#, options: [.caseInsensitive]), .meeting)
+        (try! NSRegularExpression(pattern: #"(?<![\p{L}\p{N}])(?:coffees?|lunch(?:es)?|dinners?|drinks?|breakfast|brunch|teas?|beers?|supper|wine|aperitif)(?![\p{L}\p{N}])"#, options: [.caseInsensitive]), .meal),
+        (try! NSRegularExpression(pattern: #"(?<![\p{L}\p{N}])(?:call(?:s|ed|ing)?|phone|phoned|phoning|video|zoom|rang|spoke|facetime|teams|whatsapp|google\s+meet)(?![\p{L}\p{N}])"#, options: [.caseInsensitive]), .call),
+        (try! NSRegularExpression(pattern: #"(?<![\p{L}\p{N}])(?:email(?:s|ed|ing)?|e-mail(?:ed|ing)?|mail(?:ed|ing)?|wrote|replied|forwarded)(?![\p{L}\p{N}])"#, options: [.caseInsensitive]), .email),
+        (try! NSRegularExpression(pattern: #"(?<![\p{L}\p{N}])(?:met|meetings?|meet|saw|met\s+up|visits?|visited|visiting|walk|together|workshop|conference|pitch|panel|event|demo|interviews?)(?![\p{L}\p{N}])"#, options: [.caseInsensitive]), .meeting)
     ]
 
     public static func detect(_ text: String) -> InteractionKind {

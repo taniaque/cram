@@ -158,7 +158,7 @@ func randomEditsSurviveSavingAndLoading(seed: Int) throws {
 
     // Restored into a library that already has some of the people, with older edits:
     // still one copy of each, and the later version wins.
-    let shared = library.allPeople.prefix(3).map { person -> Person in
+    let shared = library.people.prefix(3).map { person -> Person in
         var older = person
         older.role = "Older role"
         older.modified = start.addingTimeInterval(-3_600)
@@ -169,7 +169,7 @@ func randomEditsSurviveSavingAndLoading(seed: Int) throws {
     #expect(intoPartial.people.count == library.allPeople.count)
     #expect(Set(intoPartial.people.map(\.id)) == Set(library.allPeople.map(\.id)))
     let byID = Dictionary(uniqueKeysWithValues: intoPartial.people.map { ($0.id, $0) })
-    for person in library.allPeople.prefix(3) {
+    for person in library.people.prefix(3) {
         #expect(byID[person.id] == person)
     }
     #expect(intoPartial.groups == [group])
@@ -200,7 +200,7 @@ func randomEditsSurviveSavingAndLoading(seed: Int) throws {
     let people = [nasty, plain, deleted]
 
     let rows = CSV.parse(CSVExport.people(people, groups: [group]))
-    #expect(rows.first == ["Name", "Role", "Organisation", "Emails", "Phones", "LinkedIn", "Group", "Tags", "Follow up", "Cares about", "You promised", "Last contact"])
+    #expect(rows.first == ["Name", "Role", "Organisation", "Emails", "Phones", "LinkedIn", "Birthday", "Group", "Tags", "Follow up", "Cares about", "You promised", "Family", "Last contact"])
     #expect(rows.count == 3) // header plus the two live people; the deleted one is left out
     let row = try #require(rows.first { $0[0] == "Amina \"Boss\" Okello, Jr." })
     #expect(row == [
@@ -210,15 +210,17 @@ func randomEditsSurviveSavingAndLoading(seed: Int) throws {
         "amina@example.com; amina@work.example",
         "+44 20 7946 0000",
         "'=1+1",
+        "",
         "Friends, close",
         "'=SUM(A1); +44 20; -5; @mention; plain, tag",
         "2027-01-13",
         "line one\nline two",
         "\"quoted\"",
+        "",
         "2026-12-29",
     ])
     let plainRow = try #require(rows.first { $0[0] == "Jonas Lindqvist" })
-    #expect(plainRow == ["Jonas Lindqvist"] + [String](repeating: "", count: 11))
+    #expect(plainRow == ["Jonas Lindqvist"] + [String](repeating: "", count: 13))
 
     let historyRows = CSV.parse(CSVExport.history(people))
     #expect(historyRows.first == ["Date", "Name", "Organisation", "Type", "Note"])

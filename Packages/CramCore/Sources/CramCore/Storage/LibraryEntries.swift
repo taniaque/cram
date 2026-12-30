@@ -3,12 +3,13 @@ import Foundation
 extension Interaction {
     /// The entry to store after an edit: the text trimmed, empty text refused, and the type
     /// detected from the new words unless the owner has chosen one, so a corrected type
-    /// survives later edits.
-    public func preparedForSave() -> Interaction? {
+    /// survives later edits. The type also stays when the words are the same as in `stored`, as
+    /// after a change of the date.
+    public func preparedForSave(replacing stored: Interaction? = nil) -> Interaction? {
         var updated = self
         updated.text = updated.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !updated.text.isEmpty else { return nil }
-        if !updated.kindIsChosen {
+        if !updated.kindIsChosen, updated.text != stored?.text {
             updated.kind = KindDetector.detect(updated.text)
         }
         return updated
@@ -18,12 +19,14 @@ extension Interaction {
 extension Library {
     /// Logs a note as the owner typed it: a follow-up phrase in the text sets the follow-up
     /// day, and the type is detected from the words unless the owner chose one.
+    /// An ignored date leaves the note and the ordinary follow-up rules unchanged.
     public mutating func log(
         note text: String, for id: Person.ID, today: CalendarDay,
-        kind: InteractionKind? = nil, now: Date
+        kind: InteractionKind? = nil, ignoreFollowUp: Bool = false, now: Date
     ) {
         log(
-            text, for: id, today: today, followUp: FollowUpParser.parse(text, today: today)?.day,
+            text, for: id, today: today,
+            followUp: ignoreFollowUp ? nil : FollowUpParser.parse(text, today: today)?.day,
             kind: kind ?? KindDetector.detect(text), now: now, kindIsChosen: kind != nil
         )
     }

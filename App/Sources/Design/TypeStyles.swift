@@ -17,8 +17,11 @@ extension Font {
 /// Shared widths, corner radii and circle sizes.
 enum Metrics {
     static let sidebarWidth: CGFloat = 210
+    /// Every sidebar symbol and dot sits in a column this wide, so the names start in one line.
+    static let sidebarIcon: CGFloat = 22
     static let listWidth: CGFloat = 305
     static let readingWidth: CGFloat = 680
+    static let dayWidth: CGFloat = 700
     static let rowRadius: CGFloat = 11
     static let fieldRadius: CGFloat = 9
     static let buttonRadius: CGFloat = 11

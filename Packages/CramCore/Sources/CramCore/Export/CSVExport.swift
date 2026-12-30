@@ -3,11 +3,13 @@ import Foundation
 /// For spreadsheets: a byte order mark so Excel reads accents correctly, CRLF, quoting per RFC 4180.
 public enum CSVExport {
     public static func people(_ people: [Person], groups: [PersonGroup]) -> String {
-        let header = ["Name", "Role", "Organisation", "Emails", "Phones", "LinkedIn", "Group", "Tags", "Follow up", "Cares about", "You promised", "Last contact"]
+        let header = ["Name", "Role", "Organisation", "Emails", "Phones", "LinkedIn", "Birthday", "Group", "Tags", "Follow up", "Cares about", "You promised", "Family", "Last contact"]
         let groupNames = Dictionary(groups.map { ($0.id, $0) }, uniquingKeysWith: { current, incoming in
             incoming.modified > current.modified ? incoming : current
         }).mapValues(\.name)
-        let rows = people.filter { $0.deleted == nil }.sorted { Text.compare($0.name, $1.name) == .orderedAscending }.map { person -> [String] in
+        let living = people.filter { $0.deleted == nil }
+        let familyIndex = FamilyIndex(people: living)
+        let rows = living.sorted { Text.compare($0.name, $1.name) == .orderedAscending }.map { person -> [String] in
             [
                 person.name,
                 person.role,
@@ -15,15 +17,28 @@ public enum CSVExport {
                 person.emails.joined(separator: "; "),
                 person.phones.joined(separator: "; "),
                 person.linkedIn,
+                person.birthday.map { $0.description } ?? "",
                 person.groupID.flatMap { groupNames[$0] } ?? "",
                 person.tags.joined(separator: "; "),
                 person.followUp.map { $0.description } ?? "",
                 person.caresAbout,
                 person.promised,
+                Self.familyCell(familyIndex.entries(for: person.id)),
                 person.lastInteraction.map { $0.day.description } ?? "",
             ]
         }
         return csv(header: header, rows: rows)
+    }
+
+    /// "Leo (child, 2025-11-03); Jonas Lindqvist (partner)": the person's own members and the
+    /// links that point at them, not the children seen through a partner.
+    private static func familyCell(_ entries: [FamilyEntry]) -> String {
+        entries.filter { $0.through == nil }.map { entry in
+            var parts = [entry.relation.rawValue]
+            if let birthday = entry.member.birthday { parts.append(birthday.description) }
+            if !entry.member.note.isEmpty { parts.append(entry.member.note) }
+            return "\(entry.name) (\(parts.joined(separator: ", ")))"
+        }.joined(separator: "; ")
     }
 
     /// One row per interaction across all people, newest first.
@@ -40,12 +55,15 @@ public enum CSVExport {
     }
 
     private static func csv(header: [String], rows: [[String]]) -> String {
-        let lines = ([header] + rows).map { $0.map(field).joined(separator: ",") }
+        let phones = header.firstIndex(of: "Phones")
+        let lines = ([header] + rows).map { row in
+            row.enumerated().map { field($0.element, isPhone: $0.offset == phones) }.joined(separator: ",")
+        }
         return "\u{FEFF}" + lines.joined(separator: "\r\n") + "\r\n"
     }
 
-    private static func field(_ value: String) -> String {
-        let safe = formulaSafe(value)
+    private static func field(_ value: String, isPhone: Bool = false) -> String {
+        let safe = formulaSafe(value, isPhone: isPhone)
         // Scalars, because a Windows line break is a single Character that equals neither of its halves.
         if safe.unicodeScalars.contains(where: { ",\"\n\r".unicodeScalars.contains($0) }) {
             return "\"" + safe.replacingOccurrences(of: "\"", with: "\"\"") + "\""
@@ -55,9 +73,9 @@ public enum CSVExport {
 
     /// A spreadsheet would run a value like "=1+1" as a formula, so it gets a leading apostrophe.
     /// A phone number stays as it is.
-    private static func formulaSafe(_ value: String) -> String {
+    private static func formulaSafe(_ value: String, isPhone: Bool) -> String {
         guard let first = value.first, "=+-@\t\r".contains(first) else { return value }
-        if isPhoneNumber(value) { return value }
+        if isPhone, isPhoneNumber(value) { return value }
         return "'" + value
     }
 
