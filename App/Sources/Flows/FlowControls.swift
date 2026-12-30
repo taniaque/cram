@@ -61,6 +61,8 @@ struct FlowEditor: View {
                 .foregroundStyle(Palette.ink)
                 .scrollContentBackground(.hidden)
                 .frame(minHeight: 64, maxHeight: 120)
+                // The editor keeps 5 points beside its text; the fields above it do not.
+                .padding(.horizontal, -5)
                 .focused($focused)
                 .accessibilityLabel(title)
                 .background {
@@ -72,7 +74,6 @@ struct FlowEditor: View {
                         .accessibilityHidden(!text.isEmpty)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                         .padding(.top, 7)
-                        .padding(.leading, 5)
                 }
         }
         .padding(.bottom, 5)

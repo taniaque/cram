@@ -16,17 +16,6 @@ struct SettingsView: View {
     var body: some View {
         @Bindable var model = model
         VStack(spacing: 0) {
-            HStack {
-                Spacer()
-                Text("Settings").font(.composerTitle)
-                Spacer()
-                Button("Done") { dismiss() }
-                    .buttonStyle(DoneButtonStyle())
-                    .keyboardShortcut(.defaultAction)
-            }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 14)
-            Divider()
             ScrollView {
                 VStack(alignment: .leading, spacing: 32) {
                     VStack(alignment: .leading, spacing: 14) {
@@ -104,9 +93,8 @@ struct SettingsView: View {
                 }
                 .padding(24)
             }
-            .scrollIndicators(.visible)
         }
-        .frame(width: 460)
+        .frame(width: 460, height: 600)
         .background(Palette.background)
         .onExitCommand { dismiss() }
         .confirmationDialog("Restore this backup?", isPresented: $showingRestore, titleVisibility: .visible) {

@@ -43,7 +43,7 @@ public enum Change: Sendable {
     /// of a history entry, and `imported` how many people an import added.
     public func notice(
         today: CalendarDay, followUp: CalendarDay? = nil,
-        kind: InteractionKind? = nil, imported: Int = 0, locale: Locale = .current
+        kind: InteractionKind? = nil, imported: Int = 0, locale: Locale = DueText.english
     ) -> String? {
         switch self {
         case .gotInTouch, .addEntry:

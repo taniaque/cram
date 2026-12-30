@@ -73,7 +73,7 @@ struct ImportFlow: View {
                 Spacer()
                 if step == .done {
                     Button("Done") { dismiss() }
-                        .buttonStyle(DoneButtonStyle())
+                        .buttonStyle(ActionButtonStyle(height: 32))
                         .keyboardShortcut(.defaultAction)
                 }
             }
@@ -195,12 +195,20 @@ struct ImportFlow: View {
     private var reviewStep: some View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 14) {
-                Text("Here is what will happen").font(.listTitle)
-                TextField("Search people", text: $search)
-                    .textFieldStyle(.plain)
-                    .frame(maxWidth: .infinity)
-                    .font(.bodyText)
-                    .accessibilityLabel("Search people")
+                Text("Here is what will happen").font(.listTitle).foregroundStyle(Palette.ink)
+                    .accessibilityAddTraits(.isHeader)
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(Palette.ink).accessibilityHidden(true)
+                    TextField("Find someone", text: $search)
+                        .textFieldStyle(.plain)
+                        .font(.bodyText)
+                        .foregroundStyle(Palette.ink)
+                        .accessibilityLabel("Find someone")
+                }
+                    .padding(.horizontal, 10)
+                    .frame(height: 38)
+                    .background(Palette.field, in: RoundedRectangle(cornerRadius: Metrics.fieldRadius))
+                    .overlay(RoundedRectangle(cornerRadius: Metrics.fieldRadius).strokeBorder(Palette.line))
                     .onKeyPress(.escape) {
                         if !search.isEmpty {
                             search = ""
@@ -256,7 +264,7 @@ struct ImportFlow: View {
                     .foregroundStyle(Palette.secondary)
                 Spacer()
                 Button(importButtonTitle) { addPeople() }
-                    .buttonStyle(DoneButtonStyle())
+                    .buttonStyle(ActionButtonStyle())
                     .keyboardShortcut(.return, modifiers: .command)
                     .disabled(additionCount == 0 && updateCount == 0)
             }
@@ -305,7 +313,7 @@ struct ImportFlow: View {
         var parts: [String] = []
         if additionCount > 0 { parts.append("Add \(additionCount) \(additionCount == 1 ? "person" : "people")") }
         if updateCount > 0 { parts.append("\(updateCount == 1 ? "Update 1 person" : "Update \(updateCount) people")") }
-        return parts.joined(separator: ", ")
+        return parts.count == 2 ? "\(parts[0]), update \(updateCount)" : parts.first ?? "Nothing to import"
     }
 
     private var unresolved: Int {
@@ -478,24 +486,31 @@ private struct ImportReview: View {
             }
         }
         LazyVStack(alignment: .leading, spacing: 28) {
-            section("New", count: new.count) {
-                HStack {
-                    Button("Choose all") { setAll(new, add: true) }
-                    Button("Choose none") { setAll(new, add: false) }
+            if !new.isEmpty {
+                section("New", count: new.count) {
+                    HStack(spacing: 14) {
+                        Button("Choose all") { setAll(new, add: true) }
+                        Button("Choose none") { setAll(new, add: false) }
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Palette.action)
+                    .font(.small)
+                    ForEach(new) { item in newRow(item) }
                 }
-                .buttonStyle(.plain)
-                .foregroundStyle(Palette.action)
-                .font(.small)
-                ForEach(new) { item in newRow(item) }
-                if new.isEmpty { Text("No new people match your search.").font(.small).foregroundStyle(Palette.secondary) }
             }
-            section("Perhaps someone you know", count: perhaps.count) {
-                ForEach(perhaps) { item in perhapsRow(item, peopleByID: peopleByID) }
-                if perhaps.isEmpty { Text("No possible matches.").font(.small).foregroundStyle(Palette.secondary) }
+            if !perhaps.isEmpty {
+                section("Perhaps someone you know", count: perhaps.count) {
+                    ForEach(perhaps) { item in perhapsRow(item, peopleByID: peopleByID) }
+                }
             }
-            section("Already here", count: already.count) {
-                ForEach(already) { item in alreadyRow(item, peopleByID: peopleByID) }
-                if already.isEmpty { Text("Nobody already here matches your search.").font(.small).foregroundStyle(Palette.secondary) }
+            if !already.isEmpty {
+                section("Already here", count: already.count) {
+                    ForEach(already) { item in alreadyRow(item, peopleByID: peopleByID) }
+                }
+            }
+            if items.isEmpty {
+                Text(query.isEmpty ? "There is nobody in this file." : "No one matches “\(query)”.")
+                    .font(.bodyText).foregroundStyle(Palette.secondary)
             }
         }
     }

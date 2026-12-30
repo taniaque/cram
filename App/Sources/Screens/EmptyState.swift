@@ -14,6 +14,8 @@ struct EmptyStateView: View {
                 .foregroundStyle(Palette.secondary)
                 .accessibilityHidden(true)
             Text(title).font(.sectionTitle).foregroundStyle(Palette.ink)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
             Text(message).font(.bodyText).foregroundStyle(Palette.secondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)

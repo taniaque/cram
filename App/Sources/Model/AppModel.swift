@@ -185,14 +185,20 @@ final class AppModel {
         }
     }
 
-    func log(_ text: String, for id: Person.ID, kind: InteractionKind? = nil, ignoreFollowUp: Bool = false) {
-        guard !isReadOnly else { refuseChange(); return }
+    /// Saves a note and returns its entry, or nil when nothing was saved, so that the words stay
+    /// where they were typed. `ignoring` holds words that look like a date but are not meant as one.
+    @discardableResult
+    func log(_ text: String, for id: Person.ID, ignoring phrase: String? = nil) -> Interaction.ID? {
+        guard !isReadOnly else { refuseChange(); return nil }
         let now = Date()
+        let known = Set(library.person(id)?.history.map(\.id) ?? [])
+        let ignore = phrase != nil && FollowUpParser.parse(text, today: today)?.phrase == phrase
         guard change(.addEntry, { library in
-            library.log(note: text, for: id, today: today, kind: kind, ignoreFollowUp: ignoreFollowUp, now: now)
-        }) else { return }
+            library.log(note: text, for: id, today: today, ignoreFollowUp: ignore, now: now)
+        }) else { return nil }
         // The note box and the quick log confirm a saved note where it was written.
         say(.addEntry, followUp: library.person(id)?.followUp, showsInWindow: false)
+        return library.person(id)?.history.first { !known.contains($0.id) }?.id
     }
 
     func setFollowUp(_ day: CalendarDay?, for id: Person.ID) {

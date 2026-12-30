@@ -20,10 +20,17 @@ struct Brief: View {
                 .accessibilityAddTraits(.isHeader)
             row("Last time") {
                 if let last = person.lastInteraction {
-                    Text("\(last.kind.title), \(DueText.date(last.day, today: model.today, locale: Locale(identifier: "en_GB")))")
-                        .foregroundStyle(Palette.ink)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(last.text).foregroundStyle(Palette.ink)
+                            .lineLimit(3)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text("\(last.kind.title), \(DueText.date(last.day, today: model.today))")
+                            .font(.small).foregroundStyle(Palette.secondary)
+                    }
+                    .font(.bodyText)
+                    .accessibilityElement(children: .combine)
                 } else {
-                    Text("No history yet").foregroundStyle(Palette.secondary)
+                    Text("No history yet").font(.bodyText).foregroundStyle(Palette.secondary)
                 }
             }
             row("Cares about") {

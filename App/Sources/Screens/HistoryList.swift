@@ -85,6 +85,8 @@ private struct HistoryRow: View {
                 .accessibilityLabel("\(entry.kind.title), \(date), change the date")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, 5)
+            .padding(.bottom, 18)
         }
         .background(alignment: .topLeading) {
             if connectsToNext {
@@ -129,7 +131,7 @@ private struct HistoryRow: View {
     }
 
     private var date: String {
-        DueText.date(entry.day, today: model.today, locale: Locale(identifier: "en_GB"))
+        DueText.date(entry.day, today: model.today)
     }
 
     private func cancel() {

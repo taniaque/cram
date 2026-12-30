@@ -32,12 +32,8 @@ struct SidebarView: View {
                     .accessibilityAddTraits(.isHeader)
                 ForEach(groups) { group in
                     destination(group.name, icon: nil, colour: group.colour.dot,
-                                count: model.list.count(.group(group.id)),
-                                selected: model.filter == .group(group.id),
-                                dropHighlight: dropTarget == group.id) {
-                        model.filter = .group(group.id)
-                        focus = .list
-                    }
+                                filter: .group(group.id), dropHighlight: dropTarget == group.id)
+                    .padding(.horizontal, 10)
                     .onDrag { CramDrag.start(group.id, as: CramDrag.group) }
                     .onDrop(of: [CramDrag.person, CramDrag.group],
                             delegate: GroupDrop(model: model, target: group.id, dropTarget: $dropTarget))
@@ -51,14 +47,14 @@ struct SidebarView: View {
                     }
                 }
                 Button { window.sheet = .group(nil) } label: {
-                    HStack(spacing: 11) {
-                        Image(systemName: "plus").frame(width: 16).accessibilityHidden(true)
+                    HStack(spacing: 10) {
+                        Image(systemName: "plus").frame(width: Metrics.sidebarIcon).accessibilityHidden(true)
                         Text("New group")
                     }
                     .font(.small)
                     .foregroundStyle(Palette.secondary)
                     .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
-                    .padding(.horizontal, 12)
+                    .padding(.horizontal, 20)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -105,38 +101,42 @@ struct SidebarView: View {
         if next != current { model.filter = all[next] }
     }
 
+    /// Nothing is marked while a search runs, because the results come from everywhere.
+    private func isShown(_ filter: PeopleFilter) -> Bool {
+        model.filter == filter && model.search.trimmingCharacters(in: .whitespaces).isEmpty
+    }
+
+    private func show(_ filter: PeopleFilter) {
+        model.search = ""
+        model.filter = filter
+        focus = .list
+    }
+
     private var destinations: some View {
         VStack(spacing: 3) {
-            destination("Today", icon: AppIcon.today, colour: AppIcon.today.colour,
-                        count: model.list.count(.today), selected: model.filter == .today) {
-                model.filter = .today
-                focus = .list
-            }
-            destination("Upcoming", icon: AppIcon.upcoming, colour: AppIcon.upcoming.colour,
-                        count: model.list.count(.upcoming), selected: model.filter == .upcoming) {
-                model.filter = .upcoming
-                focus = .list
-            }
-            destination("Everyone", icon: AppIcon.everyone, colour: AppIcon.everyone.colour,
-                        count: model.list.count(.everyone), selected: model.filter == .everyone) {
-                model.filter = .everyone
-                focus = .list
-            }
+            destination("Today", icon: .today, colour: AppIcon.today.colour, filter: .today)
+            destination("Upcoming", icon: .upcoming, colour: AppIcon.upcoming.colour, filter: .upcoming)
+            destination("Everyone", icon: .everyone, colour: AppIcon.everyone.colour, filter: .everyone)
         }
         .padding(.horizontal, 10)
     }
 
     private func destination(_ title: String, icon: AppIcon?, colour: Color,
-                             count: Int, selected: Bool, dropHighlight: Bool = false,
-                             action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 11) {
-                if let icon {
-                    Image(systemName: icon.symbol).foregroundStyle(colour).frame(width: 16)
-                } else {
-                    Circle().fill(colour).frame(width: 13, height: 13).padding(.horizontal, 1.5)
-                        .accessibilityHidden(true)
+                             filter: PeopleFilter, dropHighlight: Bool = false) -> some View {
+        let selected = isShown(filter)
+        let count = model.list.count(filter)
+        return Button { show(filter) } label: {
+            HStack(spacing: 10) {
+                Group {
+                    if let icon {
+                        Image(systemName: icon.symbol).font(.system(size: icon.size, weight: .medium))
+                            .foregroundStyle(colour)
+                    } else {
+                        Circle().fill(colour).frame(width: 13, height: 13)
+                    }
                 }
+                .frame(width: Metrics.sidebarIcon)
+                .accessibilityHidden(true)
                 Text(title).lineLimit(1)
                 Spacer(minLength: 4)
                 if count > 0 { Text("\(count)").foregroundStyle(Palette.secondary) }
