@@ -38,13 +38,14 @@ Milestone 2, the screens, is merged. Cram builds, starts and quits on a real Mac
 - [x] The keyboard: recordings of the clicking tests showed two causes for the lost keys. macOS hands the keyboard to the sidebar at launch and after a change of screen (`keepKeyboard` in `MainWindowView` holds it for half a second), and SwiftUI asks the list about keys before the note inside it (`Keyboard.isWriting`). On macOS 26 all tests about it pass. A focused scroll view does nothing with its keys either, so `PageScroller` moves the page opened from Today
 - [x] Speed with 5,000 people and 40,000 entries: loading takes under half a second here, one change to the lists a quarter. Names are compared letter by letter first, which gives the same order as the full comparison
 - [x] Reach: VoiceOver hears what the arrows choose, undo, and answers in the import, "+3" in the week opens a list, Tab leaves a long text, Escape always leaves the import, stronger lines, words and outlines with Increase Contrast or without colour. Declined after a look: larger text sizes, which macOS does not offer to apps like this one
+- [x] "Don’t suggest" for a person, agreed with the owner on 30 December 2026: they and their history stay, but Cram starts nothing by itself for them, so no "Worth a hello", no birthdays of theirs or their family's, no month added by "Got in touch". A follow-up the owner sets still counts. It is stored as `quiet` and raised the stored version from 1 to 2
 
 Milestone 3, the first version on the owner's Mac: accessibility pass, keyboard only, 5,000 people, first release build.
 
 Milestone 4, two features the owner chose after a look at other products. Both are built and wait until the first version runs on the owner's Mac. Nothing else is added without asking.
 
-- [ ] A rhythm per person (`work/rhythm`). Raises the stored version from 1 to 2. Reviewed and up to date with the main version
-- [ ] A quick note from any app (`work/shortcut`). Reviewed and up to date with the main version. Needs a try on a real Mac
+- [ ] A rhythm per person (`work/rhythm`). Reviewed, but must take in the main version again. Its own step from version 1 to 2 is taken by "Don’t suggest", so it raises the stored version from 2 to 3. For a person who is not suggested a rhythm sets no day
+- [ ] A quick note from any app (`work/shortcut`). Reviewed, but must take in the main version again. Needs a try on a real Mac
 
 Rule for the stored files: any new field, type or date format raises `version` in `library.json` and in the backup, because an older app would otherwise drop it when it saves.
 
