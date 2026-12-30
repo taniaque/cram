@@ -64,46 +64,69 @@ struct ScreenCommands: Commands {
     let window: WindowState
 
     var body: some Commands {
+        let sheetOpen = window.sheet != nil
         CommandGroup(replacing: .newItem) {
             Button("New person") { window.sheet = .person(nil) }
                 .keyboardShortcut("n", modifiers: .command)
+                .disabled(sheetOpen)
             Button("New group") { window.sheet = .group(nil) }
+                .disabled(sheetOpen)
             Button("Import…") { window.sheet = .importPeople }
+                .disabled(sheetOpen)
             Button("Log a note") { window.sheet = .quickLog }
                 .keyboardShortcut("l", modifiers: [.shift, .command])
+                .disabled(sheetOpen)
         }
         CommandGroup(after: .pasteboard) {
             Button("Find someone") { window.focusRequest = .search }
                 .keyboardShortcut("f", modifiers: .command)
+                .disabled(sheetOpen)
         }
         CommandGroup(before: .toolbar) {
             Button("Today") { model.filter = .today }
                 .keyboardShortcut("1", modifiers: .command)
+                .disabled(sheetOpen)
             Button("Upcoming") { model.filter = .upcoming }
                 .keyboardShortcut("2", modifiers: .command)
+                .disabled(sheetOpen)
             Button("Everyone") { model.filter = .everyone }
                 .keyboardShortcut("3", modifiers: .command)
+                .disabled(sheetOpen)
         }
         CommandMenu("People") {
+            Button("Edit person") { editSelectedPerson() }
+                .keyboardShortcut("e", modifiers: .command)
+                .disabled(model.selection == nil || sheetOpen)
             Button("Got in touch") {
                 if let id = model.selection { model.gotInTouch(id) }
             }
             .keyboardShortcut("d", modifiers: .command)
-            .disabled(model.selection == nil)
+            .disabled(model.selection == nil || sheetOpen)
             Button("In a week") { setFollowUp(model.today.adding(days: 7)) }
+                .keyboardShortcut("1", modifiers: [.option, .command])
+                .disabled(model.selection == nil || sheetOpen)
             Button("In a month") { setFollowUp(model.today.adding(months: 1)) }
+                .keyboardShortcut("2", modifiers: [.option, .command])
+                .disabled(model.selection == nil || sheetOpen)
             Button("In 3 months") { setFollowUp(model.today.adding(months: 3)) }
+                .keyboardShortcut("3", modifiers: [.option, .command])
+                .disabled(model.selection == nil || sheetOpen)
             Divider()
             Button("Write a note") { window.focusRequest = .note }
                 .keyboardShortcut("l", modifiers: .command)
-                .disabled(model.selection == nil)
+                .disabled(model.selection == nil || sheetOpen)
         }
         CommandMenu("Group") {
             Button("Edit group") { editSelectedGroup() }
-                .disabled(selectedGroup == nil)
+                .disabled(selectedGroup == nil || sheetOpen)
             Button("Delete group", role: .destructive) { deleteSelectedGroup() }
-                .disabled(selectedGroup == nil)
+                .disabled(selectedGroup == nil || sheetOpen)
         }
+    }
+
+    private func editSelectedPerson() {
+        guard let id = model.selection, let person = model.library.person(id) else { return }
+        window.sheet = .person(person)
     }
 
     /// The group the sidebar shows, when the filter is a group.

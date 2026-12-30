@@ -10,6 +10,8 @@ struct PersonEditor: View {
     @State private var emailRows: [DetailRow]
     @State private var phoneRows: [DetailRow]
     @State private var tagText = ""
+    @State private var knownTags: [String] = []
+    @State private var knownNames: [String: Person] = [:]
     @State private var showingSuggestions = false
     @State private var showingContacts = false
     @State private var showingNewGroup = false
@@ -23,7 +25,7 @@ struct PersonEditor: View {
     }
 
     private enum Field: Hashable { case name, role, organisation, tags, email(UUID), phone(UUID), linkedIn, caresAbout, promised, followUp }
-    private enum Confirmation: Equatable { case discard, delete }
+    private enum Confirmation: Equatable { case discard, showDuplicate, delete }
 
     init(person: Person?) {
         let draft = person ?? Person(name: "")
@@ -36,22 +38,16 @@ struct PersonEditor: View {
 
     private let isNew: Bool
     private var groups: [PersonGroup] { model.library.groups }
-    private var usedTags: [String] {
-        Set(model.library.people.flatMap(\.tags)).filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
-    }
 
     private var duplicate: Person? {
         guard isNew else { return nil }
-        let name = normalised(draft.name)
-        guard !name.isEmpty else { return nil }
-        return model.library.people.first { normalised($0.name) == name }
+        return knownNames[normalised(draft.name)]
     }
 
     private var tagSuggestions: [String] {
         let query = normalised(tagText)
         let existing = Set(draft.tags.map(normalised))
-        return usedTags.filter { tag in
+        return knownTags.filter { tag in
             guard !existing.contains(normalised(tag)) else { return false }
             return query.isEmpty || normalised(tag).contains(query)
         }
@@ -75,28 +71,34 @@ struct PersonEditor: View {
                         Text("Group").font(.small).foregroundStyle(Palette.secondary)
                         Menu {
                             Button("No group") { draft.groupID = nil }
+                                .accessibilityLabel("Group, No group")
                             ForEach(groups) { group in
                                 Button { draft.groupID = group.id } label: {
                                     HStack(spacing: 8) {
                                         Circle().fill(group.colour.dot).frame(width: 10, height: 10)
-                                        Text(group.name)
-                                        if group.colour == draftGroupColour {
-                                            Image(systemName: "checkmark")
+                                            .accessibilityHidden(true)
+                                        Text(group.name).lineLimit(1).truncationMode(.tail)
+                                            .frame(maxWidth: 280, alignment: .leading)
+                                        if group.id == draft.groupID {
+                                            Image(systemName: "checkmark").accessibilityHidden(true)
                                         }
                                     }
                                 }
+                                .accessibilityLabel("Group, \(group.name)")
+                                .accessibilityAddTraits(group.id == draft.groupID ? .isSelected : [])
                             }
                             Divider()
                             Button("New group") { showingNewGroup = true }
                         } label: {
                             HStack(spacing: 8) {
                                 if let colour = draftGroupColour {
-                                    Circle().fill(colour.dot).frame(width: 10, height: 10)
+                                    Circle().fill(colour.dot).frame(width: 10, height: 10).accessibilityHidden(true)
                                 }
-                                Text(model.library.group(draft.groupID)?.name ?? "No group")
+                                Text(draftGroupName)
                                     .foregroundStyle(Palette.ink)
-                                Spacer()
-                                Image(systemName: "chevron.up.chevron.down").font(.tiny)
+                                    .lineLimit(1).truncationMode(.tail)
+                                Spacer(minLength: 0)
+                                Image(systemName: "chevron.up.chevron.down").font(.tiny).accessibilityHidden(true)
                             }
                             .font(.bodyText)
                             .padding(.vertical, 6)
@@ -105,7 +107,8 @@ struct PersonEditor: View {
                         .menuStyle(.button)
                         .buttonStyle(.plain)
                         .menuIndicator(.hidden)
-                        .fixedSize()
+                        .accessibilityLabel("Group, \(draftGroupName)")
+                        .fixedSize(horizontal: false, vertical: true)
                     }
 
                     tags
@@ -152,13 +155,19 @@ struct PersonEditor: View {
         .frame(maxHeight: 540)
         .background(Palette.background)
         .onAppear {
+            let people = model.library.people
+            knownNames = Dictionary(people.map { (normalised($0.name), $0) }, uniquingKeysWith: { first, _ in first })
+            knownTags = Set(people.flatMap(\.tags).map(cleaned)).filter { !$0.isEmpty }
+                .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
             showingContacts = !draft.emails.isEmpty || !draft.phones.isEmpty || !draft.linkedIn.isEmpty
             focused = .name
         }
         .onExitCommand { requestCancel() }
         .confirmationDialog(confirmationTitle, isPresented: $showingConfirmation, titleVisibility: .visible) {
-            if confirmation == .discard {
-                Button("Discard changes", role: .destructive) { dismiss() }
+            if confirmation != .delete {
+                Button("Discard changes", role: .destructive) {
+                    if confirmation == .showDuplicate { showDuplicate() } else { dismiss() }
+                }
                 Button("Keep editing", role: .cancel) {}
             } else if confirmation == .delete {
                 Button("Delete", role: .destructive) {
@@ -196,6 +205,7 @@ struct PersonEditor: View {
                     confirmation = .delete
                     showingConfirmation = true
                 }
+                .accessibilityLabel("Delete person")
                 .buttonStyle(.plain)
                 .foregroundStyle(Palette.late)
                 .padding(.leading, 12)
@@ -213,7 +223,7 @@ struct PersonEditor: View {
                 FlowLayout(spacing: 8) {
                     ForEach(Array(draft.tags.enumerated()), id: \.offset) { _, tag in
                         HStack(spacing: 5) {
-                            Text(tag).font(.small)
+                            Text(tag).font(.small).lineLimit(1).truncationMode(.tail)
                             Button { removeTag(tag) } label: {
                                 Image(systemName: "xmark").font(.system(size: Metrics.circleSmall * 0.25, weight: .semibold))
                             }
@@ -230,7 +240,8 @@ struct PersonEditor: View {
                         Button(tag) { addTag(tag) }
                             .buttonStyle(.plain)
                             .foregroundStyle(Palette.ink)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .frame(maxWidth: 400, alignment: .leading)
+                            .lineLimit(1).truncationMode(.tail)
                             .padding(.vertical, 7)
                     }
                 }
@@ -267,7 +278,7 @@ struct PersonEditor: View {
                     ), placeholder: placeholder, label: label, onSubmit: save)
                         .focused($focused, equals: focus(row.id))
                     Button { rows.wrappedValue.removeAll { $0.id == row.id } } label: {
-                        Image(systemName: "minus.circle")
+                        Image(systemName: "minus.circle").accessibilityHidden(true)
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(Palette.secondary)
@@ -295,10 +306,7 @@ struct PersonEditor: View {
                         .foregroundStyle(Palette.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     Button("Show") {
-                        model.filter = .everyone
-                        model.search = ""
-                        model.selection = duplicate.id
-                        dismiss()
+                        if hasDetailsBesidesName { requestShowDuplicate() } else { showDuplicate() }
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(Palette.action)
@@ -308,6 +316,18 @@ struct PersonEditor: View {
     }
 
     private var draftGroupColour: GroupColour? { draft.groupID.flatMap { id in groups.first { $0.id == id }?.colour } }
+
+    private var draftGroupName: String {
+        model.library.group(draft.groupID)?.name ?? "No group"
+    }
+
+    private func showDuplicate() {
+        guard let duplicate else { return }
+        model.filter = .everyone
+        model.search = ""
+        dismiss()
+        Task { @MainActor in model.selection = duplicate.id }
+    }
 
     private var sanitisedName: String {
         draft.name.split(whereSeparator: \.isWhitespace).joined(separator: " ")
@@ -331,10 +351,22 @@ struct PersonEditor: View {
         draft.promised = cleaned(draft.promised)
         draft.emails = cleanValues(emailRows.map(\.text))
         draft.phones = cleanValues(phoneRows.map(\.text))
-        draft.tags = draft.tags.filter { !$0.isEmpty }
+        draft.tags = cleanedTags(draft.tags)
         addTag()
-        model.save(draft)
-        dismiss()
+        draft.tags = cleanedTags(draft.tags)
+        guard model.save(draft) else { return }
+        if isNew {
+            if !model.list.sections(model.filter, search: model.search).contains(where: { section in
+                section.people.contains { $0.id == draft.id }
+            }) {
+                model.filter = .everyone
+            }
+            model.search = ""
+            dismiss()
+            Task { @MainActor in model.selection = draft.id }
+        } else {
+            dismiss()
+        }
     }
 
     private func addTag(_ value: String? = nil) {
@@ -344,10 +376,18 @@ struct PersonEditor: View {
         guard !tag.isEmpty else { return }
         let key = normalised(tag)
         guard !draft.tags.contains(where: { normalised($0) == key }) else { return }
-        if let existing = usedTags.first(where: { normalised($0) == key }) {
+        if let existing = knownTags.first(where: { normalised($0) == key }) {
             draft.tags.append(existing)
         } else {
             draft.tags.append(tag)
+        }
+    }
+
+    private func cleanedTags(_ tags: [String]) -> [String] {
+        var seen = Set<String>()
+        return tags.map(cleaned).filter { tag in
+            guard !tag.isEmpty else { return false }
+            return seen.insert(normalised(tag)).inserted
         }
     }
 
@@ -374,17 +414,26 @@ struct PersonEditor: View {
         }
     }
 
+    private func requestShowDuplicate() {
+        confirmation = .showDuplicate
+        showingConfirmation = true
+    }
+
     private var confirmationTitle: String {
         confirmation == .delete ? "Delete \(draft.name)?" : "Discard your changes?"
     }
 
+    private var hasDetailsBesidesName: Bool {
+        !draft.role.isEmpty || !draft.organisation.isEmpty
+            || !tagText.isEmpty || !draft.tags.isEmpty || !draft.linkedIn.isEmpty
+            || !draft.caresAbout.isEmpty || !draft.promised.isEmpty || draft.groupID != nil
+            || draft.followUp != nil || emailRows.contains { !$0.text.isEmpty }
+            || phoneRows.contains { !$0.text.isEmpty }
+    }
+
     private var hasChanges: Bool {
         guard let original else {
-            return !draft.name.isEmpty || !draft.role.isEmpty || !draft.organisation.isEmpty
-                || !tagText.isEmpty || !draft.tags.isEmpty || !draft.linkedIn.isEmpty
-                || !draft.caresAbout.isEmpty || !draft.promised.isEmpty || draft.groupID != nil
-                || draft.followUp != nil || emailRows.contains { !$0.text.isEmpty }
-                || phoneRows.contains { !$0.text.isEmpty }
+            return !draft.name.isEmpty || hasDetailsBesidesName
         }
         return draft.name != original.name || draft.role != original.role
             || draft.organisation != original.organisation || draft.linkedIn != original.linkedIn
