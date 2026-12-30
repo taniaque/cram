@@ -16,8 +16,11 @@ Milestone 2, the screens, is merged. Cram builds, starts and quits on a real Mac
 - [x] A restore brings back people deleted since the backup. Old notifications go away when a follow-up moves
 - [x] Design decisions after a look at how other apps behave: editing a person, contact links, search by typing, dragging a person onto a group, correcting history by clicking on it, ticking off a promise, words that are a date shown in blue and refusable, differences shown at import
 - [x] First comparison with the prototype: sidebar in one line, "Last time" shows what was said, one header for all sheets
-- [ ] The search also looks in the notes (`work/search-notes`)
-- [ ] Tests that operate the real app on the Mac builder (`work/ui-tests`)
+- [x] The search also looks in the notes, under "In your notes", with the words around the hit
+- [x] Late people can be spread over the next two weeks in one step, from the heading "Late" or the People menu
+- [x] The import counts what really changes and names it per person
+- [ ] Family members on a person's page, contacts or not, with birthdays: `work/family-core` (rules), then `work/family-screen`. A link is stored once, on one person, and shown on both. No reminder on a birthday until the owner decides
+- [ ] Tests that operate the real app on the Mac builder (`UITests`, `scripts/test-mac.sh`): written, first run still to pass
 - [ ] A new check of the whole app against 14 real situations
 - [ ] Second versions kept for a comparison by picture: `work/window-b`, `work/import-b`
 
@@ -32,6 +35,7 @@ Rule for the stored files: any new field, type or date format raises `version` i
 
 ## Decisions
 
+- Who does what: Mistral Vibe writes the code, StepFun helps and reviews, the lead writes the specs, reviews, corrects and merges. Vibe is not used beyond 96% of its allowance.
 - `Packages/CramCore` holds all logic and is tested on Linux. `App` holds only interface code and Apple-only services.
 - The Xcode project is generated from `project.yml` with XcodeGen and is not committed.
 - macOS 14 or later, for Intel and Apple silicon. Sandboxed, signed ad hoc, no paid developer account.
