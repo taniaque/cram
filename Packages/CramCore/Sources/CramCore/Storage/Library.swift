@@ -7,10 +7,18 @@ public struct Library: Sendable, Equatable {
     private var changedGroups: Set<PersonGroup.ID>
 
     public init(people: [Person] = [], groups: [PersonGroup] = []) {
-        peopleByID = Dictionary(people.map { ($0.id, $0) }, uniquingKeysWith: { _, latest in latest })
-        groupsByID = Dictionary(groups.map { ($0.id, $0) }, uniquingKeysWith: { _, latest in latest })
-        changedPeople = []
-        changedGroups = []
+        let storedPeople = Dictionary(people.map { ($0.id, $0) }, uniquingKeysWith: { _, latest in latest })
+        let storedGroups = Dictionary(groups.map { ($0.id, $0) }, uniquingKeysWith: { _, latest in latest })
+        let scrubbedPeople = storedPeople.mapValues { Self.scrubbed($0) }
+        let scrubbedGroups = storedGroups.mapValues { Self.scrubbed($0) }
+        // Records deleted before their details were cleared still hold them on disk. The cleared
+        // copies count as changed, so the clearing is saved once; a later load finds nothing.
+        let clearedPeople = Set(storedPeople.keys.filter { scrubbedPeople[$0] != storedPeople[$0] })
+        let clearedGroups = Set(storedGroups.keys.filter { scrubbedGroups[$0] != storedGroups[$0] })
+        peopleByID = scrubbedPeople
+        groupsByID = scrubbedGroups
+        changedPeople = clearedPeople
+        changedGroups = clearedGroups
     }
 
     public var people: [Person] {
@@ -42,35 +50,37 @@ public struct Library: Sendable, Equatable {
     }
 
     public mutating func put(_ person: Person, now: Date) {
-        guard peopleByID[person.id] != person else { return }
-        var updated = person
-        if let existing = peopleByID[person.id] {
-            updated.modified = max(existing.modified, person.modified, now)
+        let scrubbed = Self.scrubbed(person)
+        guard peopleByID[scrubbed.id] != scrubbed else { return }
+        var updated = scrubbed
+        if let existing = peopleByID[scrubbed.id] {
+            updated.modified = max(existing.modified, scrubbed.modified, now)
         } else {
-            updated.modified = max(person.modified, now)
+            updated.modified = max(scrubbed.modified, now)
         }
-        guard peopleByID[person.id] != updated else { return }
-        peopleByID[person.id] = updated
-        changedPeople.insert(person.id)
+        guard peopleByID[scrubbed.id] != updated else { return }
+        peopleByID[scrubbed.id] = updated
+        changedPeople.insert(scrubbed.id)
     }
 
     public mutating func put(_ group: PersonGroup, now: Date) {
-        guard groupsByID[group.id] != group else { return }
-        var updated = group
-        if let existing = groupsByID[group.id] {
-            updated.modified = max(existing.modified, group.modified, now)
+        let scrubbed = Self.scrubbed(group)
+        guard groupsByID[scrubbed.id] != scrubbed else { return }
+        var updated = scrubbed
+        if let existing = groupsByID[scrubbed.id] {
+            updated.modified = max(existing.modified, scrubbed.modified, now)
         } else {
-            updated.modified = max(group.modified, now)
+            updated.modified = max(scrubbed.modified, now)
         }
-        guard groupsByID[group.id] != updated else { return }
-        groupsByID[group.id] = updated
-        changedGroups.insert(group.id)
+        guard groupsByID[scrubbed.id] != updated else { return }
+        groupsByID[scrubbed.id] = updated
+        changedGroups.insert(scrubbed.id)
     }
 
     public mutating func deletePerson(_ id: Person.ID, now: Date) {
         guard let person = peopleByID[id], person.deleted == nil else { return }
         let tombstone = Person(
-            id: person.id, name: person.name, created: person.created,
+            id: person.id, name: "", created: person.created,
             modified: max(person.modified, now), deleted: now
         )
         peopleByID[id] = tombstone
@@ -78,10 +88,12 @@ public struct Library: Sendable, Equatable {
     }
 
     public mutating func deleteGroup(_ id: PersonGroup.ID, now: Date) {
-        guard var group = groupsByID[id], group.deleted == nil else { return }
-        group.modified = max(group.modified, now)
-        group.deleted = now
-        groupsByID[id] = group
+        guard let group = groupsByID[id], group.deleted == nil else { return }
+        let tombstone = PersonGroup(
+            id: group.id, name: "", colour: .slate, order: 0,
+            modified: max(group.modified, now), deleted: now
+        )
+        groupsByID[id] = tombstone
         changedGroups.insert(id)
 
         for person in peopleByID.values where person.groupID == id && person.deleted == nil {
@@ -176,5 +188,29 @@ public struct Library: Sendable, Equatable {
         public var isEmpty: Bool {
             people.isEmpty && groups.isEmpty
         }
+    }
+
+    /// What stays of a deleted record is only its id, its dates and the deletion mark, so no
+    /// personal details remain on disk. A record without a name counts as deleted: it never
+    /// appears in a list, a count, a search, an import match or a CSV file, and a backup and
+    /// restore keep it deleted.
+    private static func scrubbed(_ person: Person) -> Person {
+        guard person.deleted != nil || isBlank(person.name) else { return person }
+        return Person(
+            id: person.id, name: "", created: person.created,
+            modified: person.modified, deleted: person.deleted ?? person.modified
+        )
+    }
+
+    private static func scrubbed(_ group: PersonGroup) -> PersonGroup {
+        guard group.deleted != nil || isBlank(group.name) else { return group }
+        return PersonGroup(
+            id: group.id, name: "", colour: .slate, order: 0,
+            modified: group.modified, deleted: group.deleted ?? group.modified
+        )
+    }
+
+    private static func isBlank(_ text: String) -> Bool {
+        text.allSatisfy(\.isWhitespace)
     }
 }
