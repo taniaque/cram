@@ -198,9 +198,8 @@ import Testing
 
         let original = person("Mei Tanaka")
         let rafaelPlan = ImportPlan(candidates: [rafael], existing: [original])
-        guard case .new = rafaelPlan.items[0].outcome else {
-            Issue.record("A shared address with a different name must not be certain"); return
-        }
+        // An address can belong to an office. A profile belongs to one person, so the owner is asked.
+        #expect(rafaelPlan.items[0].outcome == (kind == "email" ? .new : .perhaps(original.id)))
         let meiPlan = ImportPlan(candidates: [mei], existing: [original])
         guard case .unchanged = meiPlan.items[0].outcome else {
             Issue.record("The owner of a shared address should still match"); return
@@ -211,14 +210,16 @@ import Testing
             ("Mei", "Rafael Costa"), ("M Tanaka", "Rafael Costa"),
             ("Nia", "Ravi"), ("A. Okello", "Ben Okello")
         ] {
-            let plan = ImportPlan(candidates: [candidate(second)], existing: [person(first)])
-            #expect(plan.items[0].outcome == .new, "\"\(first)\" and \"\(second)\" are different people")
+            let other = person(first)
+            let plan = ImportPlan(candidates: [candidate(second)], existing: [other])
+            #expect(
+                plan.items[0].outcome == (kind == "email" ? .new : .perhaps(other.id)),
+                "\"\(first)\" and \"\(second)\" are different people"
+            )
         }
     }
 
     @Test(arguments: [
-        ("Mei Tanaka", "Mei Costa"),
-        ("Mei Tanaka", "Rafael Tanaka"),
         ("Mei Tanaka", "Mei"),
         ("Mei Tanaka", "M Tanaka"),
         ("Mei Tanaka", "Tanaka")
@@ -535,7 +536,7 @@ import Testing
         let firstID = try #require(UUID(uuidString: "00000000-0000-0000-0000-000000000001"))
         let secondID = try #require(UUID(uuidString: "00000000-0000-0000-0000-000000000002"))
         let first = Person(id: firstID, name: "Amina Okello", emails: ["shared@example.com"], created: created)
-        let second = Person(id: secondID, name: "Amina Smith", emails: ["shared@example.com"], created: created)
+        let second = Person(id: secondID, name: "A Okello", emails: ["shared@example.com"], created: created)
         let candidate = ImportCandidate(name: "Amina Okello", emails: ["SHARED@example.com"])
         guard case .perhaps(let id) = ImportPlan(
             candidates: [candidate], existing: [second, first]

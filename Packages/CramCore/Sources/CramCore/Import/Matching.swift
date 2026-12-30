@@ -97,9 +97,11 @@ struct PersonIndex {
     }
 
     /// Decides what one imported candidate is. The rules apply in this order, strongest first:
-    /// certain — a shared email (40) or LinkedIn profile (30) with compatible names, a shared surname
-    /// and phone number with fitting first names (20), a shared name and organisation without
-    /// conflicting LinkedIn profiles (10); perhaps — a shared surname and phone number, as in a
+    /// certain — a shared email with agreeing names (40), a shared LinkedIn profile with compatible
+    /// names (30), a shared surname and phone number with fitting first names (20), a shared name and
+    /// organisation without conflicting LinkedIn profiles (10); perhaps — a shared email with only
+    /// the first name or only the surname in common, as after a marriage or in a couple (40), a
+    /// shared LinkedIn profile with any other name (30), a shared surname and phone number, as in a
     /// family with one home phone (30), or the same first name and phone with another surname (30),
     /// a shared name (20), a shared surname, organisation and first initial (10), a shared surname
     /// and organisation with prefix first names (10), the same name and organisation but for a
@@ -111,11 +113,14 @@ struct PersonIndex {
         var possible: [Person.ID: Match] = [:]
 
         for key in emailKeys(candidate.emails) {
-            record(&certain, key, strength: 40) { ImportKeys.namesCouldMatch($0.name, candidate.name) }
+            record(&certain, key, strength: 40) { ImportKeys.namesAgree($0.name, candidate.name) }
+            record(&possible, key, strength: 40) { ImportKeys.namesCouldMatch($0.name, candidate.name) }
         }
         let profile = ImportKeys.linkedInKey(candidate.linkedIn)
         if !profile.isEmpty {
             record(&certain, .profile(profile), strength: 30) { ImportKeys.namesCouldMatch($0.name, candidate.name) }
+            // A profile belongs to one person, so with any other name the owner is asked.
+            record(&possible, .profile(profile), strength: 30)
         }
         for key in phoneKeys(candidate.phones) {
             for entry in entries[key] ?? [] {
@@ -248,7 +253,7 @@ enum CandidateDedup {
 
         for (index, candidate) in candidates.enumerated() {
             let parts = NameParts(name: candidate.name, organisation: candidate.organisation)
-            for key in emailKeys(candidate.emails) { connect(key, at: index) { ImportKeys.namesCouldMatch($0.name, $1.name) } }
+            for key in emailKeys(candidate.emails) { connect(key, at: index) { ImportKeys.namesAgree($0.name, $1.name) } }
             let profile = ImportKeys.linkedInKey(candidate.linkedIn)
             if !profile.isEmpty { connect(.profile(profile), at: index) { ImportKeys.namesCouldMatch($0.name, $1.name) } }
             if !parts.name.isEmpty, !parts.organisation.isEmpty {
