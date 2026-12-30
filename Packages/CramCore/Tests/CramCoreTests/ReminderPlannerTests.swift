@@ -64,7 +64,7 @@ private func person(
         promised: "The repayment figures", followUp: day("2027-01-13"))]
     let reminder = ReminderPlanner.plan(people, today: day("2027-01-12"), currentHour: 8)[0]
     #expect(reminder.title == "Follow up with Amina Okello")
-    #expect(reminder.body == "Investment director, Baobab Growth Fund. You promised: The repayment figures.")
+    #expect(reminder.body == "Investment director, Baobab Growth Fund.")
     #expect(reminder.people == [people[0].id])
 }
 
@@ -75,24 +75,40 @@ private func person(
     let promisedOnly = ReminderPlanner.plan(
         [person("Mei Chen", promised: "Tea", followUp: day("2027-01-13"))],
         today: day("2027-01-12"), currentHour: 8)[0]
-    #expect(promisedOnly.body == "You promised: Tea.")
+    #expect(promisedOnly.body == "")
     let orgOnly = ReminderPlanner.plan(
         [person("Mei Chen", organisation: "Paper Mill", followUp: day("2027-01-13"))],
         today: day("2027-01-12"), currentHour: 8)[0]
     #expect(orgOnly.body == "Paper Mill.")
 }
 
-@Test(arguments: [
-    ("The figures.", "You promised: The figures."),
-    ("Ready?", "You promised: Ready?"),
-    ("Well done!", "You promised: Well done!"),
-    ("Line one\r\nLine two", "You promised: Line one\r\nLine two."),
-])
-func promisesDoNotGatherExtraFullStops(promise: String, expected: String) {
-    let reminder = ReminderPlanner.plan(
-        [person("Mei Chen", promised: promise, followUp: day("2027-01-13"))],
-        today: day("2027-01-12"), currentHour: 8)[0]
-    #expect(reminder.body == expected)
+@Test func aReminderNeverHoldsTextFromANote() {
+    let mei = Person(
+        name: "Mei Chen", role: "Designer", organisation: "Paper Mill",
+        followUp: day("2027-01-13"), caresAbout: "Her daughter's school",
+        promised: "Tea on Tuesday",
+        history: [Interaction(day: day("2026-12-06"), text: "Lunch and a long story", kind: .meal)],
+        created: Date(timeIntervalSince1970: 1_790_000_000)
+    )
+    let reminder = ReminderPlanner.plan([mei], today: day("2027-01-12"), currentHour: 8)[0]
+    #expect(reminder.title == "Follow up with Mei Chen")
+    #expect(reminder.body == "Designer, Paper Mill.")
+    for secret in ["You promised", "Tea on Tuesday", "Her daughter's school", "Lunch and a long story"] {
+        #expect(!reminder.title.contains(secret))
+        #expect(!reminder.body.contains(secret))
+    }
+}
+
+@Test func severalPeopleShareOnlyNamesInTheBody() {
+    let people = [
+        person("Mei Chen", promised: "Tea", followUp: day("2027-01-13")),
+        person("Jonas Lindqvist", promised: "A call", followUp: day("2027-01-13")),
+    ]
+    let reminder = ReminderPlanner.plan(people, today: day("2027-01-12"), currentHour: 8)[0]
+    #expect(reminder.body == "Jonas Lindqvist, Mei Chen")
+    #expect(!reminder.body.contains("promised"))
+    #expect(!reminder.body.contains("Tea"))
+    #expect(!reminder.body.contains("A call"))
 }
 
 @Test func twoPeopleUseFirstNamesInTitle() {

@@ -14,14 +14,18 @@ private func person(
     Person(id: id, name: name, followUp: followUp, created: created, modified: modified, deleted: deleted)
 }
 
+private func temporaryFolder() -> LibraryFolder {
+    LibraryFolder(url: FileManager.default.temporaryDirectory.appendingPathComponent("CramTests-\(UUID())"))
+}
+
 @Test func initialLibraryHasNoPendingChangesAndHidesDeletedRecords() {
     let liveID = UUID()
     let goneID = UUID()
     let groupID = UUID()
     let live = person(liveID)
-    let gone = person(goneID, name: "Jonas Lindqvist", deleted: later)
+    let gone = person(goneID, name: "", deleted: later)
     let group = PersonGroup(id: groupID, name: "Friends", colour: .teal, modified: created)
-    let deletedGroup = PersonGroup(name: "Old", colour: .slate, modified: later, deleted: later)
+    let deletedGroup = PersonGroup(name: "", colour: .slate, modified: later, deleted: later)
     var library = Library(people: [live, gone], groups: [group, deletedGroup])
 
     #expect(library.people == [live])
@@ -166,7 +170,7 @@ private func person(
     )
     var library = Library(people: [original])
     library.deletePerson(id, now: later.addingTimeInterval(10))
-    let tombstone = Person(id: id, name: original.name, created: created, modified: later.addingTimeInterval(10), deleted: later.addingTimeInterval(10))
+    let tombstone = Person(id: id, name: "", created: created, modified: later.addingTimeInterval(10), deleted: later.addingTimeInterval(10))
     #expect(library.allPeople == [tombstone])
     #expect(library.person(id) == nil)
     #expect(library.people.isEmpty)
@@ -193,6 +197,9 @@ private func person(
     library.deleteGroup(groupID, now: later)
     #expect(library.group(groupID) == nil)
     #expect(library.allGroups.first?.deleted == later)
+    #expect(library.allGroups.first?.name == "")
+    #expect(library.allGroups.first?.colour == .slate)
+    #expect(library.allGroups.first?.order == 0)
     #expect(library.people.allSatisfy { $0.groupID == nil })
     #expect(library.people.allSatisfy { $0.modified == later })
     let changes = library.takeChanges()
@@ -247,9 +254,9 @@ private func person(
 }
 
 @Test func unknownAndDeletedIDsIgnoreEveryOperation() {
-    let deleted = person(deleted: created)
+    let deleted = person(name: "", deleted: created)
     let groupID = UUID()
-    let deletedGroup = PersonGroup(id: groupID, name: "Old", colour: .slate, modified: created, deleted: created)
+    let deletedGroup = PersonGroup(id: groupID, name: "", colour: .slate, modified: created, deleted: created)
     var library = Library(people: [deleted], groups: [deletedGroup])
     let unknown = UUID()
     for id in [unknown, deleted.id] {
@@ -274,7 +281,7 @@ private func person(
     #expect(library.person(id)?.name == name)
     #expect(library.person(id)?.history.first?.text == text.trimmingCharacters(in: .whitespacesAndNewlines))
     library.deletePerson(id, now: later)
-    #expect(library.allPeople.first?.name == name)
+    #expect(library.allPeople.first?.name == "")
     #expect(library.allPeople.first?.history.isEmpty == true)
 }
 
@@ -311,4 +318,136 @@ private func person(
     library.change(to: before, now: later)
     #expect(library.group(friends.id)?.name == "Friends")
     #expect(library.person(mei.id)?.groupID == friends.id)
+}
+
+@Test func undoingADeletionBringsBackEveryDetail() {
+    let id = UUID()
+    let groupID = UUID()
+    let original = Person(
+        id: id, name: "Amina Okello", role: "Director", organisation: "Baobab",
+        emails: ["amina@example.com"], phones: ["+44 20 7946 0000"], linkedIn: "amina",
+        groupID: groupID, tags: ["energy"], followUp: day("2027-01-01"),
+        caresAbout: "Trees", promised: "An introduction",
+        history: [Interaction(day: day("2026-12-01"), text: "Lunch", kind: .meal, created: created)],
+        created: created, modified: created
+    )
+    let before = Library(people: [original])
+    var library = before
+    library.deletePerson(id, now: later)
+    #expect(library.person(id) == nil)
+    library.change(to: before, now: later)
+    let restored = library.person(id)
+    #expect(restored?.name == "Amina Okello")
+    #expect(restored?.role == "Director")
+    #expect(restored?.organisation == "Baobab")
+    #expect(restored?.emails == ["amina@example.com"])
+    #expect(restored?.phones == ["+44 20 7946 0000"])
+    #expect(restored?.linkedIn == "amina")
+    #expect(restored?.groupID == groupID)
+    #expect(restored?.tags == ["energy"])
+    #expect(restored?.followUp == day("2027-01-01"))
+    #expect(restored?.caresAbout == "Trees")
+    #expect(restored?.promised == "An introduction")
+    #expect(restored?.history.count == 1)
+    #expect(restored?.deleted == nil)
+}
+
+@Test func loadingClearsDetailsFromRecordsDeletedBeforeThisChange() {
+    let personID = UUID()
+    let groupID = UUID()
+    let oldPerson = Person(
+        id: personID, name: "Amina Okello", role: "Director", organisation: "Baobab",
+        emails: ["amina@example.com"], created: created, modified: later, deleted: later
+    )
+    let oldGroup = PersonGroup(
+        id: groupID, name: "Friends", colour: .teal, order: 2, modified: later, deleted: later
+    )
+    var library = Library(people: [oldPerson], groups: [oldGroup])
+    let clearedPerson = Person(id: personID, name: "", created: created, modified: later, deleted: later)
+    let clearedGroup = PersonGroup(
+        id: groupID, name: "", colour: .slate, order: 0, modified: later, deleted: later
+    )
+    #expect(library.allPeople == [clearedPerson])
+    #expect(library.allGroups == [clearedGroup])
+    #expect(library.people.isEmpty)
+    #expect(library.groups.isEmpty)
+    // The clearing counts as a change exactly once, so it can be saved once.
+    let changes = library.takeChanges()
+    #expect(changes.people == [clearedPerson])
+    #expect(changes.groups == [clearedGroup])
+    #expect(library.takeChanges().isEmpty)
+    var reloaded = Library(people: changes.people, groups: changes.groups)
+    #expect(reloaded == library)
+    #expect(reloaded.takeChanges().isEmpty)
+}
+
+@Test func someoneWithoutANameKeepsEverythingElse() throws {
+    let nameless = Person(
+        name: "", role: "Director", organisation: "Baobab", emails: ["director@example.com"],
+        caresAbout: "Early mornings", created: created, modified: later
+    )
+    let folder = temporaryFolder()
+    defer { try? FileManager.default.removeItem(at: folder.url) }
+    _ = try folder.load()
+    var library = Library(people: [nameless])
+    #expect(library.people == [nameless])
+    #expect(library.takeChanges().isEmpty)
+
+    library.setFollowUp(day("2027-01-08"), for: nameless.id, now: later)
+    for person in library.takeChanges().people { try folder.save(person) }
+    let stored = try #require(folder.load().people.first)
+    #expect(stored.caresAbout == "Early mornings")
+    #expect(stored.followUp == day("2027-01-08"))
+    #expect(stored.deleted == nil)
+}
+
+@Test func deletedDetailsStayOutOfFilesAndExports() throws {
+    let id = UUID()
+    let original = Person(
+        id: id, name: "Amina Okello", role: "Director", organisation: "Baobab",
+        emails: ["amina@example.com"], promised: "An introduction",
+        history: [Interaction(day: day("2026-12-01"), text: "Lunch", kind: .meal, created: created)],
+        created: created, modified: later
+    )
+    var library = Library(people: [original])
+    library.deletePerson(id, now: later)
+    let tombstone = try #require(library.allPeople.first)
+    let recorded = String(decoding: try RecordCoding.encoder.encode(tombstone), as: UTF8.self)
+    #expect(recorded.contains("\"name\" : \"\""))
+    let backup = String(
+        decoding: try Backup(created: later, people: library.allPeople, groups: []).data(), as: UTF8.self
+    )
+    for secret in ["Amina", "Director", "Baobab", "amina@example.com", "An introduction", "Lunch"] {
+        #expect(!recorded.contains(secret))
+        #expect(!backup.contains(secret))
+    }
+    #expect(!CSVExport.people(library.people, groups: []).contains("Amina"))
+    #expect(!CSVExport.history(library.people).contains("Amina"))
+}
+
+@Test func aNameLeftOnDiskByAnOlderVersionIsClearedAndSavedOnce() throws {
+    let folder = temporaryFolder()
+    defer { try? FileManager.default.removeItem(at: folder.url) }
+    _ = try folder.load()
+    let id = UUID()
+    let file = folder.url.appendingPathComponent("People/\(id.uuidString).json")
+    let record = """
+        {"id": "\(id.uuidString)", "name": "Amina Okello", "role": "Director",
+        "created": "2026-09-21T14:13:20.000Z", "modified": "2026-09-21T14:13:20.000Z",
+        "deleted": "2026-09-22T14:13:20.000Z"}
+        """
+    try Data(record.utf8).write(to: file)
+    var library = Library(people: try folder.load().people, groups: [])
+    #expect(library.allPeople.first?.name == "")
+    let changes = library.takeChanges()
+    #expect(changes.people.count == 1)
+    for person in changes.people { try folder.save(person) }
+    let saved = String(decoding: try Data(contentsOf: file), as: UTF8.self)
+    #expect(!saved.contains("Amina"))
+    #expect(!saved.contains("Director"))
+    // Once the clearing is saved, loading again has nothing left to clear.
+    var reloaded = Library(people: try folder.load().people, groups: [])
+    #expect(reloaded.takeChanges().isEmpty)
+    #expect(reloaded.person(id) == nil)
+    #expect(reloaded.allPeople.first?.deleted != nil)
 }

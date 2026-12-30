@@ -112,8 +112,8 @@ struct PersonEditor: View {
 
                     DisclosureGroup("Contact details", isExpanded: $showingContacts) {
                         VStack(alignment: .leading, spacing: 20) {
-                            detailRows("Email addresses", removeLabel: "Remove email", rows: $emailRows, placeholder: "name@example.com", field: .email)
-                            detailRows("Phone numbers", removeLabel: "Remove phone", rows: $phoneRows, placeholder: "+44 20 7946 0000", field: .phone)
+                            detailRows("Email addresses", noun: "email", rows: $emailRows, placeholder: "name@example.com", field: Field.email)
+                            detailRows("Phone numbers", noun: "phone", rows: $phoneRows, placeholder: "+44 20 7946 0000", field: Field.phone)
                             FlowField("LinkedIn", text: $draft.linkedIn, placeholder: "Profile link", onSubmit: save)
                                 .focused($focused, equals: .linkedIn)
                         }
@@ -249,7 +249,9 @@ struct PersonEditor: View {
         }
     }
 
-    private func detailRows(_ title: String, removeLabel: String, rows: Binding<[DetailRow]>, placeholder: String, field: Field) -> some View {
+    private func detailRows(
+        _ title: String, noun: String, rows: Binding<[DetailRow]>, placeholder: String, field: @escaping (UUID) -> Field
+    ) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title).font(.small).foregroundStyle(Palette.secondary)
             ForEach(rows) { row in
@@ -261,36 +263,22 @@ struct PersonEditor: View {
                             rows.wrappedValue[index].text = text
                         }
                     ), placeholder: placeholder, onSubmit: save)
-                    .focused($focused, equals: focus(for: row.id, field: field))
+                    .focused($focused, equals: field(row.id))
                     Button { rows.wrappedValue.removeAll { $0.id == row.id } } label: {
                         Image(systemName: "minus.circle")
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(Palette.secondary)
-                    .accessibilityLabel(removeLabel)
+                    .accessibilityLabel("Remove \(noun)")
                 }
             }
-            Button {
+            Button("Add \(noun)") {
                 let row = DetailRow(text: "")
                 rows.wrappedValue.append(row)
-                focused = focus(for: row.id, field: field)
-            } label: {
-                Text(switch field {
-                case .email: "Add email"
-                case .phone: "Add phone"
-                default: "Add"
-                })
+                focused = field(row.id)
             }
-                .buttonStyle(.plain)
-                .foregroundStyle(Palette.action)
-        }
-    }
-
-    private func focus(for id: DetailRow.ID, field: Field) -> Field {
-        switch field {
-        case .email: .email(id)
-        case .phone: .phone(id)
-        default: .name
+            .buttonStyle(.plain)
+            .foregroundStyle(Palette.action)
         }
     }
 

@@ -163,6 +163,7 @@ struct SettingsView: View {
                 try await Task.detached(priority: .userInitiated) {
                     try data.write(to: url, options: .atomic)
                 }.value
+                FileService.restrictToOwner(url)
             } catch {
                 model.alert = AppAlert(title: "The spreadsheet was not saved", message: error.localizedDescription)
             }

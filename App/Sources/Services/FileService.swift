@@ -20,6 +20,7 @@ enum FileService {
         guard await panel.begin() == .OK, let url = panel.url else { return nil }
         do {
             try backup.data().write(to: url, options: .atomic)
+            restrictToOwner(url)
             return url
         } catch {
             let alert = NSAlert()
@@ -36,6 +37,12 @@ enum FileService {
 
     static func saveHistoryCSV() async -> URL? {
         await saveFile(title: "Save History", name: "History.csv", types: [csvType])
+    }
+
+    /// Backups and spreadsheets hold private details in plain text, so only the owner can read
+    /// them. A disk that does not support permissions still keeps the export.
+    static func restrictToOwner(_ url: URL) {
+        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
     }
 
     private static func chooseFile(types: [UTType], title: String) async -> URL? {
