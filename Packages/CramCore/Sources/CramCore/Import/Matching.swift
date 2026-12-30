@@ -158,7 +158,7 @@ struct PersonIndex {
             )
         }
 
-        if let winner = best(certain) {
+        if let winner = best(certain, for: candidate) {
             if certain.count > 1 { return .perhaps(winner.id) }
             let person = existing[winner.match.position]
             // Filling a copy tells whether the candidate would add anything.
@@ -183,7 +183,7 @@ struct PersonIndex {
                 }
             }
         }
-        if let winner = best(possible) { return .perhaps(winner.id) }
+        if let winner = best(possible, for: candidate) { return .perhaps(winner.id) }
         return .new
     }
 
@@ -204,11 +204,23 @@ struct PersonIndex {
         matches[id] = (position, strength)
     }
 
-    private func best(_ matches: [Person.ID: Match]) -> (id: Person.ID, match: Match)? {
-        matches.min { first, second in
-            first.value.strength != second.value.strength
-                ? first.value.strength > second.value.strength
-                : first.value.position < second.value.position
+    private func best(_ matches: [Person.ID: Match], for candidate: ImportCandidate) -> (id: Person.ID, match: Match)? {
+        let parts = NameParts(name: candidate.name, organisation: candidate.organisation)
+        return matches.min { first, second in
+            if first.value.strength != second.value.strength {
+                return first.value.strength > second.value.strength
+            }
+            // Among equals: the one whose name key equals the candidate's, then the same organisation
+            // key, then the oldest person and lowest id.
+            let firstPerson = existing[first.value.position]
+            let secondPerson = existing[second.value.position]
+            let firstName = ImportKeys.nameKey(firstPerson.name) == parts.name
+            let secondName = ImportKeys.nameKey(secondPerson.name) == parts.name
+            if firstName != secondName { return firstName }
+            let firstOrganisation = ImportKeys.organisationKey(firstPerson.organisation) == parts.organisation
+            let secondOrganisation = ImportKeys.organisationKey(secondPerson.organisation) == parts.organisation
+            if firstOrganisation != secondOrganisation { return firstOrganisation }
+            return first.value.position < second.value.position
         }.map { ($0.key, $0.value) }
     }
 }
