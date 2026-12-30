@@ -239,18 +239,23 @@ final class AppModel {
     }
 
     /// Saves a note and returns its entry, or nil when nothing was saved, so that the words stay
-    /// where they were typed. `ignoring` holds words that look like a date but are not meant as one.
+    /// where they were typed. `ignoring` holds words that look like a date but are not meant as one,
+    /// `introduced` whom the note introduces: it stands on their pages too.
     @discardableResult
-    func log(_ text: String, for id: Person.ID, ignoring phrase: String? = nil) -> Interaction.ID? {
+    func log(
+        _ text: String, for id: Person.ID, ignoring phrase: String? = nil, introduced: [Person] = []
+    ) -> Interaction.ID? {
         guard !isReadOnly else { refuseChange(); return nil }
         let now = Date()
         let known = Set(library.person(id)?.history.map(\.id) ?? [])
         let ignore = phrase != nil && FollowUpParser.parse(text, today: today)?.phrase == phrase
         guard change(.addEntry, { library in
-            library.log(note: text, for: id, today: today, ignoreFollowUp: ignore, now: now)
+            library.log(
+                note: text, for: id, today: today, ignoreFollowUp: ignore, introduced: introduced.map(\.id), now: now
+            )
         }) else { return nil }
         // The note box and the quick log confirm a saved note where it was written.
-        say(.addEntry, followUp: library.person(id)?.followUp, showsInWindow: false)
+        say(.addEntry, followUp: library.person(id)?.followUp, alsoOn: introduced.map(\.name), showsInWindow: false)
         return library.person(id)?.history.first { !known.contains($0.id) }?.id
     }
 
@@ -303,6 +308,24 @@ final class AppModel {
         let now = Date()
         if change(.savePerson, { $0.put(person, now: now) }) { say(.savePerson) }
         return true
+    }
+
+    func setMetThrough(_ link: PersonLink?, for id: Person.ID) {
+        guard var person = library.person(id) else { return }
+        person.metThrough = link
+        save(person)
+    }
+
+    /// Opens a page from a name on another one: on Today in its place, else in the list, which
+    /// becomes Everyone when the person is not in it.
+    func open(_ id: Person.ID) {
+        if filter == .today {
+            pageInToday = id
+            return
+        }
+        selection = id
+        let shown = list.sections(filter, search: search).contains { $0.people.contains { $0.id == id } }
+        if !shown { filter = .everyone }
     }
 
     /// Removes both sides of a family link as one change, so one undo restores both records.
@@ -390,9 +413,11 @@ final class AppModel {
 
     /// The words a change leaves behind, when it has any.
     private func say(_ action: Change, followUp: CalendarDay? = nil, kind: InteractionKind? = nil,
-                     imported: Int = 0, updated: Int = 0, spread: Int = 0, showsInWindow: Bool = true) {
+                     imported: Int = 0, updated: Int = 0, spread: Int = 0, alsoOn: [String] = [],
+                     showsInWindow: Bool = true) {
         if let text = action.notice(
-            today: today, followUp: followUp, kind: kind, imported: imported, updated: updated, spread: spread
+            today: today, followUp: followUp, kind: kind, imported: imported, updated: updated, spread: spread,
+            alsoOn: alsoOn
         ) {
             notice = Notice(text: text, showsInWindow: showsInWindow)
         }

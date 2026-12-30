@@ -31,13 +31,15 @@ struct NoteBox: View {
             Text("What happened with \(person.firstName)?")
                 .font(.composerTitle).foregroundStyle(Palette.ink)
                 .fixedSize(horizontal: false, vertical: true)
+            let introductions = introductions
             NoteField(text: text, placeholder: "Coffee, wants the term sheet. Follow up in 2 weeks",
                       isFocused: $focus, label: "What happened with \(person.firstName)?",
-                      undoKey: person.id, ignoredPhrase: ignoredPhrase.wrappedValue, onEscape: leave)
-            HStack(alignment: .center, spacing: 16) {
-                FollowUpHint(text: text.wrappedValue,
-                             notice: savedMessage.flatMap { savedEntry == nil ? nil : $0 },
-                             announcesChanges: savedMessage == nil, ignoredPhrase: ignoredPhrase)
+                      undoKey: person.id, ignoredPhrase: ignoredPhrase.wrappedValue,
+                      introductions: introductions, onEscape: leave)
+            HStack(alignment: introductions.isEmpty ? .center : .bottom, spacing: 16) {
+                NoteHints(text: text.wrappedValue, person: person, introductions: introductions,
+                          notice: savedMessage.flatMap { savedEntry == nil ? nil : $0 },
+                          announcesChanges: savedMessage == nil, ignoredPhrase: ignoredPhrase)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Button("Save", action: save)
                     .buttonStyle(ActionButtonStyle())
@@ -62,13 +64,21 @@ struct NoteBox: View {
         }
     }
 
+    private var introductions: [Introduction] {
+        window.introductions(in: text.wrappedValue, on: person, library: model.library)
+    }
+
     private func save() {
         let value = text.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !model.isReadOnly, !value.isEmpty else { return }
         // Nothing saved means the words stay where they are.
-        guard let entry = model.log(value, for: person.id, ignoring: ignoredPhrase.wrappedValue) else { return }
+        guard let entry = model.log(
+            value, for: person.id, ignoring: ignoredPhrase.wrappedValue,
+            introduced: introductions.filter { !$0.ignored }.compactMap(\.person)
+        ) else { return }
         window.noteDrafts[person.id] = nil
         window.ignoredPhrases[person.id] = nil
+        window.introductionChoices[person.id] = nil
         savedEntry = entry
         savedMessage = model.notice?.text
         if let savedMessage { AccessibilityNotification.Announcement(savedMessage).post() }

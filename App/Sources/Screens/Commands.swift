@@ -57,6 +57,8 @@ final class WindowState {
 
     /// The same for the note box of each person. Forgotten when Cram quits.
     var ignoredPhrases: [Person.ID: String] = [:]
+    /// The same for the names that tell of an introduction, by the words in the note.
+    var introductionChoices: [Person.ID: [String: IntroductionChoice]] = [:]
 
     var noteDrafts: [Person.ID: String] = [:] {
         didSet { persistDrafts() }

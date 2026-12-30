@@ -382,7 +382,7 @@ public enum FollowUpParser {
     }
 }
 
-private extension String {
+extension String {
     func sentenceEnd(after start: Index) -> Index {
         guard let index = indices.first(where: { $0 >= start && isSentenceBreak(at: $0) }) else { return endIndex }
         return self.index(after: index)
