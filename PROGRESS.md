@@ -39,19 +39,21 @@ Milestone 2, the screens, is merged. Cram builds, starts and quits on a real Mac
 - [x] Speed with 5,000 people and 40,000 entries: loading takes under half a second here, one change to the lists a quarter. Names are compared letter by letter first, which gives the same order as the full comparison
 - [x] Reach: VoiceOver hears what the arrows choose, undo, and answers in the import, "+3" in the week opens a list, Tab leaves a long text, Escape always leaves the import, stronger lines, words and outlines with Increase Contrast or without colour. Declined after a look: larger text sizes, which macOS does not offer to apps like this one
 - [x] "Don’t suggest" for a person, agreed with the owner on 30 December 2026: they and their history stay, but Cram starts nothing by itself for them, so no "Worth a hello", no birthdays of theirs or their family's, no month added by "Got in touch". A follow-up the owner sets still counts. It is stored as `quiet` and raised the stored version from 1 to 2
+- [x] "Jonas introduced us" becomes data, asked for by the owner on 30 December 2026: a note that tells who introduced the owner fills "Met through", `Introductions.all` gives one record for each introduction (who, whom, to whom, when) for later questions, and Settings exports them. Stores nothing new
+- [x] People who never replied, asked for by the owner the same day. Not a tag on the person: the note that got no answer is marked, "No reply" lasts until the next note, they have a list of their own in Everyone, and "Worth a hello" leaves them out. Raises the stored version from 2 to 3
 
 Milestone 3, the first version on the owner's Mac: accessibility pass, keyboard only, 5,000 people, first release build.
 
 Milestone 4, two features the owner chose after a look at other products. Both are built and wait until the first version runs on the owner's Mac. Nothing else is added without asking.
 
-- [ ] A rhythm per person (`work/rhythm`). Reviewed, but must take in the main version again. Its own step from version 1 to 2 is taken by "Don’t suggest", so it raises the stored version from 2 to 3. For a person who is not suggested a rhythm sets no day
-- [ ] A quick note from any app (`work/shortcut`). Reviewed, but must take in the main version again. Needs a try on a real Mac
+- [ ] A rhythm per person (`work/rhythm`). Reviewed. Its own step from version 1 to 2 is taken by "Don’t suggest" and the next by "No reply", so it raises the stored version from 3 to 4. For a person who is not suggested a rhythm sets no day
+- [ ] A quick note from any app (`work/shortcut`). Reviewed. Needs a try on a real Mac
 
 Rule for the stored files: any new field, type or date format raises `version` in `library.json` and in the backup, because an older app would otherwise drop it when it saves.
 
 ## Decisions
 
-- Who does what: workers on the Mistral API write the code first, StepFun where the API cannot, the other one reviews, the lead writes the specs, reviews, corrects and merges. Vibe is not used beyond 96% of its allowance.
+- Who does what: workers on the Mistral API write the code first, StepFun where the API cannot, the other one reviews, the lead writes the specs, reviews, corrects and merges. Vibe is not used beyond 96% of its allowance. On 30 December 2026 both the Mistral API allowance and the StepFun credits were used up, so no worker runs before the Mistral API resets on 1 January 2027, and "No reply" and "Jonas introduced us" were reviewed by the lead alone.
 - `Packages/CramCore` holds all logic and is tested on Linux. `App` holds only interface code and Apple-only services.
 - The Xcode project is generated from `project.yml` with XcodeGen and is not committed.
 - macOS 14 or later, for Intel and Apple silicon. Sandboxed, signed ad hoc, no paid developer account.
