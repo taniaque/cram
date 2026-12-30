@@ -35,8 +35,11 @@ actor LibrarySaver {
                 for group in changes.groups { try folder.save(group) }
             } catch {
                 pending.insert(changes, at: 0)
-                writer = nil
                 await onFailure("Cram could not save to your library. \(error.localizedDescription) Check that the Cram folder in Application Support is writable. Cram will try again with your next change.")
+                writer = nil
+                if !pending.isEmpty {
+                    writer = Task { await self.writePending() }
+                }
                 return
             }
         }
