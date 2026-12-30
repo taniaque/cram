@@ -245,8 +245,7 @@ struct TodayView: View {
             let hello = day.hellos[skippedHellos % day.hellos.count]
             part("Worth a hello") {
                 HStack(alignment: .top, spacing: 14) {
-                    PersonCircle(initials: hello.person.initials,
-                                 colour: model.library.group(hello.person.groupID)?.colour, size: 44)
+                    PersonCircle(person: hello.person, size: 44)
                     VStack(alignment: .leading, spacing: 3) {
                         PersonCardButton(person: hello.person, openProfile: { openPage(hello.person.id, from: "hello") }) {
                             VStack(alignment: .leading, spacing: 3) {
@@ -284,8 +283,7 @@ struct TodayView: View {
             part("Done today") {
                 ForEach(day.done) { done in
                     line(done.person, id: "done \(done.person.id)", alignment: .center) {
-                        PersonCircle(initials: done.person.initials,
-                                     colour: model.library.group(done.person.groupID)?.colour, size: 30)
+                        PersonCircle(person: done.person, size: 30)
                             .overlay(alignment: .bottomTrailing) { DoneBadge().offset(x: 4, y: 3) }
                             .padding(.trailing, 5)
                         Text(done.person.name).foregroundStyle(Palette.ink).lineLimit(1).layoutPriority(1)
@@ -413,7 +411,7 @@ private struct WaitingLine: View {
 
     private var summary: some View {
         HStack(alignment: .top, spacing: 14) {
-            PersonCircle(initials: person.initials, colour: model.library.group(person.groupID)?.colour, size: 44)
+            PersonCircle(person: person, size: 44)
             VStack(alignment: .leading, spacing: 4) {
                 PersonName(person: person)
                     .accessibilityElement(children: .ignore)

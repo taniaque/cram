@@ -69,7 +69,7 @@ struct WeekStrip: View {
 
     private func circle(_ person: Person) -> some View {
         PersonCardButton(person: person, openProfile: { openPage(person.id) }) {
-            PersonCircle(initials: person.initials, colour: model.library.group(person.groupID)?.colour, size: 26)
+            PersonCircle(person: person, size: 26)
                 .padding(2)
                 .background(Palette.background, in: Circle())
         }
