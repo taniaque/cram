@@ -49,6 +49,8 @@ final class WindowState {
     }
     /// A group waiting for the delete question, from the menu, the context menu or VoiceOver.
     var groupToDelete: PersonGroup?
+    /// The "spread out late people" popover, shared by the Late heading button and the People menu.
+    var catchUpOpen = false
 
     private static let draftsKey = "noteDrafts"
     private static let quickLogKey = "quickLogDraft"
@@ -145,6 +147,13 @@ struct ScreenCommands: Commands {
                 .keyboardShortcut("3", modifiers: [.option, .command])
                 .disabled(model.selection == nil || sheetOpen)
             Divider()
+            Button("Spread out late people…") {
+                model.filter = .today
+                model.search = ""
+                window.catchUpOpen = true
+            }
+            .disabled(lateCount < 2 || sheetOpen)
+            Divider()
             Button("Write a note") { window.focusRequest = .note }
                 .keyboardShortcut("l", modifiers: .command)
                 .disabled(model.selection == nil || sheetOpen)
@@ -181,5 +190,10 @@ struct ScreenCommands: Commands {
     private func setFollowUp(_ day: CalendarDay) {
         guard let id = model.selection else { return }
         model.setFollowUp(day, for: id)
+    }
+
+    /// Everyone the Late section of the Today list has.
+    private var lateCount: Int {
+        model.list.sections(.today).first { $0.id == .late }?.people.count ?? 0
     }
 }
