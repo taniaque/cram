@@ -2,15 +2,13 @@ import AppKit
 import CramCore
 import SwiftUI
 
-/// Each snapshot gets an off-screen window, so the build screen is never a constraint.
+/// Shows every main screen in a real window, one after the other, and prints the number of each
+/// window. The build script takes the pictures, so they show what the owner sees.
 enum Snapshots {
     static func takeIfRequested() async {
         guard CommandLine.arguments.contains("--snapshots") else { return }
-        let folder = FileManager.default.temporaryDirectory.appending(path: "snapshots")
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        report("snapshots: \(folder.path(percentEncoded: false))")
         let large = NSSize(width: 1180, height: 760)
-        let cases: [(String, NSSize, @MainActor () -> AnyView)] = [
+        let cases: [(name: String, size: NSSize, view: @MainActor () -> AnyView)] = [
             ("today", large, { SnapshotContent.mode(.today) }),
             ("person-late", large, { SnapshotContent.mode(.person) }),
             ("composing", large, { SnapshotContent.mode(.composing) }),
@@ -28,31 +26,16 @@ enum Snapshots {
             ("settings", NSSize(width: 460, height: 460), { SnapshotContent.sheet { _ in SettingsView() } }),
             ("gallery", large, { AnyView(DesignGallery()) }),
         ]
-        for (name, size, makeView) in cases {
-            report(name)
+        for item in cases {
             for (appearanceName, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
-                let window = SnapshotWindow(size: size, view: makeView())
+                let window = SnapshotWindow(size: item.size, view: item.view(), isSheet: item.size.width < 900)
                 window.appearance = NSAppearance(named: appearance)
-                window.orderFront(nil)
-                await settle()
-                guard let content = window.contentView else {
-                    window.close()
-                    continue
-                }
-                content.layoutSubtreeIfNeeded()
-                let bitmap = NSBitmapImageRep(
-                    bitmapDataPlanes: nil,
-                    pixelsWide: Int(ceil(content.bounds.width * 2)),
-                    pixelsHigh: Int(ceil(content.bounds.height * 2)),
-                    bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
-                    colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
-                )
-                if let bitmap {
-                    bitmap.size = content.bounds.size
-                    content.cacheDisplay(in: content.bounds, to: bitmap)
-                    try? bitmap.representation(using: .png, properties: [:])?
-                        .write(to: folder.appending(path: "\(name)-\(appearanceName).png"))
-                }
+                NSApp.activate()
+                window.makeKeyAndOrderFront(nil)
+                await pause(700)
+                report("window \(window.windowNumber) \(item.name)-\(appearanceName)")
+                // Long enough for the script to take the picture.
+                await pause(900)
                 window.close()
             }
         }
@@ -66,10 +49,8 @@ enum Snapshots {
         FileHandle.standardOutput.write(Data("\(line)\n".utf8))
     }
 
-    private static func settle() async {
-        for _ in 0..<12 {
-            try? await Task.sleep(for: .milliseconds(50))
-        }
+    private static func pause(_ milliseconds: Int) async {
+        try? await Task.sleep(for: .milliseconds(milliseconds))
     }
 }
 
@@ -137,14 +118,16 @@ private enum SnapshotContent {
 private final class SnapshotWindow: NSWindow {
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
 
-    init(size: NSSize, view: AnyView) {
+    override var canBecomeKey: Bool { true }
+
+    init(size: NSSize, view: AnyView, isSheet: Bool) {
         super.init(contentRect: NSRect(origin: .zero, size: size),
-                   styleMask: [.titled, .resizable, .miniaturizable, .fullSizeContentView],
+                   styleMask: isSheet ? [.borderless] : [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView],
                    backing: .buffered, defer: false)
         titleVisibility = .hidden
         titlebarAppearsTransparent = true
         isReleasedWhenClosed = false
-        contentView = NSHostingView(rootView: view)
+        contentView = NSHostingView(rootView: view.ignoresSafeArea(.container, edges: .top))
         setContentSize(size)
     }
 }

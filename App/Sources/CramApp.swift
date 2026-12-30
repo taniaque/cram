@@ -12,7 +12,12 @@ struct CramApp: App {
                 .environment(appDelegate.model)
                 .environment(window)
                 .frame(minWidth: 960, minHeight: 600)
-                .task { await Snapshots.takeIfRequested() }
+                // The columns reach up beside the window buttons; there is no separate title bar.
+                .ignoresSafeArea(.container, edges: .top)
+                .task {
+                    keepWindowOnScreen()
+                    await Snapshots.takeIfRequested()
+                }
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1180, height: 760)
@@ -24,6 +29,19 @@ struct CramApp: App {
         Settings {
             SettingsView()
                 .environment(appDelegate.model)
+        }
+    }
+
+    /// The first size suits most screens. On a small one the window would reach past the edges.
+    private func keepWindowOnScreen() {
+        for window in NSApp.windows where window.canBecomeMain {
+            guard let area = (window.screen ?? NSScreen.main)?.visibleFrame else { continue }
+            var frame = window.frame
+            frame.size.width = min(frame.width, area.width)
+            frame.size.height = min(frame.height, area.height)
+            frame.origin.x = max(area.minX, min(frame.minX, area.maxX - frame.width))
+            frame.origin.y = max(area.minY, min(frame.minY, area.maxY - frame.height))
+            if frame != window.frame { window.setFrame(frame, display: true) }
         }
     }
 }
