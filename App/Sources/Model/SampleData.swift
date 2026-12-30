@@ -22,6 +22,7 @@ enum SampleData {
             person(
                 "00000000-0000-0000-0000-000000000011", "Amina Okello",
                 role: "Investment director", organisation: "Baobab Growth Fund",
+                photo: SamplePortraits.amina,
                 group: funders.id, followUpIn: -3,
                 caresAbout: "Patient capital, strong governance and the resilience of local currencies.",
                 promised: "Send the repayment figures and a note on the currency hedge.",
@@ -54,6 +55,7 @@ enum SampleData {
             person(
                 "00000000-0000-0000-0000-000000000013", "Mei Tanaka",
                 role: "Head of sourcing", organisation: "Harbour Textiles",
+                photo: SamplePortraits.mei,
                 group: partners.id, followUpIn: 0,
                 caresAbout: "Traceable materials and long-term relationships with mills.",
                 promised: "Introduce her to the regenerative cotton cooperative.",
@@ -67,6 +69,7 @@ enum SampleData {
             person(
                 "00000000-0000-0000-0000-000000000014", "Rafael Costa",
                 role: "Credit officer", organisation: "Banco Verde",
+                photo: SamplePortraits.rafael,
                 group: funders.id, followUpIn: 2,
                 caresAbout: "Careful underwriting and lending that helps small farms thrive.",
                 promised: "Send the updated cash-flow template in Portuguese.",
@@ -116,6 +119,7 @@ enum SampleData {
             person(
                 "00000000-0000-0000-0000-000000000018", "Grace Nakato",
                 role: "Anthropologist", organisation: "Makerere Survey Lab",
+                photo: SamplePortraits.grace,
                 group: friends.id, followUpIn: nil,
                 caresAbout: "How market stalls really work, from the people who run them.",
                 promised: "",
@@ -128,7 +132,7 @@ enum SampleData {
     }()
 
     private static func person(
-        _ uuid: String, _ name: String, role: String, organisation: String,
+        _ uuid: String, _ name: String, role: String, organisation: String, photo: Data? = nil,
         group: PersonGroup.ID, followUpIn days: Int?, caresAbout: String, promised: String,
         birthday: Birthday? = nil, family: [FamilyMember] = [],
         history: [(daysAgo: Int, text: String, kind: InteractionKind)]
@@ -141,7 +145,7 @@ enum SampleData {
         }
         return Person(
             id: UUID(uuidString: uuid)!, name: name, role: role, organisation: organisation,
-            birthday: birthday, groupID: group, followUp: days.map { day.adding(days: $0) },
+            birthday: birthday, photo: photo, groupID: group, followUp: days.map { day.adding(days: $0) },
             caresAbout: caresAbout, promised: promised, family: family, history: entries,
             created: date(daysAgo: (history.last?.daysAgo ?? 0) + 1),
             modified: date(daysAgo: history.first?.daysAgo ?? 0)

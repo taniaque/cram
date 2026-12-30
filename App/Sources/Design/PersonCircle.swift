@@ -2,8 +2,8 @@ import AppKit
 import CramCore
 import SwiftUI
 
-/// A person's picture on their group's colour, or their initials when there is no usable picture.
-/// The name is always next to it, so it is hidden from VoiceOver.
+/// A person's photo in a ring of their group's colour, or their initials on that colour. The name is
+/// always next to it, so it is hidden from VoiceOver.
 struct PersonCircle: View {
     @Environment(AppModel.self) private var model
     let person: Person
@@ -12,23 +12,20 @@ struct PersonCircle: View {
     private var colour: GroupColour? { model.library.group(person.groupID)?.colour }
 
     var body: some View {
-        InitialsCircle(initials: person.initials, colour: colour, size: size)
-            .overlay {
-                if let image = PhotoCache.image(for: person) {
-                    Image(nsImage: image)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(width: size, height: size)
-                        .clipShape(.circle)
-                        .overlay {
-                            let width = colour == nil ? 1 : max(1.5, size * 0.04)
-                            Circle()
-                                .strokeBorder(colour?.fill ?? Palette.line, lineWidth: width)
-                                .padding(width / 2)
-                        }
+        if let image = PhotoCache.image(for: person) {
+            Image(nsImage: image)
+                .resizable()
+                .scaledToFill()
+                .frame(width: size, height: size)
+                .clipShape(.circle)
+                .overlay {
+                    Circle().strokeBorder(colour?.fill ?? Palette.line,
+                                          lineWidth: colour == nil ? 1 : max(1.5, size * 0.04))
                 }
-            }
-            .accessibilityHidden(true)
+                .accessibilityHidden(true)
+        } else {
+            InitialsCircle(initials: person.initials, colour: colour, size: size)
+        }
     }
 }
 
@@ -50,8 +47,8 @@ struct InitialsCircle: View {
     }
 }
 
-@MainActor
-enum PhotoCache {
+/// Keeps a photo decoded while its person's record stays as it is.
+private enum PhotoCache {
     private static let cache = NSCache<NSString, NSImage>()
 
     static func image(for person: Person) -> NSImage? {

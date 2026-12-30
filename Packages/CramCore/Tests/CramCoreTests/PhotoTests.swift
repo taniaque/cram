@@ -22,7 +22,7 @@ private let newPhoto = Data("newer picture".utf8)
     _ = try folder.load()
     let json = """
     {"id":"AAAAAAAA-0000-0000-0000-000000000001","name":"Amina Okello","photo":"not a picture",
-     "history":[],"created":800000000,"modified":800000000}
+     "history":[],"created":"2026-12-01T09:00:00.000Z","modified":"2026-12-01T09:00:00.000Z"}
     """
     try Data(json.utf8).write(to: folder.url.appendingPathComponent("People/damaged-photo.json"))
     let result = try folder.load()
@@ -34,9 +34,9 @@ private let newPhoto = Data("newer picture".utf8)
 @Test func aMissingPhotoInAnOldRecordReadsAsNil() throws {
     let json = """
     {"id":"AAAAAAAA-0000-0000-0000-000000000001","name":"Amina Okello",
-     "history":[],"created":800000000,"modified":800000000}
+     "history":[],"created":"2026-12-01T09:00:00.000Z","modified":"2026-12-01T09:00:00.000Z"}
     """
-    #expect(try JSONDecoder().decode(Person.self, from: Data(json.utf8)).photo == nil)
+    #expect(try RecordCoding.decoder.decode(Person.self, from: Data(json.utf8)).photo == nil)
 }
 
 @Test func aBackupKeepsThePhotoAndARestoreBringsItBackAtVersionOne() throws {
@@ -78,34 +78,33 @@ private let newPhoto = Data("newer picture".utf8)
 }
 
 @Test func anImportReplacesAnOlderPhoto() {
-    let person = Person(name: "Amina Okello", photo: oldPhoto, created: fixed, modified: fixed)
-    let candidate = ImportCandidate(name: "Amina Okello", photo: newPhoto)
+    let person = Person(name: "Amina Okello", emails: ["amina@example.com"], photo: oldPhoto, created: fixed, modified: fixed)
+    let candidate = ImportCandidate(name: "Amina Okello", emails: ["amina@example.com"], photo: newPhoto)
     let plan = ImportPlan(candidates: [candidate], existing: [person])
     #expect(plan.items[0].outcome == .same(person.id))
     #expect(plan.apply([:], existing: [person], now: fixed).first?.photo == newPhoto)
 }
 
 @Test func aContactWithoutAPhotoKeepsTheOneAlreadyHere() {
-    let person = Person(name: "Amina Okello", photo: oldPhoto, created: fixed, modified: fixed)
-    let candidate = ImportCandidate(name: "Amina Okello")
+    let person = Person(name: "Amina Okello", emails: ["amina@example.com"], photo: oldPhoto, created: fixed, modified: fixed)
+    let candidate = ImportCandidate(name: "Amina Okello", emails: ["amina@example.com"])
     let plan = ImportPlan(candidates: [candidate], existing: [person])
     #expect(plan.items[0].outcome == .unchanged(person.id))
     #expect(plan.apply([:], existing: [person], now: fixed).isEmpty)
-    #expect(person.photo == oldPhoto)
 }
 
 @Test func aPersonWithTheVerySamePhotoIsUnchanged() {
-    let person = Person(name: "Amina Okello", photo: oldPhoto, created: fixed, modified: fixed)
-    let candidate = ImportCandidate(name: "Amina Okello", photo: oldPhoto)
+    let person = Person(name: "Amina Okello", emails: ["amina@example.com"], photo: oldPhoto, created: fixed, modified: fixed)
+    let candidate = ImportCandidate(name: "Amina Okello", emails: ["amina@example.com"], photo: oldPhoto)
     let plan = ImportPlan(candidates: [candidate], existing: [person])
     #expect(plan.items[0].outcome == .unchanged(person.id))
     #expect(plan.apply([:], existing: [person], now: fixed).isEmpty)
 }
 
 @Test func undoOfAnImportTakesThePhotoBack() {
-    let before = Library(people: [Person(name: "Amina Okello", created: fixed, modified: fixed)])
+    let before = Library(people: [Person(name: "Amina Okello", emails: ["amina@example.com"], created: fixed, modified: fixed)])
     var library = before
-    let candidate = ImportCandidate(name: "Amina Okello", photo: oldPhoto)
+    let candidate = ImportCandidate(name: "Amina Okello", emails: ["amina@example.com"], photo: oldPhoto)
     library.apply(ImportPlan(candidates: [candidate], existing: before.people), decisions: [:], now: fixed)
     #expect(library.people.first?.photo == oldPhoto)
     library.change(to: before, now: fixed)
@@ -138,7 +137,7 @@ private let newPhoto = Data("newer picture".utf8)
 }
 
 @Test func theCSVExportHasNoPhotoColumn() {
-    let person = Person(name: "Amina Okello", photo: oldPhoto)
+    let person = Person(name: "Amina Okello", emails: ["amina@example.com"], photo: oldPhoto)
     let csv = CSVExport.people([person], groups: [])
     #expect(!csv.lowercased().contains("photo"))
     #expect(csv.contains("Name,Role,Organisation,Emails,Phones,LinkedIn,Birthday,Group,"))

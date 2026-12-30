@@ -74,9 +74,20 @@ private enum SnapshotMode {
 }
 
 private enum SnapshotContent {
+    /// The sample people. Amina's portrait goes the way of a photo from Contacts, so the pictures
+    /// prove that way too: were it broken, her initials would stand there.
+    @MainActor
+    private static let sample: Library = {
+        var library = SampleData.library
+        guard var amina = library.people.first(where: { $0.name == "Amina Okello" }) else { return library }
+        amina.photo = amina.photo.flatMap { NSImage(data: $0)?.tiffRepresentation }.flatMap(PhotoData.square)
+        library.put(amina, now: amina.modified)
+        return library
+    }()
+
     @MainActor
     static func sheet(_ content: (Person?) -> some View) -> AnyView {
-        let model = AppModel.sample()
+        let model = AppModel(library: sample, saver: nil, today: { SampleData.day })
         let person = model.library.people.first { $0.name == "Amina Okello" }
         return AnyView(content(person).environment(model).environment(WindowState(keepsDrafts: false)))
     }
@@ -92,7 +103,7 @@ private enum SnapshotContent {
     @MainActor
     static func mode(_ mode: SnapshotMode) -> AnyView {
         let state = WindowState(keepsDrafts: false)
-        let model = AppModel.sample()
+        let model = AppModel(library: sample, saver: nil, today: { SampleData.day })
         let amina = model.library.people.first(where: { $0.name == "Amina Okello" })?.id
         switch mode {
         case .today, .todayOpen, .todayCard, .todayDone, .todayPage, .caughtUp:
@@ -101,7 +112,7 @@ private enum SnapshotContent {
             model.filter = .everyone
             model.selection = amina
         case .manyLate:
-            var library = SampleData.library
+            var library = sample
             let fixed = Date(timeIntervalSince1970: 1_800_000_000)
             for (index, person) in library.people.enumerated() {
                 library.setFollowUp(SampleData.day.adding(days: -3 * (index + 1)), for: person.id, now: fixed)
@@ -134,7 +145,7 @@ private enum SnapshotContent {
             model.pageInToday = amina
         }
         if mode == .todayDone {
-            var library = SampleData.library
+            var library = sample
             let fixed = Date(timeIntervalSince1970: 1_800_000_000)
             for person in library.people {
                 library.setFollowUp(SampleData.day.adding(days: 30), for: person.id, now: fixed)
@@ -160,7 +171,7 @@ private enum SnapshotContent {
             return AnyView(MainWindowView().environment(long).environment(state))
         }
         if mode == .caughtUp {
-            var library = SampleData.library
+            var library = sample
             let fixed = Date(timeIntervalSince1970: 1_800_000_000)
             for person in library.people {
                 library.setFollowUp(SampleData.day.adding(days: 30), for: person.id, now: fixed)
