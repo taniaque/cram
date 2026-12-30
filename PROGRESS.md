@@ -28,14 +28,23 @@ Milestone 2, the screens, is merged. Cram builds, starts and quits on a real Mac
 - [x] More spark on Today and a small card for a person, both asked for by the owner on 30 December 2026: a sun whose rays light up as the day is done, movement when someone is ticked off, a greeting. The card opens from the week, promises, birthdays, "Worth a hello" and "Done today"; the full profile stays one click away
 - [x] Photos in the circles, from Apple Contacts, asked for by the owner on 30 December 2026. A small square JPEG stands in the person's own record, so backup, undo and deletion include it. A ring in the group's colour stays around it. Whoever has no photo keeps the initials. The sample people have drawn portraits
 - [x] Today is about people, not tasks. The owner said on 30 December 2026: "Dont make it a todo app. Strictly relationship management." So the circles to tick, the list "You promised" and "Done today" are gone. Each person shows what was last talked about and how long ago, a promise is part of that line, up to three people are worth a hello, and "In touch today" closes the page. This rule holds for every screen: no checkboxes, no task lists, no "done"
-- [ ] Second versions kept for a comparison by picture: `work/window-b`, `work/import-b`
+- [x] Corrections from two more checks of the whole app: keyboard and search on Today, saving at once, reminders that open a closed window, family links. The sun is always full and turns when somebody was reached; it no longer measures the day
+- [x] A guide for the owner in `docs/GUIDE.md`, written against the code
+- [x] The freeze of the clicking tests is gone since each circle in the week is a button of its own. On the Intel builder the icon service of macOS never answers, which looks the same, so that one only builds and takes the pictures. `scripts/test-mac.sh` records what the app does (`sample-*.txt` in the failures)
+- [x] Two people who share an email address and only half of a name are asked about at import, never joined silently. One page's words about a family member stay off the other page. Only one copy of Cram runs at a time
+- [x] Introductions, asked for by the owner on 30 December 2026 after a look at research and other apps: one note stands in both histories, names are found after "introduced" and the like (`IntroductionFinder`), and "Met through" on a person's page with "Introduced you to" on the other side
+- [x] "Worth a hello" reaches people nobody has written about yet, at most one in three while others are left, from different groups where possible. Newly imported people wait a week, then take turns
+- [x] The import shows everything it joins, changes or leaves out: joined entries, who somebody is in Cram with "Not the same person", different LinkedIn addresses and birthdays, a file that was cut off, cards without a name
+- [x] The keyboard: recordings of the clicking tests showed two causes for the lost keys. macOS hands the keyboard to the sidebar at launch and after a change of screen (`keepKeyboard` in `MainWindowView` holds it for half a second), and SwiftUI asks the list about keys before the note inside it (`Keyboard.isWriting`). On macOS 26 all tests about it pass. A focused scroll view does nothing with its keys either, so `PageScroller` moves the page opened from Today
+- [x] Speed with 5,000 people and 40,000 entries: loading takes under half a second here, one change to the lists a quarter. Names are compared letter by letter first, which gives the same order as the full comparison
+- [ ] Reach: VoiceOver hears what the arrows choose, undo and answers in the import, everything in the week can be opened by keyboard, stronger lines and words with Increase Contrast (colours done, the rest in `work/reach`). Declined after a look: larger text sizes, which macOS does not offer to apps like this one
 
 Milestone 3, the first version on the owner's Mac: accessibility pass, keyboard only, 5,000 people, first release build.
 
 Milestone 4, two features the owner chose after a look at other products. Both are built and wait until the first version runs on the owner's Mac. Nothing else is added without asking.
 
-- [ ] A rhythm per person (`work/rhythm`). Raises the stored version from 1 to 2. Before merging, use a Picker for the tick in the menu
-- [ ] A quick note from any app (`work/shortcut`). Needs a try on a real Mac
+- [ ] A rhythm per person (`work/rhythm`). Raises the stored version from 1 to 2. Reviewed and up to date with the main version
+- [ ] A quick note from any app (`work/shortcut`). Reviewed and up to date with the main version. Needs a try on a real Mac
 
 Rule for the stored files: any new field, type or date format raises `version` in `library.json` and in the backup, because an older app would otherwise drop it when it saves.
 
@@ -47,7 +56,7 @@ Rule for the stored files: any new field, type or date format raises `version` i
 - macOS 14 or later, for Intel and Apple silicon. Sandboxed, signed ad hoc, no paid developer account.
 - `Cram --snapshots` saves pictures of the main screens in light and dark mode. Every Mac build runs it. Each screen is shown in a real window and `scripts/build-mac.sh` photographs it. The build machine has no Retina screen, so the pictures are at single resolution.
 
-- Mac builds run on an ARM and an Intel Mac at GitHub, because either can be without free machines. `[skip ci]` in the last commit message pushes without starting a build.
+- Mac builds run on three Macs at GitHub (macOS 26, macOS 15 and macOS 26 on Intel), because any of them can be without free machines. The first two run the clicking tests. `[skip ci]` in the last commit message pushes without starting a build.
 
 ## Starting a new session
 

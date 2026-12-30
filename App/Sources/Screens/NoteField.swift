@@ -12,12 +12,14 @@ struct NoteField: View {
     var undoKey: Person.ID?
     /// The date the owner chose to ignore, so it no longer stands out.
     var ignoredPhrase: String?
+    /// Their names stand out like the date, unless they are ignored.
+    var introductions: [Introduction] = []
     var onEscape: () -> Void = {}
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             GrowingTextView(text: $text, isFocused: isFocused, label: label, undoKey: undoKey,
-                            ignoredPhrase: ignoredPhrase, onEscape: onEscape)
+                            ignoredPhrase: ignoredPhrase, names: names, onEscape: onEscape)
                 .frame(minHeight: 56, maxHeight: 190, alignment: .top)
             if text.isEmpty {
                 Text(placeholder)
@@ -29,6 +31,10 @@ struct NoteField: View {
             }
         }
     }
+
+    private var names: [NSRange] {
+        introductions.filter { !$0.ignored }.map { NSRange($0.match.range, in: text) }
+    }
 }
 
 private struct GrowingTextView: NSViewRepresentable {
@@ -37,6 +43,7 @@ private struct GrowingTextView: NSViewRepresentable {
     var label: String
     var undoKey: Person.ID?
     var ignoredPhrase: String?
+    var names: [NSRange]
     var onEscape: () -> Void
     @Environment(AppModel.self) private var model
 
@@ -96,7 +103,7 @@ private struct GrowingTextView: NSViewRepresentable {
             container.invalidateIntrinsicContentSize()
             container.needsLayout = true
         }
-        showFollowUp(in: editor)
+        showUnderstood(in: editor)
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: EditorContainer, context: Context) -> CGSize? {
@@ -104,15 +111,20 @@ private struct GrowingTextView: NSViewRepresentable {
         return CGSize(width: width, height: min(190, nsView.measuredHeight(for: width)))
     }
 
-    /// The words understood as a date turn blue while they are written. The text itself stays plain.
-    private func showFollowUp(in editor: NSTextView) {
+    /// The words understood as a date or a name turn blue while they are written. The text itself
+    /// stays plain.
+    private func showUnderstood(in editor: NSTextView) {
         let whole = NSRange(location: 0, length: editor.string.utf16.count)
         editor.layoutManager?.removeTemporaryAttribute(.foregroundColor, forCharacterRange: whole)
-        guard let match = FollowUpParser.parse(editor.string, today: model.today),
-              match.phrase != ignoredPhrase else { return }
-        editor.layoutManager?.addTemporaryAttributes(
-            [.foregroundColor: NSColor(Palette.action)], forCharacterRange: NSRange(match.range, in: editor.string)
-        )
+        var understood = names
+        if let match = FollowUpParser.parse(editor.string, today: model.today), match.phrase != ignoredPhrase {
+            understood.append(NSRange(match.range, in: editor.string))
+        }
+        for range in understood where NSMaxRange(range) <= whole.length {
+            editor.layoutManager?.addTemporaryAttributes(
+                [.foregroundColor: NSColor(Palette.action)], forCharacterRange: range
+            )
+        }
     }
 
     static func dismantleNSView(_ container: EditorContainer, coordinator: Coordinator) {
@@ -215,7 +227,19 @@ private final class EditorContainer: NSView {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        if window != nil, focusRequested { window?.makeFirstResponder(textView) }
+        guard window != nil, focusRequested else { return }
+        // SwiftUI is still putting the note in its place here, and would take the keyboard back.
+        DispatchQueue.main.async { [weak self] in
+            guard let self, focusRequested else { return }
+            takeKeyboard()
+        }
+    }
+
+    private func takeKeyboard() {
+        guard let window, let textView, window.firstResponder !== textView else { return }
+        window.makeFirstResponder(textView)
+        // Only when the keyboard brings the focus; a click keeps the place that was clicked.
+        textView.setSelectedRange(NSRange(location: textView.string.utf16.count, length: 0))
     }
 
     func setFocus(_ value: Bool) {
@@ -223,13 +247,7 @@ private final class EditorContainer: NSView {
         guard value != focusRequested else { return }
         focusRequested = value
         guard let window, value != (window.firstResponder === textView) else { return }
-        if value {
-            window.makeFirstResponder(textView)
-            // Only when the keyboard brings the focus; a click keeps the place that was clicked.
-            textView?.setSelectedRange(NSRange(location: textView?.string.utf16.count ?? 0, length: 0))
-        } else {
-            window.makeFirstResponder(nil)
-        }
+        if value { takeKeyboard() } else { window.makeFirstResponder(nil) }
     }
 }
 
@@ -266,7 +284,8 @@ struct FollowUpHint: View {
     }
 }
 
-private struct LiveAnnouncement: ViewModifier {
+/// Lets VoiceOver read a line when it changes.
+struct LiveAnnouncement: ViewModifier {
     let message: String
     var enabled = true
 

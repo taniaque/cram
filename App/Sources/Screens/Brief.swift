@@ -63,6 +63,15 @@ struct Brief: View {
             row("Family") {
                 FamilyRow(person: person)
             }
+            row("Met through") {
+                MetThroughRow(person: person)
+            }
+            let introduced = model.library.metThrough(person.id)
+            if !introduced.isEmpty {
+                row("Introduced you to") {
+                    LinkedNames(links: introduced.map { PersonLink(personID: $0.id, name: $0.name) }).font(.bodyText)
+                }
+            }
         }
         .onChange(of: person.id) { _, _ in
             commit()
@@ -97,6 +106,7 @@ struct Brief: View {
     private func field(_ title: String, text: Binding<String>, field: Field) -> some View {
         TextField(title, text: text, axis: .vertical)
             .textFieldStyle(.plain).font(.bodyText)
+            .accessibilityLabel(title)
             .focused($focused, equals: field)
             .onSubmit(commit)
             .onKeyPress(.escape) {

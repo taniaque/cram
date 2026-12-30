@@ -22,45 +22,80 @@ extension Library {
     /// An ignored date leaves the note and the ordinary follow-up rules unchanged.
     public mutating func log(
         note text: String, for id: Person.ID, today: CalendarDay,
-        kind: InteractionKind? = nil, ignoreFollowUp: Bool = false, now: Date
+        kind: InteractionKind? = nil, ignoreFollowUp: Bool = false, introduced: [Person.ID] = [],
+        now: Date
     ) {
         log(
             text, for: id, today: today,
             followUp: ignoreFollowUp ? nil : FollowUpParser.parse(text, today: today)?.day,
-            kind: kind ?? KindDetector.detect(text), now: now, kindIsChosen: kind != nil
+            kind: kind ?? KindDetector.detect(text), now: now, kindIsChosen: kind != nil,
+            introduced: introduced
         )
     }
 
-    /// Corrects the type of one history entry. The corrected type counts as chosen, so editing
-    /// the text later never changes it again.
+    /// Corrects the type of one history entry in every history that has it, each keeping its own
+    /// links. The corrected type counts as chosen, so editing the text later never changes it again.
     public mutating func setKind(
         _ kind: InteractionKind, interaction: Interaction.ID, for personID: Person.ID, now: Date
     ) {
-        guard var updated = person(personID),
-              let entry = updated.history.first(where: { $0.id == interaction })
-        else { return }
-        var changed = entry
-        changed.kind = kind
-        changed.kindIsChosen = true
-        updated.record(changed)
-        put(updated, now: now)
+        for id in peopleLinked(to: interaction, including: personID) {
+            guard var updated = person(id),
+                  let entry = updated.history.first(where: { $0.id == interaction })
+            else { continue }
+            var changed = entry
+            changed.kind = kind
+            changed.kindIsChosen = true
+            updated.record(changed)
+            put(updated, now: now)
+        }
     }
 
-    /// Replaces one history entry with its edited version. Unknown people and entries are ignored.
+    /// Replaces one history entry with its edited version in every history that has it. Each
+    /// history keeps its own links. Unknown people and entries are ignored.
     public mutating func save(_ entry: Interaction, for personID: Person.ID, now: Date) {
-        guard var updated = person(personID),
-              updated.history.contains(where: { $0.id == entry.id })
-        else { return }
-        updated.record(entry)
-        put(updated, now: now)
+        for id in peopleLinked(to: entry.id, including: personID) {
+            guard var updated = person(id),
+                  let stored = updated.history.first(where: { $0.id == entry.id })
+            else { continue }
+            var edited = entry
+            edited.introduced = stored.introduced
+            updated.record(edited)
+            put(updated, now: now)
+        }
     }
 
-    /// Deletes one history entry. Unknown people and entries are ignored.
+    /// Deletes one history entry from every history that has it, each keeping its own links.
+    /// Unknown people and entries are ignored.
     public mutating func deleteInteraction(_ interaction: Interaction.ID, for personID: Person.ID, now: Date) {
-        guard var updated = person(personID),
-              updated.history.contains(where: { $0.id == interaction })
+        for id in peopleLinked(to: interaction, including: personID) {
+            guard var updated = person(id),
+                  updated.history.contains(where: { $0.id == interaction })
+            else { continue }
+            updated.removeInteraction(interaction)
+            put(updated, now: now)
+        }
+    }
+
+    /// The people whose history holds an entry with this id, including the one whose page the
+    /// change was made on. A change that reaches several people is one change, so one undo
+    /// brings everything back.
+    private func peopleLinked(to interaction: Interaction.ID, including personID: Person.ID) -> [Person.ID] {
+        let ids = peopleWithInteraction(interaction)
+        return ids.contains(personID) ? ids : []
+    }
+
+    /// Removes a family member and the reciprocal link held by its contact. Both records change
+    /// together, so saving and undo treat the removal as one step.
+    public mutating func removeFamilyMember(_ memberID: FamilyMember.ID, owner: Person.ID, now: Date) {
+        guard var record = person(owner),
+              let member = record.family.first(where: { $0.id == memberID })
         else { return }
-        updated.removeInteraction(interaction)
+        let contactID = member.personID
+        record.family.removeAll { $0.id == memberID }
+        put(record, now: now)
+        guard let contactID, let contact = person(contactID) else { return }
+        var updated = contact
+        updated.family.removeAll { $0.personID == owner }
         put(updated, now: now)
     }
 }

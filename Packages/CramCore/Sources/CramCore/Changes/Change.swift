@@ -11,6 +11,7 @@ public enum Change: Sendable {
     case keepPromise
     case deleteEntry
     case savePerson
+    case removeFamilyMember
     case saveGroup
     case deletePerson
     case deleteGroup
@@ -30,6 +31,7 @@ public enum Change: Sendable {
         case .keepPromise: return "Keep promise"
         case .deleteEntry: return "Delete history entry"
         case .savePerson: return "Save person"
+        case .removeFamilyMember: return "Remove family member"
         case .saveGroup: return "Save group"
         case .deletePerson: return "Delete person"
         case .deleteGroup: return "Delete group"
@@ -42,16 +44,19 @@ public enum Change: Sendable {
 
     /// The words shown once the change is saved, or nil when the change says nothing, as moving
     /// groups does. `followUp` is the person's next follow-up after the change, `kind` the type
-    /// of a history entry, `imported` how many people an import added, and `spread` how many late
-    /// people were given a new day.
+    /// of a history entry, `imported` and `updated` how many people an import added and changed,
+    /// `spread` how many late people were given a new day, and `alsoOn` on whose pages a new
+    /// entry stands besides the one where it was written.
     public func notice(
         today: CalendarDay, followUp: CalendarDay? = nil,
-        kind: InteractionKind? = nil, imported: Int = 0, spread: Int = 0, locale: Locale = DueText.english
+        kind: InteractionKind? = nil, imported: Int = 0, updated: Int = 0,
+        spread: Int = 0, alsoOn: [String] = [], locale: Locale = DueText.english
     ) -> String? {
         switch self {
         case .gotInTouch, .addEntry:
-            guard let followUp else { return "Saved." }
-            return "Saved. Next follow-up \(DueText.date(followUp, today: today, locale: locale))"
+            let saved = "Saved\(Self.also(on: alsoOn))."
+            guard let followUp else { return saved }
+            return "\(saved) Next follow-up \(DueText.date(followUp, today: today, locale: locale))"
         case .changeFollowUp:
             guard let followUp else { return "Follow-up cleared." }
             return "Saved. Next follow-up \(DueText.date(followUp, today: today, locale: locale))"
@@ -62,7 +67,7 @@ public enum Change: Sendable {
             return "History entry deleted."
         case .keepPromise:
             return "Promise kept"
-        case .savePerson, .saveGroup:
+        case .savePerson, .saveGroup, .removeFamilyMember:
             return "Saved."
         case .deletePerson:
             return "Person deleted."
@@ -71,11 +76,21 @@ public enum Change: Sendable {
         case .moveGroups:
             return nil
         case .importPeople:
-            return imported == 1 ? "Imported 1 person." : "Imported \(imported) people."
+            let added = imported == 1 ? "Imported 1 person" : "Imported \(imported) people"
+            guard updated > 0 else { return added + "." }
+            if imported > 0 { return "\(added) and updated \(updated)." }
+            return updated == 1 ? "Updated 1 person." : "Updated \(updated) people."
         case .restoreBackup:
             return "Backup restored."
         case .spreadLatePeople:
             return spread == 1 ? "1 person has a new day" : "\(spread) people have a new day"
         }
+    }
+
+    /// ", also on Jonas Lindqvist’s page", or ", also on the pages of Jonas Lindqvist and Mei Tanaka".
+    public static func also(on names: [String]) -> String {
+        guard let last = names.last else { return "" }
+        if names.count == 1 { return ", also on \(last)’s page" }
+        return ", also on the pages of \(names.dropLast().joined(separator: ", ")) and \(last)"
     }
 }

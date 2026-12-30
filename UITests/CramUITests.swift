@@ -62,6 +62,38 @@ final class CramUITests: XCTestCase {
         title("Wednesday 30 December")
     }
 
+    func testAShortcutLeavesTheNoteBehind() {
+        row("Mei Tanaka").click()
+        app.typeText("Lunch")
+        value(note, "Lunch")
+        app.typeKey("3", modifierFlags: .command)
+        title("Everyone")
+        app.typeText("costa")
+        value(search, "costa")
+        see(row("Rafael Costa"))
+    }
+
+    func testANoteOnTodayKeepsItsKeys() {
+        row("Amina Okello").click()
+        see(note)
+        app.typeText("Lunch")
+        app.typeKey(.return, modifierFlags: [])
+        app.typeText("Tea")
+        app.typeKey(.leftArrow, modifierFlags: [])
+        app.typeKey(.upArrow, modifierFlags: [])
+        app.typeText("x")
+        value(note, "Luxnch\nTea")
+        selected(row("Amina Okello"))
+    }
+
+    func testLettersTypedFastOnTodayAllReachTheSearch() {
+        app.typeText("costa")
+        value(search, "costa")
+        see(row("Rafael Costa"))
+        app.typeText("x")
+        value(search, "costax")
+    }
+
     func testDestinationShortcutsClearSearch() {
         app.typeKey("f", modifierFlags: .command)
         app.typeText("mei")
@@ -153,7 +185,9 @@ final class CramUITests: XCTestCase {
     }
 
     func testACircleInTheWeekOpensItsCard() {
-        let rafael = app.buttons["Rafael Costa"].firstMatch
+        let rafael = app.buttons.matching(NSPredicate(
+            format: "label == 'Rafael Costa' AND identifier == 'week-circle'"
+        )).firstMatch
         see(rafael)
         rafael.click()
         see(inPopover("Open full profile"))
@@ -168,8 +202,18 @@ final class CramUITests: XCTestCase {
         see(brief)
         let before = brief.frame.minY
         app.typeKey(.pageDown, modifierFlags: [])
-        wait(for: "exists == true", brief)
-        XCTAssertLessThan(brief.frame.minY, before)
+        var now = before
+        for _ in 0..<20 where now >= before {
+            usleep(200_000)
+            now = brief.frame.minY
+        }
+        XCTAssertLessThan(now, before)
+        app.typeKey(.home, modifierFlags: [])
+        for _ in 0..<20 where now < before {
+            usleep(200_000)
+            now = brief.frame.minY
+        }
+        XCTAssertEqual(now, before)
     }
 
     func testAHelloCardSetsAFollowUpAndLeavesWorthAHello() {
@@ -202,11 +246,12 @@ final class CramUITests: XCTestCase {
 
     func testDownContinuesWhereTheLeftLineStood() {
         app.typeKey(.downArrow, modifierFlags: [])
-        selected(row("Amina Okello"))
+        app.typeKey(.downArrow, modifierFlags: [])
+        selected(row("Jonas Lindqvist"))
         app.typeKey("d", modifierFlags: .command)
         value(sidebar("Today"), "2 people")
         app.typeKey(.downArrow, modifierFlags: [])
-        selected(row("Jonas Lindqvist"))
+        selected(row("Mei Tanaka"))
     }
 
     func testTodayKeepsItsPartsInOrder() {
@@ -236,6 +281,7 @@ final class CramUITests: XCTestCase {
         value(sidebar("Today"), "2 people")
         see("Saved. Next follow-up 30 Jan")
         app.buttons["Undo"].firstMatch.click()
+        gone(app.buttons["Undo"].firstMatch)
         value(sidebar("Today"), "3 people")
         see(row("Amina Okello"))
     }
@@ -275,7 +321,8 @@ final class CramUITests: XCTestCase {
             app.sheets.firstMatch.scrollViews.firstMatch.scroll(byDeltaX: 0, deltaY: -300)
         }
         replaceText(day, with: "15")
-        let month = app.buttons["Month, Month"].firstMatch
+        see("A birthday needs a day and a month.")
+        let month = app.menuButtons["Month, Month"].firstMatch
         see(month)
         month.click()
         app.menuItems["January"].firstMatch.click()
@@ -509,6 +556,56 @@ final class CramUITests: XCTestCase {
         see(familyLine("Amina Okello, parent"))
     }
 
+    func testAnIntroductionStandsOnBothPages() {
+        let words = "Introduced her to Rafael over coffee"
+        app.typeKey("3", modifierFlags: .command)
+        title("Everyone")
+        row("Amina Okello").click()
+        note.click()
+        app.typeText(words)
+        see("Also on Rafael Costa’s page")
+        element("Keep the note off Rafael Costa’s page").click()
+        see("Not on Rafael Costa’s page")
+        element("Put the note on Rafael Costa’s page too").click()
+        see("Also on Rafael Costa’s page")
+        app.typeKey(.return, modifierFlags: .command)
+        gone(element("Also on Rafael Costa’s page"))
+
+        scrollToHistory()
+        see(words)
+        linked("Rafael Costa").click()
+        selected(row("Rafael Costa"))
+        see("What happened with Rafael?")
+        scrollToHistory()
+        see(words)
+        see(linked("Amina Okello"))
+
+        app.typeKey("z", modifierFlags: .command)
+        gone(element(words))
+    }
+
+    func testWhoIntroducedSomeoneIsAddedAndOpens() {
+        app.typeKey("3", modifierFlags: .command)
+        title("Everyone")
+        row("Mei Tanaka").click()
+        scrollTo("Add who introduced you")
+        element("Add who introduced you").click()
+        let name = familyField("Name")
+        see(name)
+        app.typeText("Raf")
+        app.typeKey(.downArrow, modifierFlags: [])
+        app.typeKey(.return, modifierFlags: [])
+        value(name, "Rafael Costa")
+        app.typeKey(.return, modifierFlags: [])
+        gone(name)
+
+        linked("Rafael Costa").click()
+        selected(row("Rafael Costa"))
+        see("What happened with Rafael?")
+        scrollTo("Introduced you to")
+        see(linked("Mei Tanaka"))
+    }
+
     func testSettingsOpenAndClose() {
         for (key, modifiers) in [(XCUIKeyboardKey.escape.rawValue, XCUIElement.KeyModifierFlags()), ("w", .command)] {
             app.typeKey(",", modifierFlags: .command)
@@ -530,7 +627,10 @@ final class CramUITests: XCTestCase {
 
     /// A person in the list. Its words are the name, the organisation and when to talk next.
     private func row(_ name: String) -> XCUIElement {
-        app.buttons.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", name, name + ", ")).firstMatch
+        // A circle in the week has the same name, but is not a line.
+        app.buttons.matching(NSPredicate(
+            format: "(label == %@ OR label BEGINSWITH %@) AND identifier != 'week-circle'", name, name + ", "
+        )).firstMatch
     }
 
     /// A line under "In touch today": the name, what was written and the next day.
@@ -543,12 +643,21 @@ final class CramUITests: XCTestCase {
         app.windows["main"].scrollViews.element(boundBy: 2).scroll(byDeltaX: 0, deltaY: -900)
     }
 
-    private func scrollToFamily() {
-        let add = element("Add family")
-        see(add)
-        if !add.isHittable {
+    private func scrollToFamily() { scrollTo("Add family") }
+
+    /// Brings a line of the page into reach.
+    private func scrollTo(_ words: String) {
+        let found = element(words)
+        see(found)
+        if !found.isHittable {
             app.windows["main"].scrollViews.element(boundBy: 2).scroll(byDeltaX: 0, deltaY: -400)
         }
+    }
+
+    /// A name on a page that opens another page. In the list the same name is a longer line.
+    private func linked(_ name: String) -> XCUIElement {
+        app.windows["main"].scrollViews.element(boundBy: 2).descendants(matching: .any)
+            .matching(NSPredicate(format: "label == %@ OR title == %@", name, name)).firstMatch
     }
 
     /// Today has one scrolling view; bring a line near the bottom into reach before clicking it.
@@ -597,21 +706,22 @@ final class CramUITests: XCTestCase {
     }
 
     private func gone(_ found: XCUIElement, line: UInt = #line) {
-        wait(for: "exists == false", found, line: line)
+        wait(for: NSPredicate(format: "exists == false"), found, line: line)
     }
 
     private func selected(_ found: XCUIElement, line: UInt = #line) {
-        wait(for: "exists == true AND isSelected == true", found, line: line)
+        wait(for: NSPredicate(format: "exists == true AND isSelected == true"), found, line: line)
     }
 
     private func value(_ found: XCUIElement, _ words: String, line: UInt = #line) {
-        wait(for: words.isEmpty ? "value == '' OR value == nil" : "value == '\(words)'", found, line: line)
+        let written = NSPredicate(format: "value == %@", words)
+        wait(for: words.isEmpty ? NSCompoundPredicate(orPredicateWithSubpredicates: [written, NSPredicate(format: "value == nil")]) : written, found, line: line)
     }
 
     private func title(_ words: String, line: UInt = #line) {
-        // Asked of the window rather than of the element: on Today the title is a heading, and there
-        // XCTest answers the second with neither its label nor its value.
-        let titles = app.staticTexts.matching(identifier: "list-title")
+        // Asked of the window rather than of the element, and for any kind of element: on Today the
+        // title is a heading, which XCTest does not always count among the texts.
+        let titles = app.windows.descendants(matching: .any).matching(identifier: "list-title")
         let found = titles.matching(NSPredicate(format: "label == %@ OR value == %@", words, words)).firstMatch
         if !found.waitForExistence(timeout: 5) {
             let shown = titles.firstMatch
@@ -619,8 +729,8 @@ final class CramUITests: XCTestCase {
         }
     }
 
-    private func wait(for condition: String, _ found: XCUIElement, line: UInt) {
-        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: condition), object: found)
+    private func wait(for condition: NSPredicate, _ found: XCUIElement, line: UInt) {
+        let expectation = XCTNSPredicateExpectation(predicate: condition, object: found)
         XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 5), .completed, "Not in time: \(condition)", line: line)
     }
 

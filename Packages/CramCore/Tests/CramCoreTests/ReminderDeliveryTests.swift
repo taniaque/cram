@@ -109,6 +109,23 @@ private func notification(_ reminder: Reminder) -> DeliveredReminder {
     ) == [notifications[2].id])
 }
 
+@Test func deliveredRemindersInTheOldAndNewShortenedFormsStay() {
+    var people: [Person] = []
+    for name in ["Ana", "Ben", "Cleo", "Dov", "Esme", "Fynn", "Gita"] {
+        people.append(person("\(name) Zulu", followUp: day("2027-01-13")))
+    }
+    people.append(person("Late Lina", followUp: day("2027-01-10")))
+    people.append(person("Late Omar", followUp: day("2027-01-11")))
+    let current = ReminderPlanner.plan(people, today: day("2027-01-12"), currentHour: 8)[0]
+    let names = "Ana Zulu, Ben Zulu, Cleo Zulu, Dov Zulu, Esme Zulu and 2 more"
+    for body in [current.body, names + " 2 others are late.", names + ". 2 others are late."] {
+        let delivered = DeliveredReminder(id: current.id, title: current.title, body: body)
+        #expect(ReminderPlanner.deliveredToRemove(
+            [delivered], people: people, today: day("2027-01-12"), enabled: true
+        ).isEmpty)
+    }
+}
+
 @Test func aDeliveredReminderThatAlsoCountsLatePeopleStays() {
     let mei = person("Mei Chen", followUp: day("2027-01-04"))
     let jonas = person("Jonas Lindqvist", followUp: day("2027-01-05"))

@@ -28,8 +28,7 @@ actor LibrarySaver {
         while !pending.isEmpty {
             let changes = pending.removeFirst()
             do {
-                for person in changes.people { try folder.save(person) }
-                for group in changes.groups { try folder.save(group) }
+                try folder.save(changes)
             } catch {
                 pending.insert(changes, at: 0)
                 return "Cram could not save to your library. \(error.localizedDescription) Check that the Cram folder in Application Support is writable."

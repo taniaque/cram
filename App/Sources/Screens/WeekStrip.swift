@@ -25,28 +25,30 @@ struct WeekStrip: View {
     private func column(_ day: DayPlan.Day) -> some View {
         let isToday = day.day == model.today
         let hovered = hoveredDay == day.day
+        // A seventh of the width holds three circles, or two with both a count and a present.
+        let shown = day.people.count > 3 && !day.birthdays.isEmpty ? 2 : 3
         return VStack(alignment: .leading, spacing: 2) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(day.weekday).font(.small)
-                    .foregroundStyle(isToday ? AppIcon.today.colour : Palette.secondary)
+                    .foregroundStyle(isToday ? Palette.amberText : Palette.secondary)
                 Text("\(day.day.day)").font(.composerTitle)
-                    .foregroundStyle(dropTarget == day.day ? Palette.action : isToday ? AppIcon.today.colour : Palette.ink)
+                    .foregroundStyle(dropTarget == day.day ? Palette.action : isToday ? Palette.amberText : Palette.ink)
                     .scaleEffect(dropTarget == day.day ? 1.2 : 1, anchor: .leading)
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(label(for: day))
             .accessibilityActions {
-                // The first three have a circle of their own.
-                ForEach(day.people.dropFirst(3)) { person in
+                // The first ones have a circle of their own.
+                ForEach(day.people.dropFirst(shown)) { person in
                     Button("Open \(person.name)") { openPage(person.id) }
                 }
             }
             HStack(spacing: 5) {
                 HStack(spacing: hovered ? -3 : -10) {
-                    ForEach(day.people.prefix(3)) { circle($0) }
+                    ForEach(day.people.prefix(shown)) { circle($0) }
                 }
-                if day.people.count > 3 {
-                    Text("+\(day.people.count - 3)").font(.small).foregroundStyle(Palette.secondary)
+                if day.people.count > shown {
+                    Text("+\(day.people.count - shown)").font(.small).foregroundStyle(Palette.secondary).fixedSize()
                         .accessibilityHidden(true)
                 }
                 if !day.birthdays.isEmpty {
@@ -79,6 +81,7 @@ struct WeekStrip: View {
                 .background(Palette.background, in: Circle())
         }
         .accessibilityLabel(person.name)
+        .accessibilityIdentifier("week-circle")
         .scaleEffect(hoveredPerson == person.id ? 1.12 : 1)
         .onHover { inside in
             if inside { hoveredPerson = person.id } else if hoveredPerson == person.id { hoveredPerson = nil }

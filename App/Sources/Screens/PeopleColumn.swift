@@ -10,6 +10,8 @@ struct PeopleColumnView: View {
     var onChoose: () -> Void = {}
     /// The list as it was when the open person left it, so the arrow keys go on from there.
     @State private var beforeRemoval: [Person.ID] = []
+    /// Counts the wishes to write in the search field.
+    @State private var searchesAsked = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Under Reduce Motion rows fade in and out instead of sliding to their new place.
@@ -128,8 +130,12 @@ struct PeopleColumnView: View {
         .typeToSearch(focus: $focus)
         .onChange(of: window.focusRequest, initial: true) { _, request in
             guard request == .search else { return }
-            focus = .search
             window.focusRequest = nil
+            searchesAsked += 1
+        }
+        .task(id: searchesAsked) {
+            guard searchesAsked > 0 else { return }
+            await SearchHandover.finish { focus = .search }
         }
         .onKeyPress(.escape) {
             guard !model.search.isEmpty else { return .ignored }
@@ -355,27 +361,66 @@ private struct TypeToSearch: ViewModifier {
     }
 
     private func startSearch(_ press: KeyPress) -> KeyPress.Result {
-        guard focus == .list || focus == .sidebar,
+        guard focus == .list || focus == .sidebar, !Keyboard.isWriting,
               press.modifiers.isDisjoint(with: [.command, .control, .option] as EventModifiers)
         else { return .ignored }
         model.search += press.characters
+        SearchHandover.begin(typingInto: model)
         window.focusRequest = .search
-        Task { await putCursorAtEnd() }
         return .handled
     }
+}
 
-    /// A text field on the Mac selects all its text when it gets the keyboard, so the next letter
-    /// would replace the first. The field's editor appears a moment after the focus is asked for,
-    /// and on Today it only appears once the list has come up, so it gets a little more time.
-    private func putCursorAtEnd() async {
-        for _ in 0..<30 {
-            let responder: NSResponder? = NSApp.keyWindow?.firstResponder
-            if let editor = responder as? NSTextView, editor.string == model.search {
-                editor.setSelectedRange(NSRange(location: editor.string.utf16.count, length: 0))
-                return
-            }
-            try? await Task.sleep(for: .milliseconds(10))
+/// While the search field is on its way to the keyboard: a moment, on Today a little longer because
+/// the whole list comes up first. It lasts a second at most and ends with a click or a shortcut.
+private enum SearchHandover {
+    private static var monitor: Any?
+    private static var model: AppModel?
+
+    /// The field selects all its text when it gets the keyboard, so the next letter would replace the
+    /// first. Until the cursor stands behind the text, letters go straight into the search.
+    static func begin(typingInto search: AppModel? = nil) {
+        guard monitor == nil else { return }
+        model = search
+        let ends = Date(timeIntervalSinceNow: 1)
+        monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown]) { event in
+            guard event.type == .keyDown, Date() < ends,
+                  event.modifierFlags.isDisjoint(with: [.command, .control, .option])
+            else { end(); return event }
+            guard let model, let typed = event.characters, !typed.isEmpty,
+                  typed.unicodeScalars.allSatisfy(isWritten)
+            else { return event }
+            model.search += typed
+            return nil
         }
+    }
+
+    /// Asks for the field until it has the keyboard; one that is just coming up may not take the first wish.
+    static func finish(asking: () -> Void) async {
+        begin()
+        for _ in 0..<50 where monitor != nil {
+            asking()
+            try? await Task.sleep(for: .milliseconds(20))
+            if Task.isCancelled { return }
+            guard let editor = NSApp.keyWindow?.firstResponder as? NSTextView, editor.isFieldEditor else { continue }
+            if let model {
+                guard editor.string == model.search else { continue }
+                editor.setSelectedRange(NSRange(location: editor.string.utf16.count, length: 0))
+            }
+            break
+        }
+        end()
+    }
+
+    private static func end() {
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        monitor = nil
+        model = nil
+    }
+
+    /// Neither Return, Escape and Delete nor the arrows, which AppKit keeps in the private area.
+    private static func isWritten(_ scalar: Unicode.Scalar) -> Bool {
+        !CharacterSet.controlCharacters.contains(scalar) && !(0xF700...0xF8FF).contains(scalar.value)
     }
 }
 

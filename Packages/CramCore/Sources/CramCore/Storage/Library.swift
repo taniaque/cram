@@ -146,21 +146,36 @@ public struct Library: Sendable, Equatable {
 
     public mutating func log(
         _ text: String, for id: Person.ID, today: CalendarDay,
-        followUp: CalendarDay?, kind: InteractionKind, now: Date, kindIsChosen: Bool = false
+        followUp: CalendarDay?, kind: InteractionKind, now: Date, kindIsChosen: Bool = false,
+        introduced: [Person.ID] = []
     ) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, var person = peopleByID[id], person.deleted == nil else { return }
-        person.record(Interaction(
-            day: today, text: text, kind: kind, kindIsChosen: kindIsChosen, created: now
-        ))
-        let next = followUp ?? {
-            guard let current = person.followUp else { return nil as CalendarDay? }
-            return current <= today ? today.adding(months: 1) : current
-        }()
-        person.followUp = next
-        person.modified = max(person.modified, now)
-        peopleByID[id] = person
-        changedPeople.insert(id)
+        var others: [Person] = []
+        for other in introduced.compactMap({ self.person($0) }) where other.id != id && !others.contains(where: { $0.id == other.id }) {
+            others.append(other)
+        }
+        // One introduction is one entry: the same id in each history. The page where it was written
+        // links to everybody, each of the others only to that page.
+        var entry = Interaction(
+            day: today, text: text, kind: kind, kindIsChosen: kindIsChosen, created: now,
+            introduced: others.map { PersonLink(personID: $0.id, name: $0.name) }
+        )
+        person.record(entry)
+        person.followUp = followUp ?? Self.nextFollowUp(person, today: today)
+        put(person, now: now)
+        entry.introduced = [PersonLink(personID: id, name: person.name)]
+        for var other in others {
+            other.record(entry)
+            // A date in the note is meant for the person of the page.
+            other.followUp = Self.nextFollowUp(other, today: today)
+            put(other, now: now)
+        }
+    }
+
+    /// After a note without a date a follow-up that is due moves on by a month, a later one stays.
+    private static func nextFollowUp(_ person: Person, today: CalendarDay) -> CalendarDay? {
+        person.followUp.map { $0 <= today ? today.adding(months: 1) : $0 }
     }
 
     public mutating func setFollowUp(_ day: CalendarDay?, for id: Person.ID, now: Date) {
@@ -169,6 +184,23 @@ public struct Library: Sendable, Equatable {
         person.modified = max(person.modified, now)
         peopleByID[id] = person
         changedPeople.insert(id)
+    }
+
+    /// Every entry that introduces these two to each other, newest first.
+    public func introductions(between first: Person.ID, and second: Person.ID) -> [Interaction] {
+        person(first)?.history.filter { $0.introduced.contains { $0.personID == second } } ?? []
+    }
+
+    /// Everyone living whose `metThrough` points to that person, sorted by name.
+    public func metThrough(_ id: Person.ID) -> [Person] {
+        people.filter { $0.metThrough?.personID == id }
+            .sorted { Text.compare($0.name, $1.name) == .orderedAscending }
+    }
+
+    /// The name a link shows: the living person's name when the id is known, else the stored one.
+    public func name(of link: PersonLink) -> String {
+        guard let personID = link.personID else { return link.name }
+        return person(personID)?.name ?? link.name
     }
 
     /// Makes this library look like `target`, for undo and redo. Whatever `target` does not know is
@@ -203,6 +235,13 @@ public struct Library: Sendable, Equatable {
         public var isEmpty: Bool {
             people.isEmpty && groups.isEmpty
         }
+    }
+
+    /// The living people whose history holds an entry with this id.
+    func peopleWithInteraction(_ interaction: Interaction.ID) -> [Person.ID] {
+        peopleByID.values.filter {
+            $0.deleted == nil && $0.history.contains { $0.id == interaction }
+        }.map(\.id)
     }
 
     /// What stays of a deleted record is only its id, its dates and the deletion mark, so no

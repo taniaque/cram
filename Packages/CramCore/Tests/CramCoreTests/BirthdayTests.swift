@@ -171,6 +171,79 @@ private func member(
     #expect(other.map(\.person.name) == ["Amina Okello"])
 }
 
+@Test func allMergesABabyWhoseYearIsKnownOnOnlyOnePartnersPage() throws {
+    let withYear = try #require(Birthday(day: 9, month: 1, year: 2025))
+    let withoutYear = try #require(Birthday(day: 9, month: 1))
+    let amina = person("Amina Okello", family: [
+        member(.partner, "Jonas Lindqvist", personID: UUID(uuidString: "AAAAAAAA-0000-0000-0000-000000000002")!),
+        member(.child, "Leo", birthday: withoutYear),
+    ])
+    let jonas = person("Jonas Lindqvist", family: [
+        member(.partner, "Amina Okello", personID: amina.id),
+        member(.child, "leo", birthday: withYear),
+    ])
+    let entries = Birthdays.all([amina, jonas]).filter { Text.folded($0.name) == "leo" }
+    #expect(entries.count == 1)
+    #expect(entries[0].birthday == withYear)
+}
+
+@Test func allNeverMergesTwoMembersWithoutAName() throws {
+    let birthday = try #require(Birthday(day: 9, month: 1, year: 2025))
+    let amina = person("Amina Okello", family: [
+        member(.partner, "Jonas Lindqvist", personID: UUID(uuidString: "AAAAAAAA-0000-0000-0000-000000000002")!),
+        member(.child, "", birthday: birthday),
+    ])
+    let jonas = person("Jonas Lindqvist", family: [
+        member(.partner, "Amina Okello", personID: amina.id),
+        member(.child, "", birthday: birthday),
+    ])
+    #expect(Birthdays.all([amina, jonas]).filter { $0.name.isEmpty }.count == 2)
+}
+
+@Test func allCountsAMemberWhoseLivingContactHasNoBirthdayOfTheirOwn() throws {
+    let stored = try #require(Birthday(day: 9, month: 1, year: 2025))
+    let leo = person("Leo Example")
+    let amina = person("Amina Okello", family: [
+        member(.child, "Leo", personID: leo.id, birthday: stored),
+    ])
+    let entries = Birthdays.all([amina, leo])
+    #expect(entries.map(\.name) == ["Leo"])
+    #expect(entries[0].member?.personID == leo.id)
+    #expect(entries[0].birthday == stored)
+}
+
+@Test func allCountsOnlyTheContactsOwnBirthdayWhenTheContactHasOne() throws {
+    let stored = try #require(Birthday(day: 9, month: 1, year: 2025))
+    let contactBirthday = try #require(Birthday(day: 3, month: 11, year: 1980))
+    let leo = person("Leo Example", birthday: contactBirthday)
+    let amina = person("Amina Okello", family: [
+        member(.child, "Leo", personID: leo.id, birthday: stored),
+    ])
+    let entries = Birthdays.all([amina, leo])
+    #expect(entries.count == 1)
+    #expect(entries[0].name == "Leo Example")
+    #expect(entries[0].member == nil)
+    #expect(entries[0].birthday == contactBirthday)
+}
+
+@Test func allCountsATwoPagesStoredBirthdayForOneLinkedContactOnce() throws {
+    let stored = try #require(Birthday(day: 9, month: 1, year: 2025))
+    let leo = person("Leo Example")
+    let jonasID = UUID(uuidString: "AAAAAAAA-0000-0000-0000-000000000002")!
+    let amina = person("Amina Okello", family: [
+        member(.partner, "Jonas Lindqvist", personID: jonasID),
+        member(.child, "Leo", personID: leo.id, birthday: stored),
+    ])
+    let jonas = person("Jonas Lindqvist", family: [
+        member(.partner, "Amina Okello", personID: amina.id),
+        member(.child, "Leo", personID: leo.id, birthday: stored),
+    ])
+    let entries = Birthdays.all([amina, jonas, leo]).filter { $0.name == "Leo" }
+    #expect(entries.count == 1)
+    #expect(entries[0].member?.personID == leo.id)
+    #expect(entries[0].birthday == stored)
+}
+
 // MARK: The reminder plan
 
 @Test func aBirthdayGetsOneNotificationOnItsDay() {

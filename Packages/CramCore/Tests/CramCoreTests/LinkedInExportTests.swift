@@ -94,12 +94,27 @@ import Testing
         let cases: [(LinkedInExport.Problem, String)] = [
             (.notText, "This file is not a LinkedIn connections file."),
             (.noHeader, "This file is not a LinkedIn connections file."),
-            (.empty, "This file has no people in it.")
+            (.empty, "This file has no people in it."),
+            (.cutOff, "This file is cut off at the end. Download it from LinkedIn again.")
         ]
         for (problem, sentence) in cases {
             let error = problem as Error
             #expect(error.localizedDescription == sentence)
         }
+    }
+
+    @Test func aFileCutOffInsideQuotesIsReportedAndNothingIsRead() throws {
+        let cutOff = """
+        First Name,Last Name,URL,Email Address,Company,Position
+        Amina,Okello,https://www.linkedin.com/in/amina,amina@example.com,Baobab,Director
+        Jonas,"Lindqvist
+        """
+        #expect(throws: LinkedInExport.Problem.cutOff) {
+            try LinkedInExport.read(Data(cutOff.utf8))
+        }
+        // A file without a line break at its end stays valid.
+        let withoutBreak = "First Name,Last Name,URL,Email Address,Company,Position\nAmina,Okello,,,,Director"
+        #expect(try LinkedInExport.read(Data(withoutBreak.utf8)).map(\.name) == ["Amina Okello"])
     }
 
     @Test func preservesUnicodeNamesAndCollapsesWindowsLineBreaks() throws {

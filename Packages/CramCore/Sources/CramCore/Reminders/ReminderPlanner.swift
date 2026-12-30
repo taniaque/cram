@@ -50,7 +50,10 @@ public enum ReminderPlanner {
             }.count
             if lateCount > 0 {
                 let late = lateCount == 1 ? "1 other is late." : "\(lateCount) others are late."
-                let body = first.body.isEmpty ? late : first.body + " " + late
+                // Only a list shortened after five names needs a full stop; shorter forms stay as they were.
+                let shortened = first.people.count > 5 && !first.body.hasSuffix(".")
+                let body = first.body.isEmpty ? late
+                    : first.body + (shortened ? ". " : " ") + late
                 reminders[firstIndex] = Reminder(
                     id: first.id, day: first.day, hour: first.hour,
                     title: first.title, body: body, people: first.people)

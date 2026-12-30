@@ -22,6 +22,15 @@ enum ImportKeys {
         return firstWords.last == secondWords.last || firstFirst == secondFirst
     }
 
+    /// The names of one person: as above, but both the first name and the surname must agree.
+    /// A couple with one email address share a surname, and two people in one office a first name.
+    static func namesAgree(_ first: String, _ second: String) -> Bool {
+        let firstWords = nameKey(first).split(separator: " ").map(String.init)
+        let secondWords = nameKey(second).split(separator: " ").map(String.init)
+        if firstWords.count < 2 || secondWords.count < 2 { return namesCouldMatch(first, second) }
+        return firstWords.last == secondWords.last && firstNamesFit(firstWords[0], secondWords[0])
+    }
+
     /// A one-word name fits when it is the other's first name or surname, or their beginning from two letters.
     private static func oneWord(_ word: String, fits other: [String]) -> Bool {
         let first = other[0]

@@ -8,6 +8,7 @@ struct PersonPageView: View {
     @FocusState.Binding var focus: WindowFocus?
     /// The way back to Today, when the page was opened there.
     var onBack: (() -> Void)?
+    @State private var scroller = PageScroller()
 
     var body: some View {
         GeometryReader { geometry in
@@ -49,7 +50,7 @@ struct PersonPageView: View {
                     PersonHeader(person: person)
                     // A calendar left open must never change the next person.
                     FollowUpLine(person: person).id(person.id)
-                    NoteBox(person: person, focus: $window.noteFocused, onLeave: { focus = onBack == nil ? .list : .person })
+                    NoteBox(person: person, focus: $window.noteFocused, onLeave: { window.focusRequest = onBack == nil ? .list : .person })
                     Brief(person: person)
                     HistoryList(person: person)
                 }
@@ -60,10 +61,12 @@ struct PersonPageView: View {
                 .id(Self.top)
                 .frame(maxWidth: Metrics.readingWidth, alignment: .leading)
                 .frame(maxWidth: .infinity)
+                .background(ScrollerContent(scroller: scroller))
             }
             .focusable()
             .focusEffectDisabled()
             .focused($focus, equals: .person)
+            .onKeyPress(keys: PageScroller.keys) { scroller.scroll($0.key) }
             .onChange(of: person.id) { _, _ in proxy.scrollTo(Self.top, anchor: .top) }
         }
     }

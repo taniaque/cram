@@ -172,6 +172,42 @@ import Testing
         #expect(ImportPlan(candidates: [candidate], existing: []).items.count == 1)
     }
 
+    @Test func equallyStrongMatchesPreferTheSameNameKeyThenOrganisationThenAge() throws {
+        let olderID = try #require(UUID(uuidString: "00000000-0000-0000-0000-000000000001"))
+        let newerID = try #require(UUID(uuidString: "00000000-0000-0000-0000-000000000002"))
+        let older = Person(id: olderID, name: "Jonah Reed", created: created)
+        let newer = Person(id: newerID, name: "Jonah Reed", created: created.addingTimeInterval(100))
+        let candidate = ImportCandidate(name: "Jonah Reed")
+        for people in [[newer, older], [older, newer]] {
+            guard case .perhaps(let id) = ImportPlan(candidates: [candidate], existing: people).items[0].outcome else {
+                Issue.record("Expected a possible match")
+                continue
+            }
+            #expect(id == olderID)
+        }
+
+        // The same name key wins over the oldest person.
+        let byName = Person(id: newerID, name: "Jonah Reed", created: created.addingTimeInterval(100))
+        let byOrganisation = Person(
+            id: olderID, name: "J. Reed", organisation: "Harbour", created: created
+        )
+        let named = ImportCandidate(name: "Jonah Reed", organisation: "Harbour")
+        guard case .perhaps(let id) = ImportPlan(candidates: [named], existing: [byOrganisation, byName]).items[0].outcome else {
+            Issue.record("Expected a possible match"); return
+        }
+        #expect(id == byName.id)
+
+        // The same organisation key comes before the oldest person.
+        let byNameOther = Person(id: newerID, name: "Jonah Reed", created: created.addingTimeInterval(100))
+        let byOrganisationOnly = Person(id: olderID, name: "J. Reed", organisation: "Harbour Ltd", created: created)
+        guard case .perhaps(let id) = ImportPlan(
+            candidates: [ImportCandidate(name: "Jo Reed", organisation: "Harbour")], existing: [byNameOther, byOrganisationOnly]
+        ).items[0].outcome else {
+            Issue.record("Expected a possible match"); return
+        }
+        #expect(id == byOrganisationOnly.id)
+    }
+
     @Test func equalMatchesChooseOldestThenLowestIDRegardlessOfInputOrder() throws {
         let olderID = try #require(UUID(uuidString: "00000000-0000-0000-0000-000000000001"))
         let newerID = try #require(UUID(uuidString: "00000000-0000-0000-0000-000000000002"))
@@ -197,5 +233,89 @@ import Testing
             }
             #expect(id == olderID)
         }
+    }
+
+    // MARK: A shared address with a name that does not fit
+
+    @Test(arguments: ["Alice Jones", "Robert Smith", "Bob Smith"])
+    func sameEmailWithHalfOfTheNameAsksTheOwner(name: String) {
+        // A new surname, a partner with the same address, a short form: never decided silently.
+        let alice = Person(name: "Alice Smith", emails: ["smiths@example.com"], created: created)
+        let candidate = ImportCandidate(name: name, emails: ["SMITHS@example.com"])
+        let plan = ImportPlan(candidates: [candidate], existing: [alice])
+        #expect(plan.items[0].outcome == .perhaps(alice.id))
+        #expect(plan.apply([:], existing: [alice], now: now).isEmpty)
+    }
+
+    @Test func aCoupleWithOneEmailInOneFileStaysTwoPeople() {
+        let names = ["Alice Smith", "Robert Smith", "Alice Smith", "A Smith"]
+        let plan = ImportPlan(candidates: names.map {
+            ImportCandidate(name: $0, emails: ["smiths@example.com"])
+        }, existing: [])
+        #expect(plan.items.map(\.candidate.name) == ["Alice Smith", "Robert Smith"])
+    }
+
+    @Test func sameEmailWithNeitherFirstNameNorSurnameAgreeingIsNew() {
+        let alice = Person(name: "Alice Smith", emails: ["alice@example.com"], created: created)
+        let candidate = ImportCandidate(name: "Robert Brown", emails: ["alice@example.com"])
+        #expect(ImportPlan(candidates: [candidate], existing: [alice]).items[0].outcome == .new)
+    }
+
+    @Test func sameProfileWithANameThatDoesNotFitAsksTheOwner() {
+        let profile = "https://www.linkedin.com/in/alice-smith"
+        let alice = Person(name: "Alice Smith", linkedIn: profile, created: created)
+        let candidate = ImportCandidate(name: "Alicia Jones-Meyer", linkedIn: profile)
+        guard case .perhaps(let id) = ImportPlan(candidates: [candidate], existing: [alice]).items[0].outcome else {
+            Issue.record("A shared profile with a different name should be a perhaps, never a merge")
+            return
+        }
+        #expect(id == alice.id)
+        #expect(ImportPlan(candidates: [candidate], existing: [alice]).apply([:], existing: [alice], now: now).isEmpty)
+    }
+
+    @Test func aSharedOfficeAddressStaysTwoPeople() {
+        // info@example.com is shared by two colleagues: neither name fits the other.
+        let amina = Person(name: "Amina Okello", emails: ["info@example.com"], created: created)
+        let candidate = ImportCandidate(name: "Jonas Lindqvist", emails: ["info@example.com"])
+        #expect(ImportPlan(candidates: [candidate], existing: [amina]).items[0].outcome == .new)
+        // Within one file the two people sharing the address stay two people.
+        let file = ImportPlan(candidates: [
+            ImportCandidate(name: "Amina Okello", emails: ["info@example.com"]),
+            ImportCandidate(name: "Jonas Lindqvist", emails: ["info@example.com"])
+        ], existing: [])
+        #expect(file.items.count == 2)
+        #expect(file.apply([:], existing: [], now: now).count == 2)
+    }
+
+    @Test func aCertainMatchBySomethingElseStillWinsOverAPerhaps() {
+        let profile = "https://www.linkedin.com/in/amina"
+        let original = Person(
+            name: "Amina Okello", organisation: "Baobab",
+            emails: ["amina@example.com"], linkedIn: profile, created: created
+        )
+        // The same name and organisation, so the certain match wins over the email perhaps.
+        let candidate = ImportCandidate(
+            name: "Amina Okello", organisation: "Baobab", emails: ["other@example.com"]
+        )
+        guard case .same(let id) = ImportPlan(candidates: [candidate], existing: [original]).items[0].outcome else {
+            Issue.record("A certain match by name and organisation should still win")
+            return
+        }
+        #expect(id == original.id)
+    }
+
+    @Test func anAmbiguousProfileHeldByTwoPeopleStaysAsItIsNow() {
+        let profile = "https://www.linkedin.com/in/shared"
+        let first = Person(name: "Amina Okello", linkedIn: profile, created: created)
+        let second = Person(name: "Jonas Lindqvist", linkedIn: profile, created: created.addingTimeInterval(1))
+        let candidate = ImportCandidate(name: "Amina Okello", linkedIn: profile)
+        // Two people hold the profile, so there is no automatic merge, as before.
+        let outcome = ImportPlan(candidates: [candidate], existing: [first, second]).items[0].outcome
+        #expect(outcome != .same(second.id))
+        guard case .unchanged(let id) = outcome else {
+            Issue.record("An ambiguous profile stays as it is now: no merge")
+            return
+        }
+        #expect(id == first.id)
     }
 }

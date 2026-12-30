@@ -53,15 +53,15 @@ public struct FamilyIndex: Sendable {
         var entries: [FamilyEntry] = []
         var memberIDs = Set<FamilyMember.ID>()
         var contactIDs = Set<Person.ID>()
-        var childNames = Set<String>()
+        var children: [FamilyEntry] = []
 
         // a. The person's own list. A linked contact gives today's name and their own birthday;
-        // otherwise the stored ones stay.
+        // without one of their own the stored birthday and note stay.
         for member in person.family {
             guard member.personID != id else { continue }
             let linked = member.personID.flatMap { peopleByID[$0] }
             var shown = member
-            if let linked { shown.birthday = linked.birthday }
+            if let linked, let birthday = linked.birthday { shown.birthday = birthday }
             let entry = FamilyEntry(
                 id: member.id, owner: id, member: shown, relation: member.relation,
                 person: linked, name: linked?.name ?? member.name
@@ -69,16 +69,17 @@ public struct FamilyIndex: Sendable {
             if memberIDs.insert(entry.id).inserted {
                 entries.append(entry)
                 if let personID = member.personID { contactIDs.insert(personID) }
-                if entry.relation == .child { childNames.insert(Text.folded(entry.name)) }
+                if entry.relation == .child { children.append(entry) }
             }
         }
 
-        // b. Everyone whose list links to this person, with the inverse relation. The link
-        // points at this person, so their own birthday is the one shown here too.
+        // b. Everyone whose list links to this person, with the inverse relation. The entry is
+        // the link's owner, so the birthday and note stored for the member are not theirs.
         for (owner, member) in linksTo[id] ?? [] {
             guard owner.id != id, !contactIDs.contains(owner.id) else { continue }
             var shown = member
-            shown.birthday = person.birthday
+            shown.birthday = owner.birthday
+            shown.note = ""
             let entry = FamilyEntry(
                 id: member.id, owner: owner.id, member: shown, relation: member.relation.inverse,
                 person: owner, name: owner.name
@@ -86,7 +87,7 @@ public struct FamilyIndex: Sendable {
             if memberIDs.insert(entry.id).inserted {
                 entries.append(entry)
                 contactIDs.insert(owner.id)
-                if entry.relation == .child { childNames.insert(Text.folded(entry.name)) }
+                if entry.relation == .child { children.append(entry) }
             }
         }
 
@@ -102,22 +103,30 @@ public struct FamilyIndex: Sendable {
                 let linked = member.personID.flatMap { peopleByID[$0] }
                 let name = linked?.name ?? member.name
                 if let personID = member.personID, contactIDs.contains(personID) { continue }
-                if childNames.contains(Text.folded(name)) { continue }
                 var shown = member
-                if let linked { shown.birthday = linked.birthday }
+                if let linked, let birthday = linked.birthday { shown.birthday = birthday }
                 let entry = FamilyEntry(
                     id: member.id, owner: partner.id, member: shown, relation: .child,
                     person: linked, name: name, through: partner
                 )
+                if children.contains(where: { Self.sameChild($0, entry) }) { continue }
                 if memberIDs.insert(entry.id).inserted {
                     entries.append(entry)
+                    children.append(entry)
                     if let personID = member.personID { contactIDs.insert(personID) }
-                    childNames.insert(Text.folded(name))
                 }
             }
         }
 
         return entries.sorted(by: Self.precedes)
+    }
+
+    /// A missing birthday or year says nothing, so it cannot contradict the other record.
+    private static func sameChild(_ first: FamilyEntry, _ second: FamilyEntry) -> Bool {
+        guard Text.folded(first.name) == Text.folded(second.name) else { return false }
+        guard let a = first.member.birthday, let b = second.member.birthday else { return true }
+        if a.month != b.month || a.day != b.day { return false }
+        return a.year == nil || b.year == nil || a.year == b.year
     }
 
     private static func precedes(_ a: FamilyEntry, _ b: FamilyEntry) -> Bool {

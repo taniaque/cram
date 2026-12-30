@@ -28,6 +28,9 @@ struct QuickLog: View {
     private var showMatches: Bool { selected == nil && !trimmedQuery.isEmpty }
     private var trimmedQuery: String { window.quickLogDraft.personText.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var noteEmpty: Bool { window.quickLogDraft.note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private var introductions: [Introduction] {
+        selected.map { window.introductions(in: window.quickLogDraft.note, on: $0, library: model.library) } ?? []
+    }
     /// "Amina: coffee" in the person field means the name "Amina" and a note "coffee".
     private var splitQuery: (name: String, note: String)? {
         guard let colon = window.quickLogDraft.personText.firstIndex(of: ":") else { return nil }
@@ -109,10 +112,10 @@ struct QuickLog: View {
                         Text("Note").font(.small).foregroundStyle(Palette.secondary)
                         NoteField(text: noteText, placeholder: "What happened?", isFocused: $noteFocused,
                                   ignoredPhrase: window.quickLogDraft.ignoredPhrase,
-                                  onEscape: finish)
+                                  introductions: introductions, onEscape: finish)
                             .frame(minHeight: 140, alignment: .top)
-                        FollowUpHint(text: window.quickLogDraft.note, notice: nil,
-                                     ignoredPhrase: $window.quickLogDraft.ignoredPhrase)
+                        NoteHints(text: window.quickLogDraft.note, person: selected, introductions: introductions,
+                                  ignoredPhrase: $window.quickLogDraft.ignoredPhrase)
                     }
                     if let savedMessage {
                         Text(savedMessage)
@@ -268,24 +271,26 @@ struct QuickLog: View {
         saving = true
         savedMessage = nil
         let draft = window.quickLogDraft
+        let introduced = introductions.filter { !$0.ignored }.compactMap(\.person)
         let entry: Interaction.ID?
         if model.library.person(selected.id) == nil {
             // The person and their first note are one change, so one undo takes both back.
             model.undoManager?.beginUndoGrouping()
             model.save(selected)
-            entry = model.log(draft.note, for: selected.id, ignoring: draft.ignoredPhrase)
+            entry = model.log(draft.note, for: selected.id, ignoring: draft.ignoredPhrase, introduced: introduced)
             model.undoManager?.endUndoGrouping()
         } else {
-            entry = model.log(draft.note, for: selected.id, ignoring: draft.ignoredPhrase)
+            entry = model.log(draft.note, for: selected.id, ignoring: draft.ignoredPhrase, introduced: introduced)
         }
         guard entry != nil else { saving = false; return }
-        var message = "Saved for \(selected.firstName)."
+        var message = "Saved for \(selected.firstName)\(Change.also(on: introduced.map(\.name)))."
         if let day = model.library.person(selected.id)?.followUp {
             message += " Next follow-up \(DueText.date(day, today: model.today))"
         }
         savedMessage = message
         AccessibilityNotification.Announcement(message).post()
         window.quickLogDraft = WindowState.Draft()
+        window.introductionChoices[selected.id] = nil
         focused = nil
         noteFocused = false
         closeTask?.cancel()
