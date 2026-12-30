@@ -23,13 +23,18 @@ final class ReminderService {
         self.onPermission = permission
         self.delegate = NotificationDelegate(open: open)
         center.delegate = delegate
-        Task { await self.refreshPermission() }
+        Task { _ = await self.refreshPermission() }
     }
 
     func libraryChanged(_ people: [Person], today: CalendarDay, enabled: Bool, hour: Int) {
         guard enabled else {
             wanted = nil
             center.removeAllPendingNotificationRequests()
+            let previous = planning
+            planning = Task { [weak self] in
+                await previous?.value
+                await self?.removeDelivered(enabled: false, people: [], today: today)
+            }
             return
         }
         wanted = (people, today, hour)
@@ -43,8 +48,8 @@ final class ReminderService {
 
     /// Used when the app closes. Does not wait for an unanswered permission question.
     func finish() async {
-        schedule()
-        await refreshPermission()
+        _ = await refreshPermission()
+        await schedule()
     }
 
     private func askAndSchedule() async {
@@ -57,26 +62,61 @@ final class ReminderService {
                 requested = false
             }
         }
-        await refreshPermission()
-        schedule()
+        _ = await refreshPermission()
+        await schedule()
     }
 
-    private func refreshPermission() async {
+    /// Returns true when System Settings changed the answer.
+    func refreshPermission() async -> Bool {
         let current = await center.notificationSettings().authorizationStatus
-        guard current != status else { return }
+        guard current != status else { return false }
         status = current
         onPermission(current)
+        return true
+    }
+
+    private func deliveredNotifications() async -> [DeliveredReminder] {
+        await withCheckedContinuation { continuation in
+            center.getDeliveredNotifications { notifications in
+                continuation.resume(returning: notifications.map {
+                    DeliveredReminder(
+                        id: $0.request.identifier,
+                        title: $0.request.content.title,
+                        body: $0.request.content.body
+                    )
+                })
+            }
+        }
+    }
+
+    private func removeDelivered(enabled: Bool, people: [Person], today: CalendarDay) async {
+        let delivered = await deliveredNotifications()
+        let obsolete = ReminderPlanner.deliveredToRemove(
+            delivered, people: people, today: today, enabled: enabled
+        )
+        if !obsolete.isEmpty { center.removeDeliveredNotifications(withIdentifiers: obsolete) }
     }
 
     /// Replaces the waiting notifications with a plan for the newest state of the library.
-    private func schedule() {
-        guard let wanted, let status else { return }
+    private func schedule() async {
+        guard let state = wanted, let status else { return }
+        let delivered = await deliveredNotifications()
         center.removeAllPendingNotificationRequests()
-        guard status == .authorized || status == .provisional else { return }
+        guard status == .authorized || status == .provisional else {
+            let obsolete = ReminderPlanner.deliveredToRemove(
+                delivered, people: state.people, today: state.today, enabled: false
+            )
+            if !obsolete.isEmpty { center.removeDeliveredNotifications(withIdentifiers: obsolete) }
+            return
+        }
         let plan = ReminderPlanner.plan(
-            wanted.people, today: wanted.today,
-            currentHour: Calendar.current.component(.hour, from: Date()), hour: wanted.hour
+            state.people, today: state.today,
+            currentHour: Calendar.current.component(.hour, from: Date()), hour: state.hour
         )
+        let obsolete = ReminderPlanner.deliveredToRemove(
+            delivered, people: state.people, today: state.today, enabled: true
+        )
+        if !obsolete.isEmpty { center.removeDeliveredNotifications(withIdentifiers: obsolete) }
         for reminder in plan {
             let content = UNMutableNotificationContent()
             content.title = reminder.title

@@ -32,6 +32,10 @@ struct CramApp: App {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = AppModel.live()
 
+    func applicationDidBecomeActive(_ notification: Notification) {
+        model.applicationDidBecomeActive()
+    }
+
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         // Whatever is still being typed joins the last save.
         NotificationCenter.default.post(name: .cramWillQuit, object: nil)

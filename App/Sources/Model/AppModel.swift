@@ -28,7 +28,15 @@ struct Notice: Identifiable, Equatable {
 final class AppModel {
     var filter: PeopleFilter
     var search: String
-    var selection: Person.ID?
+    var selection: Person.ID? {
+        didSet {
+            // The window otherwise picks the first row when a notification clears the selection.
+            guard suppressAutomaticSelection, selection != nil else { return }
+            suppressAutomaticSelection = false
+            selection = nil
+        }
+    }
+    @ObservationIgnored private var suppressAutomaticSelection = false
     private(set) var library: Library {
         didSet {
             guard library != oldValue else { return }
@@ -383,12 +391,26 @@ final class AppModel {
         }
     }
 
+    func applicationDidBecomeActive() {
+        Task { [weak self] in
+            guard let self, await self.reminderService?.refreshPermission() == true else { return }
+            self.replanReminders()
+        }
+    }
+
     private func openReminder(_ id: String) {
         refreshDay()
         filter = .today
         search = ""
         guard ReminderPlanner.day(named: id) != nil else { return }
-        selection = ReminderPlanner.person(toShowFor: id, in: library.people)
+        suppressAutomaticSelection = false
+        if let person = ReminderPlanner.person(toShowFor: id, in: library.people) {
+            selection = person
+        } else {
+            selection = nil
+            suppressAutomaticSelection = true
+            Task { @MainActor [weak self] in self?.suppressAutomaticSelection = false }
+        }
         NSRunningApplication.current.activate(options: [])
     }
 
