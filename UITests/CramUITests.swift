@@ -57,7 +57,7 @@ final class CramUITests: XCTestCase {
         title("Wednesday 30 December")
     }
 
-    func testANoteSavedOnTodayMovesThePersonToDoneToday() {
+    func testANoteSavedOnTodayMovesThePersonToInTouchToday() {
         value(sidebar("Today"), "3 people")
         row("Amina Okello").click()
         see(note)
@@ -66,7 +66,7 @@ final class CramUITests: XCTestCase {
         see("Follow up on Wednesday 13 January")
 
         app.typeKey(.return, modifierFlags: .command)
-        // She is gone from "Talk to" and stands under "Done today".
+        // She is gone from "Talk to" and stands under "In touch today".
         value(sidebar("Today"), "2 people")
         see(done("Amina Okello"))
         app.typeKey("z", modifierFlags: .command)
@@ -75,7 +75,7 @@ final class CramUITests: XCTestCase {
         see(row("Amina Okello"))
     }
 
-    func testTheRoundTickLogsAPerson() {
+    func testTheGotInTouchButtonLogsAPerson() {
         app.buttons["Got in touch with Amina Okello"].firstMatch.click()
         value(sidebar("Today"), "2 people")
         see(done("Amina Okello"))
@@ -188,12 +188,12 @@ final class CramUITests: XCTestCase {
         value(app.textViews["Note"], "Coffee next week, still")
     }
 
-    func testAPromiseIsTickedOffAndComesBack() {
+    func testAPromiseIsKeptAndComesBack() {
         app.typeKey("3", modifierFlags: .command)
         title("Everyone")
         row("Amina Okello").click()
         see(promise)
-        element("Mark as kept").click()
+        element("Kept").click()
         see("Promise kept")
         gone(element(promise))
         see("Add what you promised")
@@ -365,7 +365,7 @@ final class CramUITests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", name, name + ", ")).firstMatch
     }
 
-    /// A line under "Done today": the name, what was written and the next day.
+    /// A line under "In touch today": the name, what was written and the next day.
     private func done(_ name: String) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS ', Next '", name + ", ")).firstMatch
     }

@@ -44,12 +44,12 @@ struct Brief: View {
                 if editing == .promised {
                     field("What you promised", text: $promised, field: .promised)
                 } else {
-                    HStack(alignment: .top, spacing: 8) {
-                        if !promised.isEmpty && !model.isReadOnly {
-                            PromiseKeepButton(person: person)
-                        }
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
                         EditableText(value: promised.isEmpty ? "Add what you promised" : promised,
                                  empty: promised.isEmpty, strong: !promised.isEmpty) { begin(.promised) }
+                        if !promised.isEmpty {
+                            PromiseKeepButton(person: person)
+                        }
                     }
                 }
             }

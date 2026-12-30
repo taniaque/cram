@@ -3,6 +3,55 @@ import Testing
 @testable import CramCore
 
 private let today = CalendarDay("2027-01-10")!
+private func day(_ text: String) -> CalendarDay { CalendarDay(text)! }
+
+@Test func agoUsesDaysThenWholeWeeks() {
+    #expect(DueText.ago(today.adding(days: 1), today: today) == "Today")
+    #expect(DueText.ago(today.adding(days: 100), today: today) == "Today")
+    #expect(DueText.ago(today.adding(days: -1), today: today) == "Yesterday")
+    for days in 2...13 {
+        #expect(DueText.ago(today.adding(days: -days), today: today) == "\(days) days ago")
+    }
+    for (days, weeks) in [(14, 2), (20, 2), (21, 3), (55, 7), (59, 8)] {
+        #expect(DueText.ago(today.adding(days: -days), today: today) == "\(weeks) weeks ago")
+    }
+}
+
+@Test func agoUsesCalendarMonthsFromSixtyDaysAndNeverSaysOneMonth() {
+    for (text, words) in [
+        ("2026-11-11", "2 months ago"), // exactly sixty days, and not yet two whole months
+        ("2026-11-10", "2 months ago"),
+        ("2026-10-11", "2 months ago"),
+        ("2026-10-10", "3 months ago"),
+        ("2026-03-11", "9 months ago"),
+        ("2026-02-10", "11 months ago"),
+        ("2026-01-20", "11 months ago"),
+        ("2026-01-11", "11 months ago"),
+        ("2026-01-10", "A year ago"),
+    ] {
+        #expect(DueText.ago(CalendarDay(text)!, today: today) == words)
+    }
+}
+
+@Test func agoHandlesLeapDaysAndTheEndOfAMonth() {
+    let leapToday = day("2028-02-29")
+    #expect(DueText.ago(day("2028-02-28"), today: leapToday) == "Yesterday")
+    #expect(DueText.ago(day("2028-02-15"), today: leapToday) == "2 weeks ago")
+    #expect(DueText.ago(day("2027-12-31"), today: leapToday) == "2 months ago")
+    #expect(DueText.ago(day("2028-01-31"), today: leapToday) == "4 weeks ago")
+    #expect(DueText.ago(day("2027-02-28"), today: leapToday) == "A year ago")
+    #expect(DueText.ago(day("2026-02-28"), today: leapToday) == "2 years ago")
+    let march = day("2027-03-01")
+    #expect(DueText.ago(day("2026-12-31"), today: march) == "2 months ago")
+    #expect(DueText.ago(day("2027-03-01"), today: march) == "Today")
+}
+
+@Test func agoCountsWholeYearsAfterTwelveCalendarMonths() {
+    #expect(DueText.ago(day("2026-01-10"), today: today) == "A year ago")
+    #expect(DueText.ago(day("2026-01-09"), today: today) == "A year ago")
+    #expect(DueText.ago(day("2025-01-10"), today: today) == "2 years ago")
+    #expect(DueText.ago(day("2024-01-10"), today: today) == "3 years ago")
+}
 
 @Test func shortTextUsesTheSpecifiedUnits() {
     #expect(DueText.short(today.adding(days: -1), today: today) == "1 day late")

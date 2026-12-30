@@ -36,7 +36,7 @@ struct DaySun: View {
         }
         .frame(width: 40, height: 40)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(done) of \(total) done today")
+        .accessibilityLabel("In touch with \(done) of \(total) people today")
         .accessibilityHidden(total == 0)
         .onAppear { lit = share }
         .onChange(of: [done, total]) { old, _ in
