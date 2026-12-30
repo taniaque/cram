@@ -79,6 +79,7 @@ struct DayCalendar: View {
         }
         .datePickerStyle(.graphical)
         .labelsHidden()
+        .accessibilityLabel(title)
         .padding(20)
     }
 

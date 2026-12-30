@@ -45,6 +45,12 @@ struct SidebarView: View {
                         .accessibilityActions {
                             Button("Edit group") { window.sheet = .group(group) }
                             Button("Delete group", role: .destructive) { window.groupToDelete = group }
+                            if let index = groups.firstIndex(of: group), index > 0 {
+                                Button("Move up") { moveGroup(group, by: -1) }
+                            }
+                            if let index = groups.firstIndex(of: group), index < groups.count - 1 {
+                                Button("Move down") { moveGroup(group, by: 1) }
+                            }
                         }
                     }
                     Button { window.sheet = .group(nil) } label: {
@@ -90,6 +96,14 @@ struct SidebarView: View {
         } message: {
             Text("The people stay in Everyone. You can undo this until you quit.")
         }
+    }
+
+    private func moveGroup(_ group: PersonGroup, by amount: Int) {
+        let ids = groups.map(\.id)
+        guard let index = ids.firstIndex(of: group.id), ids.indices.contains(index + amount) else { return }
+        var reordered = ids
+        reordered.swapAt(index, index + amount)
+        model.moveGroups(reordered)
     }
 
     private var deleteGroupTitle: String {

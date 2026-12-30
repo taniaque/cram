@@ -1,3 +1,4 @@
+import AppKit
 import CramCore
 import Foundation
 import Observation
@@ -154,6 +155,12 @@ struct ScreenCommands: Commands {
             Button("In 3 months") { setFollowUp(model.today.adding(months: 3)) }
                 .keyboardShortcut("3", modifiers: [.option, .command])
                 .disabled(model.selection == nil || sheetOpen)
+            Button("No follow-up") { setFollowUp(nil) }
+                .disabled(selectedPerson?.followUp == nil || sheetOpen)
+            Button("Promise kept") {
+                if let person = selectedPerson { model.keepPromise(person.promised, for: person.id) }
+            }
+            .disabled(selectedPerson?.promised.isEmpty ?? true || sheetOpen)
             Divider()
             Button("Spread out late people…") {
                 model.filter = .today
@@ -165,6 +172,8 @@ struct ScreenCommands: Commands {
             Button("Write a note") { window.noteFocused = true }
                 .keyboardShortcut("l", modifiers: .command)
                 .disabled(model.selection == nil || sheetOpen)
+            Button("Delete person…", role: .destructive) { deleteSelectedPerson() }
+                .disabled(selectedPerson == nil || sheetOpen)
         }
         CommandMenu("Group") {
             Button("Edit group") { editSelectedGroup() }
@@ -172,6 +181,11 @@ struct ScreenCommands: Commands {
             Button("Delete group", role: .destructive) { deleteSelectedGroup() }
                 .disabled(selectedGroup == nil || sheetOpen)
         }
+    }
+
+    private var selectedPerson: Person? {
+        guard let id = model.selection else { return nil }
+        return model.library.person(id)
     }
 
     private func editSelectedPerson() {
@@ -195,7 +209,17 @@ struct ScreenCommands: Commands {
         window.groupToDelete = group
     }
 
-    private func setFollowUp(_ day: CalendarDay) {
+    private func deleteSelectedPerson() {
+        guard let person = selectedPerson else { return }
+        let alert = NSAlert()
+        alert.messageText = "Delete \(person.name)?"
+        alert.informativeText = "Their notes and history go too. You can undo this until you quit."
+        alert.addButton(withTitle: "Delete")
+        alert.addButton(withTitle: "Cancel")
+        if alert.runModal() == .alertFirstButtonReturn { model.delete(person: person.id) }
+    }
+
+    private func setFollowUp(_ day: CalendarDay?) {
         guard let id = model.selection else { return }
         model.setFollowUp(day, for: id)
     }

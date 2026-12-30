@@ -7,7 +7,6 @@ struct GroupEditor: View {
 
     @State private var draft: PersonGroup
     private let original: PersonGroup?
-    @State private var needsColour = false
     @State private var showingDiscard = false
     @FocusState private var nameFocused: Bool
     @FocusState private var focusedColour: GroupColour?
@@ -24,7 +23,12 @@ struct GroupEditor: View {
         } else {
             _draft = State(initialValue: PersonGroup(name: "", colour: .violet))
             original = nil
-            needsColour = true
+        }
+        if group == nil {
+            let used = Set(model.library.groups.map(\.colour))
+            draft.colour = GroupColour.allCases.first { !used.contains($0) } ?? .violet
+            let highest = model.library.groups.map(\.order).max() ?? -1
+            draft.order = highest == Int.max ? highest : highest + 1
         }
     }
 
@@ -52,13 +56,6 @@ struct GroupEditor: View {
         .frame(width: 360)
         .background(Palette.background)
         .onAppear {
-            if needsColour {
-                let used = Set(model.library.groups.map(\.colour))
-                draft.colour = GroupColour.allCases.first { !used.contains($0) } ?? .violet
-                let highest = model.library.groups.map(\.order).max() ?? -1
-                draft.order = highest == Int.max ? highest : highest + 1
-                needsColour = false
-            }
             nameFocused = true
         }
         .onExitCommand { cancel() }
@@ -77,7 +74,7 @@ struct GroupEditor: View {
                     Circle().strokeBorder(Palette.ink, lineWidth: 1.5).frame(width: 32, height: 32)
                     Image(systemName: "checkmark")
                         .font(.system(size: Metrics.circleSmall * 0.42, weight: .bold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Palette.background)
                 }
             }
             .frame(width: 32, height: 32)

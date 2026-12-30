@@ -71,13 +71,13 @@ final class AppModel {
     /// Settings uses this to explain how to turn reminders back on.
     var reminderStatus: String {
         guard remindersEnabled else {
-            return "Follow-up reminders are off in Cram. Turn them on to choose an hour."
+            return "Reminders are off in Cram. Turn them on to choose an hour."
         }
-        guard let permissionStatus else { return "Set a follow-up to turn on reminders." }
+        guard let permissionStatus else { return "Cram asks for permission with your first follow-up or birthday." }
         switch permissionStatus {
-        case .authorized, .provisional: return "Follow-up reminders are on."
-        case .denied: return "Reminders are off. Turn on Cram in System Settings > Notifications to receive follow-up reminders."
-        case .notDetermined: return "Set a follow-up to turn on reminders."
+        case .authorized, .provisional: return "Reminders are on."
+        case .denied: return "Reminders are off. Turn on Cram in System Settings › Notifications."
+        case .notDetermined: return "Cram asks for permission with your first follow-up or birthday."
         default: return "Reminders are unavailable in this version of macOS."
         }
     }
@@ -341,10 +341,6 @@ final class AppModel {
         say(.restoreBackup)
     }
 
-    func makeBackup() -> Backup {
-        Backup(created: Date(), people: library.allPeople, groups: library.allGroups)
-    }
-
     /// The words a change leaves behind, when it has any.
     private func say(_ action: Change, followUp: CalendarDay? = nil, kind: InteractionKind? = nil,
                      imported: Int = 0, spread: Int = 0, showsInWindow: Bool = true) {
@@ -527,7 +523,7 @@ final class AppModel {
         guard remindersEnabled, before == .notDetermined, status == .denied else { return }
         alert = AppAlert(
             title: "Reminders are off",
-            message: "Cram will keep working without notifications. To turn them on, open System Settings > Notifications and allow Cram."
+            message: "Cram will keep working without notifications. To turn them on, open System Settings › Notifications and allow Cram."
         )
     }
 }

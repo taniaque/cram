@@ -11,6 +11,9 @@ struct CramApp: App {
             MainWindowView()
                 .environment(appDelegate.model)
                 .environment(window)
+                .environment(\.locale, Locale(identifier: "en_GB"))
+                .environment(\.calendar, calendar)
+                .environment(\.layoutDirection, .leftToRight)
                 .frame(minWidth: 960, minHeight: 600)
                 // The columns reach up beside the window buttons; there is no separate title bar.
                 .ignoresSafeArea(.container, edges: .top)
@@ -29,7 +32,18 @@ struct CramApp: App {
         Settings {
             SettingsView()
                 .environment(appDelegate.model)
+                .environment(\.locale, Locale(identifier: "en_GB"))
+                .environment(\.calendar, calendar)
+                .environment(\.layoutDirection, .leftToRight)
         }
+    }
+
+    private var calendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        calendar.firstWeekday = Calendar.current.firstWeekday
+        calendar.locale = Locale(identifier: "en_GB")
+        return calendar
     }
 
     /// The first size suits most screens. On a small one the window would reach past the edges.

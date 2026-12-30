@@ -23,6 +23,7 @@ struct ImportFlow: View {
     @State private var summary: ImportSummary?
     @State private var filledDetails: [Int: String] = [:]
     @State private var hasReviewChanges = false
+    @FocusState private var searchFocused: Bool
 
     private var decisionsBinding: Binding<[Int: ImportPlan.Decision]> {
         Binding {
@@ -221,12 +222,14 @@ struct ImportFlow: View {
                         .textFieldStyle(.plain)
                         .font(.bodyText)
                         .foregroundStyle(Palette.ink)
+                        .focused($searchFocused)
                         .accessibilityLabel("Find someone")
                 }
                     .padding(.horizontal, 10)
                     .frame(height: 38)
                     .background(Palette.field, in: RoundedRectangle(cornerRadius: Metrics.fieldRadius))
-                    .overlay(RoundedRectangle(cornerRadius: Metrics.fieldRadius).strokeBorder(Palette.line))
+                    .overlay(RoundedRectangle(cornerRadius: Metrics.fieldRadius)
+                        .strokeBorder(searchFocused ? Palette.action : Palette.line))
                     .onKeyPress(.escape) {
                         if !search.isEmpty {
                             search = ""
@@ -731,7 +734,7 @@ private struct ImportReview: View {
 
     private func answerColour(_ id: Int) -> Color {
         switch decisions[id] {
-        case .merge?: return Palette.done
+        case .merge?: return Palette.doneText
         case .add?: return Palette.action
         default: return Palette.secondary
         }

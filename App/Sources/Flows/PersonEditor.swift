@@ -288,7 +288,9 @@ struct PersonEditor: View {
         Group {
             if let duplicate {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("You already have an \(duplicate.name)\(duplicate.organisation.isEmpty ? "" : " at \(duplicate.organisation)")")
+                    Text(duplicate.organisation.isEmpty
+                         ? "\(duplicate.name) is already in Cram"
+                         : "\(duplicate.name) at \(duplicate.organisation) is already in Cram")
                         .font(.small)
                         .foregroundStyle(Palette.secondary)
                         .fixedSize(horizontal: false, vertical: true)

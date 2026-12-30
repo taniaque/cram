@@ -283,7 +283,8 @@ struct PeopleColumnView: View {
         .padding(.horizontal, 10)
         .frame(height: 38)
         .background(Palette.field, in: RoundedRectangle(cornerRadius: Metrics.fieldRadius))
-        .overlay(RoundedRectangle(cornerRadius: Metrics.fieldRadius).strokeBorder(Palette.line))
+        .overlay(RoundedRectangle(cornerRadius: Metrics.fieldRadius)
+            .strokeBorder(focus == .search ? Palette.action : Palette.line))
     }
 
     private var symbol: String {
@@ -319,6 +320,9 @@ struct PeopleColumnView: View {
             parts.append("Today")
         } else if let due = person.followUp {
             parts.append(DueText.short(due, today: model.today))
+        }
+        if let group = person.groupID.flatMap({ model.library.group($0) }) {
+            parts.append(group.name)
         }
         return parts.joined(separator: ", ")
     }
