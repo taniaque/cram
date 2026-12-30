@@ -14,10 +14,16 @@ struct FollowUpLine: View {
             VStack(alignment: .leading, spacing: 10) { due; pills }
         }
         .popover(isPresented: $pickingDate, arrowEdge: .bottom) {
-            FollowUpCalendar(day: Binding(
-                get: { person.followUp },
-                set: { model.setFollowUp($0, for: person.id) }
-            )) { pickingDate = false }
+            DayCalendar(title: "Follow-up", day: person.followUp ?? model.today) {
+                model.setFollowUp($0, for: person.id)
+            }
+            if person.followUp != nil {
+                Button("No follow-up") {
+                    model.setFollowUp(nil, for: person.id)
+                    pickingDate = false
+                }
+                .padding(.bottom, 20)
+            }
         }
     }
 
@@ -46,72 +52,36 @@ struct FollowUpLine: View {
     }
 
     private func pill(_ title: String, day: CalendarDay) -> some View {
-        Button(title) { model.setFollowUp(day, for: person.id) }
+        let date = DueText.dateWithWeekday(day, today: model.today, locale: Locale(identifier: "en_GB"))
+        return Button(title) { model.setFollowUp(day, for: person.id) }
             .buttonStyle(PillButtonStyle())
-            .help(dayText(day))
-            .accessibilityHint(dayText(day))
-    }
-
-    private func dayText(_ day: CalendarDay) -> String {
-        let template = abs(day.days(until: model.today)) > 300 ? "EEEE, d MMMM yyyy" : "EEEE, d MMMM"
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_GB")
-        formatter.calendar = {
-            var calendar = Calendar(identifier: .gregorian)
-            calendar.timeZone = TimeZone(identifier: "UTC")!
-            return calendar
-        }()
-        formatter.timeZone = TimeZone(identifier: "UTC")!
-        formatter.setLocalizedDateFormatFromTemplate(template)
-        return formatter.string(from: day.date(hour: 0, in: TimeZone(identifier: "UTC")!))
-            .replacingOccurrences(of: ", ", with: " ")
+            .help(date)
+            .accessibilityHint(date)
     }
 }
 
-struct FollowUpCalendar: View {
+/// A month to pick a day from: any day for a follow-up, today or earlier for something that happened.
+struct DayCalendar: View {
     @Environment(AppModel.self) private var model
-    @Binding var day: CalendarDay?
-    let canClear = true
-    let allowsFuture = true
-    let done: () -> Void
-
-    init(day: Binding<CalendarDay?>, canClear: Bool = true, allowsFuture: Bool = true,
-         done: @escaping () -> Void) {
-        _day = day
-        self.canClear = canClear
-        self.allowsFuture = allowsFuture
-        self.done = done
-    }
+    let title: String
+    let day: CalendarDay
+    var pastOnly = false
+    let onPick: (CalendarDay) -> Void
 
     var body: some View {
-        VStack(spacing: 14) {
-            DatePicker("Follow-up", selection: dateBinding, displayedComponents: .date)
-                .datePickerStyle(.graphical)
-                .labelsHidden()
-                .in(allowsFuture ? ...Date.distantFuture : ...model.today.date(hour: 23))
-                .onKeyPress(.leftArrow) { move(-1); return .handled }
-                .onKeyPress(.rightArrow) { move(1); return .handled }
-                .onKeyPress(.upArrow) { move(-7); return .handled }
-                .onKeyPress(.downArrow) { move(7); return .handled }
-                .onKeyPress(.return) { done(); return .handled }
-                .onKeyPress(.escape) { done(); return .handled }
-            if canClear {
-                Button("No follow-up") {
-                    day = nil
-                    done()
-                }
+        Group {
+            if pastOnly {
+                DatePicker(title, selection: date, in: ...model.today.date(hour: 23), displayedComponents: .date)
+            } else {
+                DatePicker(title, selection: date, displayedComponents: .date)
             }
         }
+        .datePickerStyle(.graphical)
+        .labelsHidden()
         .padding(20)
     }
 
-    private var dateBinding: Binding<Date> {
-        Binding(get: { (day ?? model.today).date(hour: 12) },
-                set: { day = CalendarDay($0) })
-    }
-
-    private func move(_ days: Int) {
-        let next = (day ?? model.today).adding(days: days)
-        if next <= model.today || canClear { day = next }
+    private var date: Binding<Date> {
+        Binding(get: { day.date(hour: 12) }, set: { onPick(CalendarDay($0)) })
     }
 }

@@ -1,4 +1,3 @@
-import AppKit
 import CramCore
 import SwiftUI
 
@@ -81,7 +80,7 @@ struct Brief: View {
 
     private func editable(_ value: String, empty: Bool, strong: Bool = false,
                           action: @escaping () -> Void) -> some View {
-        EditableText(value, empty: empty, strong: strong, action: action)
+        EditableText(value: value, empty: empty, strong: strong, action: action)
     }
 
     private var keepButton: some View {
@@ -169,10 +168,11 @@ struct Brief: View {
     }
 }
 
+/// Text that turns into a field when it is clicked. The pointer shows that; nothing else does.
 struct EditableText: View {
     let value: String
-    let empty: Bool
-    let strong: Bool
+    var empty = false
+    var strong = false
     let action: () -> Void
     @State private var hovering = false
 
@@ -182,18 +182,14 @@ struct EditableText: View {
                 .font(strong ? .bodyStrong : .bodyText)
                 .foregroundStyle(empty ? Palette.secondary : Palette.ink)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(4)
                 .background {
-                    if hovering {
-                        RoundedRectangle(cornerRadius: 6).fill(Palette.hover)
-                    }
+                    // Reaches outside the text, so the text stays in line with everything around it.
+                    if hovering { RoundedRectangle(cornerRadius: 6).fill(Palette.hover).padding(-4) }
                 }
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .onHover {
-            hovering = $0
-            if hovering { NSCursor.iBeam.set() } else { NSCursor.arrow.set() }
-        }
+        .onHover { hovering = $0 }
+        .accessibilityHint("Edit")
     }
 }

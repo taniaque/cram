@@ -41,6 +41,7 @@ private struct HistoryRow: View {
     @State private var editing = false
     @State private var draft = ""
     @State private var pickingDate = false
+    @State private var hoveringDate = false
     @FocusState private var textFocused: Bool
 
     var body: some View {
@@ -70,20 +71,18 @@ private struct HistoryRow: View {
                             return .handled
                         }
                 } else {
-                    EditableText(value: entry.text, empty: false, strong: false) { begin() }
+                    EditableText(value: entry.text) { begin() }
                 }
-                HStack(spacing: 4) {
-                    Text("\(entry.kind.title),")
-                    Button {
-                        pickingDate = true
-                    } label: {
-                        Text(DueText.date(entry.day, today: model.today, locale: Locale(identifier: "en_GB")))
-                            .underline()
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("\(entry.kind.title), \(DueText.date(entry.day, today: model.today, locale: Locale(identifier: "en_GB"))), change date")
+                Button { pickingDate = true } label: {
+                    Text("\(entry.kind.title), \(date)")
+                        .font(.small)
+                        .foregroundStyle(hoveringDate ? Palette.action : Palette.secondary)
+                        .contentShape(Rectangle())
                 }
-                .font(.small).foregroundStyle(Palette.secondary)
+                .buttonStyle(.plain)
+                .onHover { hoveringDate = $0 }
+                .help("Change the date")
+                .accessibilityLabel("\(entry.kind.title), \(date), change the date")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -94,15 +93,12 @@ private struct HistoryRow: View {
             }
         }
         .popover(isPresented: $pickingDate, arrowEdge: .bottom) {
-            FollowUpCalendar(day: Binding(
-                get: { entry.day },
-                set: { newDay in
-                    guard var current = model.library.person(person.id)?.history.first(where: { $0.id == entry.id }),
-                          let newDay else { return }
-                    current.day = newDay
-                    model.save(current, person: person.id)
-                }
-            ), canClear: false, allowsFuture: false) { pickingDate = false }
+            DayCalendar(title: "Date", day: entry.day, pastOnly: true) { day in
+                guard var current = model.library.person(person.id)?.history.first(where: { $0.id == entry.id })
+                else { return }
+                current.day = day
+                model.save(current, person: person.id)
+            }
         }
         .contextMenu {
             Button("Edit entry") { begin() }
@@ -130,6 +126,10 @@ private struct HistoryRow: View {
         draft = entry.text
         editing = true
         textFocused = true
+    }
+
+    private var date: String {
+        DueText.date(entry.day, today: model.today, locale: Locale(identifier: "en_GB"))
     }
 
     private func cancel() {

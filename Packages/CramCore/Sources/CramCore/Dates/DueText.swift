@@ -18,35 +18,33 @@ public enum DueText {
         return "Follow up on \(dateWithWeekday(due, today: today, locale: locale))"
     }
 
+    /// "6 Jan", with the year only when the day is far enough away to be mistaken.
     public static func date(_ day: CalendarDay, today: CalendarDay, locale: Locale = .current) -> String {
-        let template = abs(day.days(until: today)) > 300 ? "d MMM yyyy" : "d MMM"
-        let formatter = DateFormatter()
-        formatter.locale = locale
-        formatter.calendar = {
-            var calendar = Calendar(identifier: .gregorian)
-            calendar.timeZone = TimeZone(identifier: "UTC")!
-            return calendar
-        }()
-        formatter.timeZone = TimeZone(identifier: "UTC")!
-        formatter.setLocalizedDateFormatFromTemplate(template)
-        return formatter.string(from: day.date(hour: 0, in: TimeZone(identifier: "UTC")!))
+        format(day, far(day, today) ? "d MMM yyyy" : "d MMM", locale)
     }
 
-    private static func dateWithWeekday(
-        _ day: CalendarDay, today: CalendarDay, locale: Locale
+    /// "Wednesday 6 January", for the places with room to say it in full.
+    public static func dateWithWeekday(
+        _ day: CalendarDay, today: CalendarDay, locale: Locale = .current
     ) -> String {
-        let template = abs(day.days(until: today)) > 300 ? "EEEE, d MMMM yyyy" : "EEEE, d MMMM"
+        format(day, far(day, today) ? "EEEE d MMMM yyyy" : "EEEE d MMMM", locale)
+            .replacingOccurrences(of: ", ", with: " ")
+    }
+
+    private static func far(_ day: CalendarDay, _ today: CalendarDay) -> Bool {
+        abs(day.days(until: today)) > 300
+    }
+
+    private static func format(_ day: CalendarDay, _ template: String, _ locale: Locale) -> String {
+        let utc = TimeZone(identifier: "UTC")!
         let formatter = DateFormatter()
         formatter.locale = locale
-        formatter.calendar = {
-            var calendar = Calendar(identifier: .gregorian)
-            calendar.timeZone = TimeZone(identifier: "UTC")!
-            return calendar
-        }()
-        formatter.timeZone = TimeZone(identifier: "UTC")!
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = utc
+        formatter.calendar = calendar
+        formatter.timeZone = utc
         formatter.setLocalizedDateFormatFromTemplate(template)
-        return formatter.string(from: day.date(hour: 0, in: TimeZone(identifier: "UTC")!))
-            .replacingOccurrences(of: ", ", with: " ")
+        return formatter.string(from: day.date(hour: 0, in: utc))
     }
 
     private static func amount(_ days: Int) -> String {
