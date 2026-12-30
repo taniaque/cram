@@ -54,6 +54,9 @@ struct Brief: View {
                     }
                 }
             }
+            row("Family") {
+                FamilyRow(person: person)
+            }
         }
         .onChange(of: person.id) { _, _ in
             commit()

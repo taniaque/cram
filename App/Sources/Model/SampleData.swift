@@ -17,6 +17,7 @@ enum SampleData {
             id: UUID(uuidString: "00000000-0000-0000-0000-000000000003")!,
             name: "Friends", colour: .coral, order: 2, modified: date(daysAgo: 210)
         )
+        let sofieMaas = UUID(uuidString: "00000000-0000-0000-0000-000000000015")!
         let people = [
             person(
                 "00000000-0000-0000-0000-000000000011", "Amina Okello",
@@ -24,6 +25,13 @@ enum SampleData {
                 group: funders.id, followUpIn: -3,
                 caresAbout: "Patient capital, strong governance and the resilience of local currencies.",
                 promised: "Send the repayment figures and a note on the currency hedge.",
+                family: [
+                    FamilyMember(relation: .partner, name: "Tobias Okello"),
+                    FamilyMember(
+                        relation: .child, name: "Leo",
+                        birthday: Birthday(day: 9, month: 1, year: 2025), note: "Loves trains"
+                    ),
+                ],
                 history: [
                     (24, "Call. Likes the structure, worried about currency risk. Asked for repayment figures.", .call),
                     (96, "Met at a conference dinner. Offered to introduce her credit lead.", .meal),
@@ -36,6 +44,7 @@ enum SampleData {
                 group: partners.id, followUpIn: 0,
                 caresAbout: "Founders with a clear plan for sustainable growth across the Nordics.",
                 promised: "Share the shortlist of founders interested in the Stockholm programme.",
+                family: [FamilyMember(relation: .partner, personID: sofieMaas, name: "Sofie Maas")],
                 history: [
                     (18, "Coffee. Compared notes on the founders we both met at the summit.", .meal),
                     (73, "Call. He is refining the investment committee paper.", .call),
@@ -67,7 +76,7 @@ enum SampleData {
                 ]
             ),
             person(
-                "00000000-0000-0000-0000-000000000015", "Sofie Maas",
+                sofieMaas.uuidString, "Sofie Maas",
                 role: "Programme lead", organisation: "Delta Foundation",
                 group: funders.id, followUpIn: 16,
                 caresAbout: "Practical support for community organisations and measurable learning.",
@@ -77,8 +86,7 @@ enum SampleData {
                     (39, "Workshop. Worked through how the next cohort should be chosen.", .meeting),
                     (300, "Call. Introduced the programme and asked about our research plans.", .call),
                 ]
-            ),
-            person(
+            ),            person(
                 "00000000-0000-0000-0000-000000000016", "Daniel Mensah",
                 role: "Researcher", organisation: "Accra Policy Lab",
                 group: friends.id, followUpIn: 40,
@@ -109,7 +117,7 @@ enum SampleData {
     private static func person(
         _ uuid: String, _ name: String, role: String, organisation: String,
         group: PersonGroup.ID, followUpIn days: Int, caresAbout: String, promised: String,
-        history: [(daysAgo: Int, text: String, kind: InteractionKind)]
+        family: [FamilyMember] = [], history: [(daysAgo: Int, text: String, kind: InteractionKind)]
     ) -> Person {
         let entries = history.map { entry in
             Interaction(
@@ -120,7 +128,7 @@ enum SampleData {
         return Person(
             id: UUID(uuidString: uuid)!, name: name, role: role, organisation: organisation,
             groupID: group, followUp: day.adding(days: days),
-            caresAbout: caresAbout, promised: promised, history: entries,
+            caresAbout: caresAbout, promised: promised, family: family, history: entries,
             created: date(daysAgo: (history.last?.daysAgo ?? 0) + 1),
             modified: date(daysAgo: history.first?.daysAgo ?? 0)
         )

@@ -154,6 +154,31 @@ private func entry(_ text: String, day: CalendarDay = day, created: Date = creat
     #expect(NoteSnippet.piece(text: "unrelated", search: "term") == nil)
 }
 
+@Test func noteSearchFindsAFamilyMemberByNameAndNote() {
+    let amina = Person(
+        name: "Amina",
+        family: [FamilyMember(
+            relation: .child, name: "Leo",
+            birthday: Birthday(day: 9, month: 1, year: 2025), note: "Loves trains"
+        )]
+    )
+    let byName = NoteSearch.find("leo", in: [amina])
+    #expect(byName.map(\.person.name) == ["Amina"])
+    #expect(byName.first?.snippet.text == "Leo, Loves trains")
+    #expect(byName.first?.snippet.hit == "Leo")
+    #expect(NoteSearch.find("trains", in: [amina]).map(\.person.name) == ["Amina"])
+}
+
+@Test func noteSearchDoesNotFindAContactThroughSomeoneElsesFamily() {
+    let tobias = Person(name: "Tobias Okello")
+    let amina = Person(
+        name: "Amina",
+        family: [FamilyMember(relation: .partner, personID: tobias.id, name: "Tobias Okello")]
+    )
+    // Tobias is found by his own name in the list, never twice through Amina's family.
+    #expect(NoteSearch.find("tobias", in: [amina, tobias], excluding: [tobias.id]).isEmpty)
+}
+
 @Test func noteSearchPerformance() {
     let people = (0..<500).map { personIndex in
         Person(
