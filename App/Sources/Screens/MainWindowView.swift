@@ -22,7 +22,7 @@ struct MainWindowView: View {
     var body: some View {
         @Bindable var window = window
         HStack(spacing: 0) {
-            SidebarView(focus: $focus)
+            SidebarView(focus: $focus, keyboardFocus: focus == .sidebar)
             PeopleColumnView(focus: $focus)
             PersonPageView(person: person, focus: $focus)
         }

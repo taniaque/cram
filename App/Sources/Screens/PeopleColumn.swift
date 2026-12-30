@@ -112,6 +112,11 @@ struct PeopleColumnView: View {
             focus = .list
             return .handled
         }
+        .onKeyPress(.leftArrow) {
+            guard focus == .list else { return .ignored }
+            focus = .sidebar
+            return .handled
+        }
     }
 
     private var emptyContent: some View {

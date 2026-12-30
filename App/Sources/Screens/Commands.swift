@@ -92,6 +92,28 @@ struct ScreenCommands: Commands {
                 .keyboardShortcut("l", modifiers: .command)
                 .disabled(model.selection == nil)
         }
+        CommandMenu("Group") {
+            Button("Edit group") { editSelectedGroup() }
+                .disabled(selectedGroup == nil)
+            Button("Delete group", role: .destructive) { deleteSelectedGroup() }
+                .disabled(selectedGroup == nil)
+        }
+    }
+
+    /// The group the sidebar shows, when the filter is a group.
+    private var selectedGroup: PersonGroup? {
+        guard case .group(let id) = model.filter else { return nil }
+        return model.library.groups.first { $0.id == id }
+    }
+
+    private func editSelectedGroup() {
+        guard let group = selectedGroup else { return }
+        window.sheet = .group(group)
+    }
+
+    private func deleteSelectedGroup() {
+        guard let group = selectedGroup else { return }
+        model.delete(group: group.id)
     }
 
     private func setFollowUp(_ day: CalendarDay) {

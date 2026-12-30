@@ -6,10 +6,17 @@ struct SidebarView: View {
     @Environment(AppModel.self) private var model
     @Environment(WindowState.self) private var window
     @FocusState.Binding var focus: WindowFocus?
+    /// True while the sidebar itself has the keyboard, so the current row shows an outline.
+    let keyboardFocus: Bool
     @State private var dragged: PersonGroup.ID?
 
     private var groups: [PersonGroup] {
         model.library.groups.sorted { $0.order < $1.order }
+    }
+
+    /// The rows in their visual order, so the arrow keys can walk them.
+    private var filters: [PeopleFilter] {
+        [.today, .upcoming, .everyone] + groups.map { .group($0.id) }
     }
 
     var body: some View {
@@ -66,7 +73,19 @@ struct SidebarView: View {
         .focusEffectDisabled()
         .focused($focus, equals: .sidebar)
         .focusSection()
+        .onKeyPress(.upArrow) { moveFilter(-1); return .handled }
+        .onKeyPress(.downArrow) { moveFilter(1); return .handled }
+        .onKeyPress(.rightArrow) { focus = .list; return .handled }
+        .onKeyPress(.return) { focus = .list; return .handled }
         .accessibilityElement(children: .contain)
+    }
+
+    /// Up and down walk the rows; the list follows the new filter at once.
+    private func moveFilter(_ amount: Int) {
+        let all = filters
+        guard let current = all.firstIndex(of: model.filter) else { return }
+        let next = max(0, min(all.count - 1, current + amount))
+        if next != current { model.filter = all[next] }
     }
 
     private var destinations: some View {
@@ -110,12 +129,17 @@ struct SidebarView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(height: 40)
             .background(selected ? Palette.selection : Color.clear, in: RoundedRectangle(cornerRadius: 9))
+            .overlay {
+                if selected && keyboardFocus {
+                    RoundedRectangle(cornerRadius: 9).strokeBorder(Palette.action, lineWidth: 2)
+                }
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .focusable(false)
         .accessibilityLabel(title)
-        .accessibilityValue(count == 0 ? "" : "\(count) people")
+        .accessibilityValue(count == 0 ? "" : "\(count) \(count == 1 ? "person" : "people")")
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
