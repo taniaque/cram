@@ -44,15 +44,17 @@ struct PeopleColumnView: View {
             searchField(text: $model.search).padding(.horizontal, 16).padding(.bottom, 18)
             ScrollViewReader { proxy in
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 2) {
+                    // A plain stack: every row exists, so scrollTo can find any of them, near or far.
+                    VStack(alignment: .leading, spacing: 2) {
                         ForEach(rows) { row in
                             switch row {
                             case .heading(let section):
                                 SectionHeading(title: section.title, late: section == .late)
                                     .padding(.top, 16)
                                     .transition(rowTransition)
+                                    .id(row.id)
                             case .person(let person):
-                                PersonRowView(person: person, late: person.followUp.map { $0 < model.today } == true, focus: $focus)
+                                PersonRowView(focus: $focus, person: person, late: person.followUp.map { $0 < model.today } == true)
                                     .accessibilityElement(children: .ignore)
                                     .accessibilityAddTraits(.isButton)
                                     .accessibilityAddTraits(model.selection == person.id ? .isSelected : [])
@@ -68,6 +70,7 @@ struct PeopleColumnView: View {
                                         Button("In 3 months") { model.setFollowUp(model.today.adding(months: 3), for: person.id) }
                                     }
                                     .transition(rowTransition)
+                                    .id(row.id)
                             }
                         }
                     }
@@ -80,11 +83,12 @@ struct PeopleColumnView: View {
                 .focusEffectDisabled()
                 .focused($focus, equals: .list)
                 .onChange(of: model.selection) { _, id in
-                    if let id { proxy.scrollTo(id) }
+                    // No anchor: the shortest scroll that shows the row, never a jump to the centre.
+                    if let id { proxy.scrollTo(ListRow.scrollID(for: id), anchor: nil) }
                 }
                 .onMoveCommand { direction in
                     let ids = sections.flatMap(\.people).map(\.id)
-                    guard let first = ids.first else { return }
+                    guard !ids.isEmpty else { return }
                     let current = model.selection.flatMap { ids.firstIndex(of: $0) } ?? -1
                     let next: Int
                     switch direction {
@@ -203,9 +207,12 @@ private enum ListRow: Identifiable {
     var id: String {
         switch self {
         case .heading(let section): return "heading-\(section.rawValue)"
-        case .person(let person): return person.id.uuidString
+        case .person(let person): return Self.scrollID(for: person.id)
         }
     }
+
+    /// The id a person's row carries in the scroll view, so a selection can scroll to it.
+    static func scrollID(for personID: Person.ID) -> String { personID.uuidString }
 }
 
 private struct SectionHeading: View {
