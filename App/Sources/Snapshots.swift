@@ -21,6 +21,7 @@ enum Snapshots {
             ("introduced", tall, { SnapshotContent.mode(.introduced) }),
             ("everyone", large, { SnapshotContent.mode(.everyone) }),
             ("everyone-due", large, { SnapshotContent.mode(.everyoneDue) }),
+            ("not-suggested", large, { SnapshotContent.mode(.notSuggested) }),
             ("search", large, { SnapshotContent.mode(.search) }),
             ("search-notes", large, { SnapshotContent.mode(.searchNotes) }),
             ("many-late", large, { SnapshotContent.mode(.manyLate) }),
@@ -75,7 +76,7 @@ enum Snapshots {
 
 private enum SnapshotMode {
     case today, todayOpen, todayCard, todayDone, todayPage, person, composing, introducing, introduced,
-         everyone, everyoneDue, search, searchNotes, manyLate, empty, caughtUp, longList, notice
+         everyone, everyoneDue, notSuggested, search, searchNotes, manyLate, empty, caughtUp, longList, notice
 }
 
 private enum SnapshotContent {
@@ -114,7 +115,7 @@ private enum SnapshotContent {
         switch mode {
         case .today, .todayOpen, .todayCard, .todayDone, .todayPage, .caughtUp:
             break
-        case .person, .composing, .introducing, .introduced, .everyone, .everyoneDue, .search, .searchNotes, .notice:
+        case .person, .composing, .introducing, .introduced, .everyone, .everyoneDue, .notSuggested, .search, .searchNotes, .notice:
             model.filter = .everyone
             model.selection = amina
         case .manyLate:
@@ -184,6 +185,12 @@ private enum SnapshotContent {
             }
             let caughtUp = AppModel(library: library, saver: nil, today: { SampleData.day })
             return AnyView(MainWindowView().environment(caughtUp).environment(state))
+        }
+        if mode == .notSuggested, let daniel = model.library.people.first(where: { $0.name == "Daniel Mensah" })?.id {
+            after {
+                model.setQuiet(true, for: daniel)
+                model.selection = daniel
+            }
         }
         if mode == .notice, let id = model.selection {
             after { model.gotInTouch(id) }

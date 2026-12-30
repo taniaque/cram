@@ -269,6 +269,15 @@ final class AppModel {
         say(.changeFollowUp, followUp: day)
     }
 
+    func setQuiet(_ quiet: Bool, for id: Person.ID) {
+        guard !isReadOnly else { refuseChange(); return }
+        let now = Date()
+        guard change(quiet ? .stopSuggesting : .suggestAgain, {
+            $0.setQuiet(quiet, for: id, now: now)
+        }) else { return }
+        say(quiet ? .stopSuggesting : .suggestAgain)
+    }
+
     func setKind(_ kind: InteractionKind, interaction: Interaction.ID, person: Person.ID) {
         guard !isReadOnly else { refuseChange(); return }
         let now = Date()

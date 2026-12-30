@@ -64,7 +64,7 @@ public enum ReminderPlanner {
 
     /// Any follow-up or birthday among the living; stops at the first.
     public static func hasSomethingToRemember(_ people: [Person]) -> Bool {
-        if people.contains(where: { $0.deleted == nil && ($0.followUp != nil || $0.birthday != nil) }) {
+        if people.contains(where: { $0.deleted == nil && ($0.followUp != nil || (!$0.isQuiet && $0.birthday != nil)) }) {
             return true
         }
         return !Birthdays.all(people).isEmpty

@@ -20,6 +20,9 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
     public var groupID: PersonGroup.ID?
     public var tags: [String]
     public var followUp: CalendarDay?
+    /// "Don’t suggest": Cram starts nothing by itself for this person. A follow-up the owner sets
+    /// still counts.
+    public var isQuiet: Bool
     public var caresAbout: String
     public var promised: String
     /// The family members on this person's record.
@@ -39,6 +42,7 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
         emails: [String] = [], phones: [String] = [], linkedIn: String = "",
         birthday: Birthday? = nil, photo: Data? = nil,
         groupID: PersonGroup.ID? = nil, tags: [String] = [], followUp: CalendarDay? = nil,
+        isQuiet: Bool = false,
         caresAbout: String = "", promised: String = "", family: [FamilyMember] = [],
         metThrough: PersonLink? = nil,
         history: [Interaction] = [],
@@ -56,6 +60,7 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
         self.groupID = groupID
         self.tags = tags
         self.followUp = followUp
+        self.isQuiet = isQuiet
         self.caresAbout = caresAbout
         self.promised = promised
         self.family = family
@@ -81,6 +86,7 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
         groupID = try container.decodeIfPresent(UUID.self, forKey: .groupID)
         tags = try container.decodeIfPresent([String].self, forKey: .tags) ?? []
         followUp = try container.decodeIfPresent(CalendarDay.self, forKey: .followUp)
+        isQuiet = (try? container.decodeIfPresent(Bool.self, forKey: .isQuiet)) ?? false
         caresAbout = try container.decodeIfPresent(String.self, forKey: .caresAbout) ?? ""
         promised = try container.decodeIfPresent(String.self, forKey: .promised) ?? ""
         // A missing list reads as []; one damaged member is skipped, never fatal.
@@ -99,6 +105,7 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case id, name, role, organisation, emails, phones, linkedIn, birthday, photo, groupID, tags, followUp
+        case isQuiet = "quiet"
         case caresAbout, promised, family, metThrough, history, created, modified, deleted
     }
 
