@@ -57,7 +57,7 @@ struct MainWindowView: View {
         .onAppear {
             if let undoManager { model.undoManager = undoManager }
             model.showWindow = { openWindow(id: "main") }
-            dropDrafts()
+            window.dropDraftsOfDeleted(in: model.library)
             ensureSelection(selectingPlace: false)
             focus = .list
         }
@@ -86,7 +86,6 @@ struct MainWindowView: View {
                 model.selection = nil
             }
         }
-        .onReceive(NotificationCenter.default.publisher(for: .cramWillQuit)) { _ in dropDrafts() }
         .onKeyPress(.escape) {
             if model.todayPage != nil {
                 model.pageInToday = nil
@@ -145,11 +144,6 @@ struct MainWindowView: View {
             model.selection = before.selection
         }
         ensureSelection(selectingPlace: before.filter != model.filter)
-    }
-
-    /// A library that could not be read holds nobody, so then the drafts are left alone.
-    private func dropDrafts() {
-        if !model.isReadOnly { window.dropDrafts(notIn: model.library) }
     }
 }
 

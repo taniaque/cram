@@ -74,11 +74,12 @@ public struct FamilyIndex: Sendable {
         }
 
         // b. Everyone whose list links to this person, with the inverse relation. The entry is
-        // the link's owner, so the owner's own birthday is the one shown here.
+        // the link's owner, so the birthday and note stored for the member are not theirs.
         for (owner, member) in linksTo[id] ?? [] {
             guard owner.id != id, !contactIDs.contains(owner.id) else { continue }
             var shown = member
-            if let birthday = owner.birthday { shown.birthday = birthday }
+            shown.birthday = owner.birthday
+            shown.note = ""
             let entry = FamilyEntry(
                 id: member.id, owner: owner.id, member: shown, relation: member.relation.inverse,
                 person: owner, name: owner.name

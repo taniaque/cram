@@ -93,11 +93,12 @@ final class WindowState {
         if let quick, let draft = try? JSONDecoder().decode(Draft.self, from: quick) { quickLogDraft = draft }
     }
 
-    /// Forgets the drafts of people who are gone, at launch and when quitting: until then undo can
-    /// bring them back.
-    func dropDrafts(notIn library: Library) {
-        noteDrafts = noteDrafts.filter { library.person($0.key) != nil }
-        if quickLogDraft.personID != nil, quickLogPerson(in: library) == nil { quickLogDraft = Draft() }
+    /// Forgets the drafts of deleted people, at launch: until then undo can bring them back.
+    /// Somebody who is simply not there may have a file that could not be read, and come back.
+    func dropDraftsOfDeleted(in library: Library) {
+        let deleted = Set(library.allPeople.filter { $0.deleted != nil }.map(\.id))
+        noteDrafts = noteDrafts.filter { !deleted.contains($0.key) }
+        if let id = quickLogDraft.personID, deleted.contains(id) { quickLogDraft = Draft() }
     }
 
     /// Every change is written at once, so quitting never depends on a window still being open.

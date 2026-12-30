@@ -180,7 +180,10 @@ private func entry(
         member(.partner, "Amina Okello", personID: aminaID),
     ])
     let carla = person(carlaID, "Carla Diaz", family: [
-        member(.parent, "Amina Okello", personID: aminaID, birthday: Birthday(day: 1, month: 5, year: 1970)),
+        FamilyMember(
+            relation: .parent, personID: aminaID, name: "Amina Okello",
+            birthday: Birthday(day: 1, month: 5, year: 1970), note: "Loves trains"
+        ),
     ])
     let index = FamilyIndex(people: [amina, jonas, carla])
 
@@ -190,8 +193,9 @@ private func entry(
     let carlaEntry = aminasEntries.first { $0.person?.id == carlaID }
     #expect(carlaEntry?.relation == .child)
     #expect(carlaEntry?.owner == carlaID)
-    // The linked contact has no birthday of their own, so the stored one is the one shown.
-    #expect(carlaEntry?.member.birthday == Birthday(day: 1, month: 5, year: 1970))
+    // What Carla's page says about Amina never stands beside Carla's own name.
+    #expect(carlaEntry?.member.birthday == nil)
+    #expect(carlaEntry?.member.note == "")
 
     let jonasEntries = index.entries(for: jonasID)
     #expect(jonasEntries.count == 1)
