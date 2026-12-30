@@ -85,7 +85,8 @@ struct PersonIndex {
 
     /// Decides what one imported candidate is. The rules apply in this order, strongest first:
     /// certain — a shared email (40) or LinkedIn profile (30) with compatible names, a shared surname
-    /// and phone number (20), a shared name and organisation (10); perhaps — a shared name (20), a shared
+    /// and phone number with fitting first names (20), a shared name and organisation (10); perhaps — a shared surname and
+    /// phone number, as in a family with one home phone (30), a shared name (20), a shared
     /// surname, organisation and first initial (10), a shared surname and organisation with prefix first
     /// names (10). Several certain matches make the best one a perhaps; ties go to the stronger rule, then the earlier person.
     func outcome(for candidate: ImportCandidate) -> ImportPlan.Outcome {
@@ -101,7 +102,14 @@ struct PersonIndex {
             record(&certain, .profile(profile), strength: 30) { ImportKeys.namesCouldMatch($0.name, candidate.name) }
         }
         for key in phoneKeys(candidate.phones, surname: parts.surname) {
-            record(&certain, key, strength: 20)
+            for entry in entries[key] ?? [] {
+                let id = existing[entry.position].id
+                if ImportKeys.firstNamesFit(entry.firstName, parts.first) {
+                    record(&certain, id, position: entry.position, strength: 20)
+                } else {
+                    record(&possible, id, position: entry.position, strength: 30)
+                }
+            }
         }
         if !parts.name.isEmpty, !parts.organisation.isEmpty {
             record(&certain, .nameOrganisation(name: parts.name, organisation: parts.organisation), strength: 10)
@@ -201,26 +209,28 @@ enum CandidateDedup {
 
         // The first candidate seen under each key; a later candidate sharing the key is the same person.
         var firstSeen: [MatchKey: Int] = [:]
-        func connect(_ key: MatchKey, at index: Int, namesMustMatch: Bool) {
+        func connect(_ key: MatchKey, at index: Int, where namesFit: (String, String) -> Bool) {
             guard let previous = firstSeen[key] else {
                 firstSeen[key] = index
                 return
             }
-            if !namesMustMatch || ImportKeys.namesCouldMatch(candidates[previous].name, candidates[index].name) {
+            if namesFit(candidates[previous].name, candidates[index].name) {
                 union(previous, index)
             }
         }
 
         for (index, candidate) in candidates.enumerated() {
             let parts = NameParts(name: candidate.name, organisation: candidate.organisation)
-            for key in emailKeys(candidate.emails) { connect(key, at: index, namesMustMatch: true) }
+            for key in emailKeys(candidate.emails) { connect(key, at: index, where: ImportKeys.namesCouldMatch) }
             let profile = ImportKeys.linkedInKey(candidate.linkedIn)
-            if !profile.isEmpty { connect(.profile(profile), at: index, namesMustMatch: true) }
+            if !profile.isEmpty { connect(.profile(profile), at: index, where: ImportKeys.namesCouldMatch) }
             if !parts.name.isEmpty, !parts.organisation.isEmpty {
-                connect(.nameOrganisation(name: parts.name, organisation: parts.organisation), at: index, namesMustMatch: false)
+                connect(.nameOrganisation(name: parts.name, organisation: parts.organisation), at: index) { _, _ in true }
             }
             for key in phoneKeys(candidate.phones, surname: parts.surname) {
-                connect(key, at: index, namesMustMatch: false)
+                connect(key, at: index) {
+                    ImportKeys.firstNamesFit(NameParts(name: $0, organisation: "").first, NameParts(name: $1, organisation: "").first)
+                }
             }
         }
 

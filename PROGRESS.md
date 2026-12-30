@@ -19,10 +19,15 @@ Milestone 2, the screens, is under way.
 
 - [x] App icon
 - [x] Data safety tests: random edits, interrupted saves, backup, export, repeated imports
-- [ ] Main window: two competing versions written and corrected (`work/window`, `work/window-b`), waiting for the Mac to compare them
-- [ ] Import, editing, quick log and settings: written and reviewed twice (`work/flows`), waiting for the Mac
-- [ ] Everyday wording for dates and types (`work/words`)
-- [ ] Shorter import code (`work/import-tidy`)
+- [x] Everyday wording for dates and types
+- [x] Import rules in one readable place; relatives who share a phone stay two people
+- [x] Tests for damaged files, odd text, time zones and a week of reminders
+- [ ] Main window: version A is joined to the app, version B waits on `work/window-b` for a comparison by picture
+- [ ] Import, editing, quick log and settings are joined to the app; a second import screen waits on `work/import-b`
+- [ ] Fixes from four written checks: window (`work/window-fix`), editors (`work/flows-fix`), privacy (`work/privacy-fix`), app rules into the core (`work/window-tests`)
+- [ ] The reminder switch and hour in Settings have no effect yet; notices are only shown in the note box; deleting a group needs a question first; a failed save must be tried again when quitting
+
+Rule for the stored files: any new field, type or date format raises `version` in `library.json` and in the backup, because an older app would otherwise drop it when it saves.
 
 Then: join the screens to the app, compare screenshots with the prototype, accessibility pass, first release build.
 

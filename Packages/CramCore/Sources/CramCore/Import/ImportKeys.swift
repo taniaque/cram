@@ -17,6 +17,11 @@ enum ImportKeys {
         return firstWords.last == secondWords.last || firstFirst == secondFirst
     }
 
+    /// "Tom" fits "Thomas" no more than "Anna" fits "Ben", but "A" and "Ann" fit "Anna".
+    static func firstNamesFit(_ first: String, _ second: String) -> Bool {
+        first.hasPrefix(second) || second.hasPrefix(first)
+    }
+
     static func emailKey(_ text: String) -> String {
         text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     }

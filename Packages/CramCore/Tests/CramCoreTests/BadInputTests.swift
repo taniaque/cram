@@ -410,9 +410,7 @@ func followUpKindInitialsAndSearchSurviveRandomText(seed: Int) {
 }
 
 @Test func initialsNeverExceedTwoLetters() {
-    withKnownIssue("Some letters uppercase to more than one letter (ß→SS, ﬀ→FF, ﬃ→FFI, ŉ→ʼN), so Initials.from(\"ß Lin\") is \"SSL\": three letters in the circle.") {
-        for name in ["ß Lin", "Amina ﬀ", "ﬃ Fan", "ŉ Oslo"] {
-            #expect(Initials.from(name).count <= 2, "name: \(name)")
-        }
+    for name in ["ß Lin", "Amina ﬀ", "ﬃ Fan", "ŉ Oslo"] {
+        #expect(Initials.from(name).count == 2, "name: \(name)")
     }
 }

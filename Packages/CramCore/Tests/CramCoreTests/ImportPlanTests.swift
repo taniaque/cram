@@ -448,14 +448,14 @@ import Testing
         #expect(merged.candidate.phones == ["+44 20 7946 0958"])
     }
 
-    @Test func duplicatesMergeOnPhoneAndSurnameAlone() {
+    @Test func oneFileKeepsRelativesWithOnePhoneApart() {
         let candidates = [
             ImportCandidate(name: "Amina Okello", phones: ["+44 20 7946 0958"]),
-            ImportCandidate(name: "Jonah Okello", phones: ["02079460958"])
+            ImportCandidate(name: "Jonah Okello", phones: ["02079460958"]),
+            ImportCandidate(name: "A. Okello", phones: ["02079460958"])
         ]
         let plan = ImportPlan(candidates: candidates, existing: [])
-        #expect(plan.items.count == 1)
-        #expect(plan.items[0].candidate.name == "Amina Okello")
+        #expect(plan.items.map(\.candidate.name) == ["Amina Okello", "Jonah Okello"])
     }
 
     @Test func fiveThousandPeoplePlanQuickly() {
@@ -490,4 +490,15 @@ import Testing
         #expect(saved[0].emails == ["SAME@example.com"])
         #expect(saved[0].phones == ["+44 20 7946 0958"])
     }
+}
+
+@Test func relativesWithOneHomePhoneStayTwoPeople() {
+    let now = Date(timeIntervalSince1970: 1_800_000_000)
+    let anna = Person(name: "Anna Lin", phones: ["+49 30 5550 1234"], created: now, modified: now)
+    let ben = ImportCandidate(name: "Ben Lin", phones: ["030 5550 1234"])
+    #expect(ImportPlan(candidates: [ben], existing: [anna]).items.map(\.outcome) == [.perhaps(anna.id)])
+
+    let both = [ImportCandidate(name: "Anna Lin", phones: ["030 5550 1234"]), ben]
+    #expect(ImportPlan(candidates: both, existing: []).items.count == 2)
+    #expect(ImportPlan(candidates: both, existing: [anna]).items.map(\.outcome) == [.unchanged(anna.id), .perhaps(anna.id)])
 }
