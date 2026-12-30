@@ -54,12 +54,12 @@ public enum CSVExport {
     }
 
     private static func csv(header: [String], rows: [[String]]) -> String {
-        let lines = ([header] + rows).map { $0.map(field).joined(separator: ",") }
+        let lines = ([header] + rows).map { $0.enumerated().map { field($0.element, isPhone: $0.offset == 4) }.joined(separator: ",") }
         return "\u{FEFF}" + lines.joined(separator: "\r\n") + "\r\n"
     }
 
-    private static func field(_ value: String) -> String {
-        let safe = formulaSafe(value)
+    private static func field(_ value: String, isPhone: Bool = false) -> String {
+        let safe = formulaSafe(value, isPhone: isPhone)
         // Scalars, because a Windows line break is a single Character that equals neither of its halves.
         if safe.unicodeScalars.contains(where: { ",\"\n\r".unicodeScalars.contains($0) }) {
             return "\"" + safe.replacingOccurrences(of: "\"", with: "\"\"") + "\""
@@ -69,9 +69,9 @@ public enum CSVExport {
 
     /// A spreadsheet would run a value like "=1+1" as a formula, so it gets a leading apostrophe.
     /// A phone number stays as it is.
-    private static func formulaSafe(_ value: String) -> String {
+    private static func formulaSafe(_ value: String, isPhone: Bool) -> String {
         guard let first = value.first, "=+-@\t\r".contains(first) else { return value }
-        if isPhoneNumber(value) { return value }
+        if isPhone, isPhoneNumber(value) { return value }
         return "'" + value
     }
 
