@@ -5,8 +5,6 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @AppStorage(QuickNoteShortcut.defaultsKey) private var shortcutChoice = QuickNoteShortcut.default.rawValue
-    @State private var shortcutFailed = GlobalShortcut.shared.failed
 
     @State private var busy = false
     @State private var restoreBackup: Backup?
@@ -17,6 +15,7 @@ struct SettingsView: View {
 
     var body: some View {
         @Bindable var model = model
+        @Bindable var shortcut = GlobalShortcut.shared
         VStack(spacing: 0) {
             HStack {
                 Spacer()
@@ -31,29 +30,6 @@ struct SettingsView: View {
             Divider()
             ScrollView {
                 VStack(alignment: .leading, spacing: 32) {
-                    VStack(alignment: .leading, spacing: 14) {
-                        Text("Quick note from any app").font(.sectionTitle)
-                        Picker("Shortcut", selection: $shortcutChoice) {
-                            ForEach(QuickNoteShortcut.allCases) { choice in
-                                Text(choice.title).tag(choice.storedValue)
-                            }
-                        }
-                        .labelsHidden()
-                        .fixedSize()
-                        .onChange(of: shortcutChoice) {
-                            GlobalShortcut.shared.register()
-                            shortcutFailed = GlobalShortcut.shared.failed
-                        }
-                        Text("Works while Cram is open.")
-                            .font(.small)
-                            .foregroundStyle(Palette.secondary)
-                        if shortcutFailed {
-                            Text("That shortcut is already in use.")
-                                .font(.small)
-                                .foregroundStyle(Palette.secondary)
-                        }
-                    }
-                    Divider()
                     VStack(alignment: .leading, spacing: 14) {
                         Text("Reminders").font(.sectionTitle)
                         Toggle("Follow-up reminders", isOn: $model.remindersEnabled)
@@ -79,6 +55,18 @@ struct SettingsView: View {
                             .foregroundStyle(Palette.secondary)
                         Button("Open Notification Settings") { openNotificationSettings() }
                             .buttonStyle(PillButtonStyle())
+                    }
+                    Divider()
+                    VStack(alignment: .leading, spacing: 14) {
+                        Text("Quick note from any app").font(.sectionTitle)
+                        Picker("Shortcut for a quick note", selection: $shortcut.choice) {
+                            ForEach(QuickNoteShortcut.allCases, id: \.self) { Text($0.title).tag($0) }
+                        }
+                        .labelsHidden()
+                        .fixedSize()
+                        Text(shortcut.isTaken ? "Another app uses this shortcut. Choose a different one." : "Works while Cram is open.")
+                            .font(.small)
+                            .foregroundStyle(Palette.secondary)
                     }
                     Divider()
                     VStack(alignment: .leading, spacing: 16) {

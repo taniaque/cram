@@ -1,40 +1,50 @@
 import AppKit
 import SwiftUI
 
-@MainActor
+/// The quick note in a small window above other apps. It takes the keyboard without bringing the
+/// rest of Cram to the front, so the app before it has the keyboard again afterwards.
 final class QuickLogPanel {
-    private let panel: NSPanel
+    private let model: AppModel
+    private var panel: NSPanel?
 
-    init(model: AppModel) {
+    init(model: AppModel) { self.model = model }
+
+    /// Opens an empty note, or brings the one that is still open to the front.
+    func show() {
+        let shown = panel ?? make()
+        panel = shown
+        shown.makeKeyAndOrderFront(nil)
+    }
+
+    private func close() {
+        panel?.close()
+        panel = nil
+    }
+
+    private func make() -> NSPanel {
         let panel = NSPanel(
             contentRect: NSRect(x: 0, y: 0, width: 520, height: 460),
-            styleMask: [.titled, .utilityWindow, .nonactivatingPanel],
+            styleMask: [.titled, .fullSizeContentView, .nonactivatingPanel],
             backing: .buffered, defer: false
         )
         panel.title = "Quick note"
         panel.titleVisibility = .hidden
         panel.titlebarAppearsTransparent = true
+        panel.isMovableByWindowBackground = true
         panel.isReleasedWhenClosed = false
-        panel.collectionBehavior = [.canJoinAllSpaces, .moveToActiveSpace, .fullScreenAuxiliary]
+        panel.hidesOnDeactivate = false
         panel.level = .floating
-        panel.contentView = NSHostingView(rootView:
-            QuickLog(close: { [weak panel] in panel?.orderOut(nil) })
-                .environment(model)
-        )
-        self.panel = panel
-    }
-
-    func show() {
-        let point = NSEvent.mouseLocation
-        let screen = NSScreen.screens.first { $0.frame.contains(point) } ?? NSScreen.main ?? NSScreen.screens.first
-        if let screen {
-            let frame = screen.visibleFrame
-            let size = panel.frame.size
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        let content = NSHostingView(rootView: QuickLog(close: { [weak self] in self?.close() }).environment(model))
+        content.safeAreaRegions = []
+        panel.contentView = content
+        let mouse = NSEvent.mouseLocation
+        if let screen = NSScreen.screens.first(where: { $0.frame.contains(mouse) }) ?? NSScreen.main {
+            let area = screen.visibleFrame
             panel.setFrameOrigin(NSPoint(
-                x: frame.midX - size.width / 2,
-                y: frame.midY - size.height / 2 + 60
+                x: area.midX - panel.frame.width / 2, y: area.midY - panel.frame.height / 2 + area.height / 12
             ))
         }
-        panel.makeKeyAndOrderFront(nil)
+        return panel
     }
 }

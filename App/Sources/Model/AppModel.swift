@@ -76,6 +76,9 @@ final class AppModel {
     private let todayProvider: () -> CalendarDay
     @ObservationIgnored
     private let defaults: UserDefaults?
+    /// Opens the main window again after it was closed.
+    @ObservationIgnored
+    var showWindow: (() -> Void)?
     @ObservationIgnored
     private var saver: LibrarySaver?
     @ObservationIgnored
@@ -371,6 +374,7 @@ final class AppModel {
         search = ""
         guard ReminderPlanner.day(named: id) != nil else { return }
         selection = ReminderPlanner.person(toShowFor: id, in: library.people)
+        showWindow?()
         NSRunningApplication.current.activate(options: [])
     }
 

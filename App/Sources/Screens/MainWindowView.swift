@@ -11,6 +11,7 @@ struct MainWindowView: View {
     @Environment(AppModel.self) private var model
     @Environment(WindowState.self) private var window
     @Environment(\.undoManager) private var undoManager
+    @Environment(\.openWindow) private var openWindow
     @FocusState private var focus: WindowFocus?
     @State private var selectionBeforeSearch: Person.ID?
 
@@ -45,6 +46,7 @@ struct MainWindowView: View {
         }
         .onAppear {
             if let undoManager { model.undoManager = undoManager }
+            model.showWindow = { openWindow(id: "main") }
             ensureSelection(selectingPlace: false)
             focus = .list
         }

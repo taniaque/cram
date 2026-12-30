@@ -1,13 +1,11 @@
-import AppKit
 import Carbon.HIToolbox
+import Foundation
+import Observation
 
-enum QuickNoteShortcut: String, CaseIterable, Identifiable {
+/// The shortcuts to choose from. Control-Option is left out, since VoiceOver uses it.
+enum QuickNoteShortcut: String, CaseIterable {
     case controlCommandL, shiftCommandSpace, optionCommandN, off
 
-    static let `default` = QuickNoteShortcut.controlCommandL
-    static let defaultsKey = "cram.globalShortcut"
-
-    var id: String { rawValue }
     var title: String {
         switch self {
         case .controlCommandL: "⌃⌘L"
@@ -17,94 +15,65 @@ enum QuickNoteShortcut: String, CaseIterable, Identifiable {
         }
     }
 
-    var storedValue: String { rawValue }
-
-    static func stored(in defaults: UserDefaults = .standard) -> QuickNoteShortcut {
-        QuickNoteShortcut(rawValue: defaults.string(forKey: defaultsKey) ?? "") ?? .default
-    }
-
-    private var keyCode: UInt32 {
+    fileprivate var keys: (code: Int, modifiers: Int)? {
         switch self {
-        case .controlCommandL: 37
-        case .shiftCommandSpace: 49
-        case .optionCommandN: 45
-        case .off: 0
-        }
-    }
-
-    private var modifiers: UInt32 {
-        switch self {
-        case .controlCommandL: cramControlKey | cramCommandKey
-        case .shiftCommandSpace: cramShiftKey | cramCommandKey
-        case .optionCommandN: cramOptionKey | cramCommandKey
-        case .off: 0
+        case .controlCommandL: (kVK_ANSI_L, controlKey | cmdKey)
+        case .shiftCommandSpace: (kVK_Space, shiftKey | cmdKey)
+        case .optionCommandN: (kVK_ANSI_N, optionKey | cmdKey)
+        case .off: nil
         }
     }
 }
 
-@MainActor
-final class GlobalShortcut: NSObject {
+/// One shortcut that works in every app. Carbon is old, but it is the only way that does not
+/// need the permission to watch everything the owner types.
+@Observable
+final class GlobalShortcut {
     static let shared = GlobalShortcut()
 
-    var failed = false
-    private var hotKey: EventHotKeyRef?
-    private var handler: EventHandlerRef?
-
-    var showPanel: (() -> Void)?
-
-    func register() {
-        unregister()
-        failed = false
-        guard !CommandLine.arguments.contains("--snapshots") else { return }
-        let choice = QuickNoteShortcut.stored()
-        guard choice != .off else { return }
-        let id = EventHotKeyID(signature: 0x4372616d, id: 1) // Cram
-        var installed: EventHotKeyRef?
-        let status = RegisterEventHotKey(choice.keyCode, choice.modifiers, id, GetApplicationEventTarget(), 0, &installed)
-        guard status == noErr, let installed else {
-            failed = true
-            return
-        }
-        hotKey = installed
-        var event = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
-        let installedHandler = InstallEventHandler(
-            GetApplicationEventTarget(),
-            { _, event, context in
-                guard let event, let context else { return }
-                var hotKeyID = EventHotKeyID()
-                let size = MemoryLayout<EventHotKeyID>.size
-                if GetEventParameter(event, EventParamName(kEventParamDirectObject), typeEventParamRef,
-                                     nil, UInt32(size), nil, &hotKeyID) == noErr {
-                    // Carbon dispatches application event handlers on the main thread.
-                    MainActor.assumeIsolated {
-                        Unmanaged<GlobalShortcut>.fromOpaque(context).takeUnretainedValue().showPanel?()
-                    }
-                }
-            },
-            1, &event, Unmanaged.passUnretained(self).toOpaque(), &handler
-        )
-        if installedHandler != noErr {
-            UnregisterEventHotKey(installed)
-            self.hotKey = nil
-            failed = true
-        } else {
-            failed = false
+    var choice: QuickNoteShortcut {
+        didSet {
+            UserDefaults.standard.set(choice.rawValue, forKey: Self.key)
+            register()
         }
     }
+    /// True when another app already has the chosen shortcut.
+    private(set) var isTaken = false
 
-    func unregister() {
-        if let hotKey {
-            UnregisterEventHotKey(hotKey)
-            self.hotKey = nil
-        }
-        if let handler {
-            RemoveEventHandler(handler)
-            self.handler = nil
-        }
+    @ObservationIgnored
+    fileprivate var action: (() -> Void)?
+    @ObservationIgnored
+    private var hotKey: EventHotKeyRef?
+    private static let key = "cram.globalShortcut"
+
+    private init() {
+        choice = UserDefaults.standard.string(forKey: Self.key).flatMap(QuickNoteShortcut.init) ?? .controlCommandL
+    }
+
+    func start(_ action: @escaping () -> Void) {
+        self.action = action
+        var pressed = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+        InstallEventHandler(GetApplicationEventTarget(), shortcutPressed, 1, &pressed, nil, nil)
+        register()
+    }
+
+    private func register() {
+        if let hotKey { UnregisterEventHotKey(hotKey) }
+        hotKey = nil
+        isTaken = false
+        guard action != nil, let keys = choice.keys else { return }
+        let status = RegisterEventHotKey(
+            UInt32(keys.code), UInt32(keys.modifiers), EventHotKeyID(signature: 0x4372_616D, id: 1),
+            GetApplicationEventTarget(), 0, &hotKey
+        )
+        isTaken = status != noErr
     }
 }
 
-private let cramControlKey = UInt32(1 << 12)
-private let cramShiftKey = UInt32(1 << 9)
-private let cramOptionKey = UInt32(1 << 11)
-private let cramCommandKey = UInt32(1 << 8)
+/// Carbon calls this on the main thread.
+private nonisolated func shortcutPressed(
+    _ call: EventHandlerCallRef?, _ event: EventRef?, _ context: UnsafeMutableRawPointer?
+) -> OSStatus {
+    MainActor.assumeIsolated { GlobalShortcut.shared.action?() }
+    return OSStatus(noErr)
+}

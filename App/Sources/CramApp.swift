@@ -11,9 +11,6 @@ struct CramApp: App {
             MainWindowView()
                 .environment(appDelegate.model)
                 .environment(window)
-                .onAppear {
-                    appDelegate.openMainWindow = { openWindow(id: "main") }
-                }
                 .frame(minWidth: 960, minHeight: 600)
                 .task { await Snapshots.takeIfRequested() }
         }
@@ -34,18 +31,20 @@ struct CramApp: App {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = AppModel.live()
-    private let quickLogPanel = QuickLogPanel(model: model)
-    var openMainWindow: (() -> Void)?
+    private lazy var quickNote = QuickLogPanel(model: model)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        GlobalShortcut.shared.showPanel = { [weak self] in self?.quickLogPanel.show() }
-        GlobalShortcut.shared.register()
+        guard !CommandLine.arguments.contains("--snapshots") else { return }
+        GlobalShortcut.shared.start { [weak self] in self?.quickNote.show() }
     }
 
-    func applicationShouldTerminateWhenLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+    /// With the shortcut on, Cram stays open in the background when its window is closed.
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        GlobalShortcut.shared.choice == .off
+    }
 
-    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        openMainWindow?()
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        model.showWindow?()
         return true
     }
 
