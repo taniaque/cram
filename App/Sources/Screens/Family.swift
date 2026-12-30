@@ -191,7 +191,7 @@ struct FamilyEditor: View {
         }
         .padding(20)
         .frame(width: 300)
-        .background(Palette.background)
+        .popoverSurface()
         .onAppear { focused = true }
         .onExitCommand { close() }
     }

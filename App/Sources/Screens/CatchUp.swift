@@ -30,5 +30,6 @@ struct CatchUpView: View {
         }
         .frame(width: 260)
         .padding(20)
+        .popoverSurface()
     }
 }

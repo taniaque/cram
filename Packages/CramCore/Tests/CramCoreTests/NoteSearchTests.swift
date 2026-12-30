@@ -144,10 +144,10 @@ private func entry(_ text: String, day: CalendarDay = day, created: Date = creat
     let snippet = NoteSnippet.piece(
         text: "one two three four five six seven eight nine ten eleven twelve thirteen fourteen", search: "five"
     )!
-    #expect(snippet.before == "one two three four ")
+    #expect(snippet.before == "…three four ")
     #expect(snippet.hit == "five")
     #expect(snippet.after == " six seven eight nine ten eleven twelve thirteen…")
-    #expect((55...75).contains(snippet.text.count))
+    #expect((45...70).contains(snippet.text.count))
     #expect(snippet.before.first != " ")
     #expect(snippet.after.last != " ")
     #expect(NoteSnippet.piece(text: "", search: "term") == nil)

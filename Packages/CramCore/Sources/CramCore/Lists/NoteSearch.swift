@@ -17,8 +17,9 @@ public struct NoteSnippet: Equatable, Sendable {
         let characters = Array(normalised)
         let lower = normalised.distance(from: normalised.startIndex, to: hit.lowerBound)
         let upper = normalised.distance(from: normalised.startIndex, to: hit.upperBound)
-        let start = wordBoundary(in: characters, at: max(0, lower - 20), movingLeft: true)
-        let end = wordBoundary(in: characters, at: min(characters.count - 1, upper - 1 + 40), movingLeft: false)
+        // Few letters before the hit, because the row in the list is narrow and must show the hit itself.
+        let start = (max(0, lower - 14)..<lower).first { $0 == 0 || characters[$0 - 1].isWhitespace } ?? lower
+        let end = endOfWord(in: characters, at: min(characters.count - 1, upper - 1 + 40))
         let prefix = start > 0 ? "…" : ""
         let suffix = end < characters.count ? "…" : ""
         let trailing = upper <= end ? characters[upper..<end].map(String.init).joined() : ""
@@ -68,13 +69,7 @@ public struct NoteSnippet: Equatable, Sendable {
         return result
     }
 
-    private static func wordBoundary(in text: [Character], at index: Int, movingLeft: Bool) -> Int {
-        guard text.indices.contains(index) else { return movingLeft ? 0 : text.count - 1 }
-        if movingLeft {
-            var result = index
-            while result > 0, !text[result - 1].isWhitespace { result -= 1 }
-            return result
-        }
+    private static func endOfWord(in text: [Character], at index: Int) -> Int {
         var result = index
         while result < text.count - 1, !text[result + 1].isWhitespace { result += 1 }
         return result + 1
