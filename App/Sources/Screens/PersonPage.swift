@@ -6,8 +6,8 @@ struct PersonPageView: View {
     @Environment(WindowState.self) private var window
     let person: Person?
     @FocusState.Binding var focus: WindowFocus?
-    /// A way back shown above the name, as "‹ Today" when the page is shown from the Today screen.
-    var onBack: (() -> Void)? = nil
+    /// The way back to Today, when the page was opened there.
+    var onBack: (() -> Void)?
 
     var body: some View {
         GeometryReader { geometry in
@@ -37,14 +37,22 @@ struct PersonPageView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 30) {
                     if let onBack {
-                        Button("‹ Today", action: onBack)
-                            .buttonStyle(.plain)
-                            .font(.bodyText).foregroundStyle(Palette.action)
+                        Button(action: onBack) {
+                            HStack(spacing: 5) {
+                                Image(systemName: "chevron.left").font(.system(size: 12, weight: .semibold))
+                                Text("Today").font(.bodyText)
+                            }
+                            .foregroundStyle(Palette.action)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .keyboardShortcut("[", modifiers: .command)
+                        .accessibilityLabel("Back to Today")
                     }
                     PersonHeader(person: person)
                     // A calendar left open must never change the next person.
                     FollowUpLine(person: person).id(person.id)
-                    NoteBox(person: person, focus: $window.noteFocused, onLeave: { focus = .list })
+                    NoteBox(person: person, focus: $window.noteFocused, onLeave: { focus = onBack == nil ? .list : .person })
                     Brief(person: person)
                     HistoryList(person: person)
                 }

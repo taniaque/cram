@@ -64,8 +64,8 @@ struct PeopleColumnView: View {
             .frame(height: 34)
             .padding(.horizontal, 20).padding(.top, 54).padding(.bottom, 18)
             searchField(text: $model.search).padding(.horizontal, 16).padding(.bottom, 18)
-            if model.filter == .everyone || model.filter == .due {
-                HStack(spacing: 8) {
+            if !searching, model.filter == .everyone || model.filter == .due {
+                HStack(spacing: 4) {
                     filterPill("All", chosen: model.filter == .everyone) { model.filter = .everyone }
                     filterPill("Due", chosen: model.filter == .due) { model.filter = .due }
                 }
@@ -127,6 +127,11 @@ struct PeopleColumnView: View {
         .overlay(alignment: .trailing) { Rectangle().fill(Palette.line).frame(width: 1) }
         .focusSection()
         .typeToSearch(focus: $focus)
+        .onChange(of: window.focusRequest, initial: true) { _, request in
+            guard request == .search else { return }
+            focus = .search
+            window.focusRequest = nil
+        }
         .onKeyPress(.escape) {
             guard !model.search.isEmpty else { return .ignored }
             resetSearch()
@@ -141,15 +146,17 @@ struct PeopleColumnView: View {
         .onKeyPress(.return) { writeNote() }
     }
 
-    /// One of the two quiet pills under the search field in Everyone: All and Due.
+    /// "All" or "Due" under the search field of Everyone.
     private func filterPill(_ title: String, chosen: Bool, action: @escaping () -> Void) -> some View {
         Button(title, action: action)
             .buttonStyle(.plain)
             .font(.small)
-            .foregroundStyle(Palette.ink)
+            .foregroundStyle(chosen ? Palette.ink : Palette.secondary)
             .frame(height: 26)
             .padding(.horizontal, 12)
             .background(chosen ? Palette.selection : Color.clear, in: Capsule())
+            .contentShape(Capsule())
+            .accessibilityAddTraits(chosen ? .isSelected : [])
     }
 
     private func choose(_ id: Person.ID) {
@@ -240,6 +247,9 @@ struct PeopleColumnView: View {
             } else if case .group = model.filter {
                 EmptyStateView(symbol: "circle", title: "No one in this group yet",
                                message: "Drag someone here from the list, or edit them and choose this group.")
+            } else if model.filter == .due {
+                EmptyStateView(symbol: "checkmark", title: "Nobody is due",
+                               message: "Everyone with a follow-up still has time.")
             } else {
                 EmptyStateView(symbol: "calendar", title: "Nothing coming up",
                                message: "Open someone and choose when to talk next.")
@@ -340,6 +350,7 @@ struct LibraryWelcome: View {
 /// Typing in the sidebar or the list starts the search with what was typed.
 private struct TypeToSearch: ViewModifier {
     @Environment(AppModel.self) private var model
+    @Environment(WindowState.self) private var window
     @FocusState.Binding var focus: WindowFocus?
 
     func body(content: Content) -> some View {
@@ -351,7 +362,7 @@ private struct TypeToSearch: ViewModifier {
               press.modifiers.isDisjoint(with: [.command, .control, .option] as EventModifiers)
         else { return .ignored }
         model.search += press.characters
-        focus = .search
+        window.focusRequest = .search
         Task { await putCursorAtEnd() }
         return .handled
     }

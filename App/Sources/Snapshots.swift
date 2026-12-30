@@ -93,12 +93,12 @@ private enum SnapshotContent {
         let state = WindowState(keepsDrafts: false)
         let model = AppModel.sample()
         let amina = model.library.people.first(where: { $0.name == "Amina Okello" })?.id
-        model.selection = amina
         switch mode {
         case .today, .todayOpen, .todayDone, .todayPage, .caughtUp:
-            model.filter = .today
+            break
         case .person, .composing, .everyone, .everyoneDue, .search, .searchNotes, .notice:
             model.filter = .everyone
+            model.selection = amina
         case .manyLate:
             var library = SampleData.library
             let fixed = Date(timeIntervalSince1970: 1_800_000_000)

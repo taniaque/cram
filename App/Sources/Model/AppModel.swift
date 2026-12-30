@@ -31,6 +31,8 @@ final class AppModel {
             guard filter != oldValue else { return }
             openInToday = nil
             pageInToday = nil
+            // On Today nobody is selected until the keyboard or a click chooses someone.
+            if filter == .today { selection = nil }
         }
     }
     var search: String {
@@ -41,9 +43,16 @@ final class AppModel {
     }
     var selection: Person.ID?
     /// The person whose line is unfolded on the Today screen.
-    var openInToday: Person.ID?
+    var openInToday: Person.ID? {
+        didSet { if let openInToday { selection = openInToday } }
+    }
     /// The person whose whole page is shown instead of the Today screen.
-    var pageInToday: Person.ID?
+    var pageInToday: Person.ID? {
+        didSet {
+            if let pageInToday { selection = pageInToday }
+            settleToday()
+        }
+    }
     private(set) var noteResults: [NoteSearchResult] = []
     private(set) var isSearchingNotes = false
     private(set) var library: Library {
@@ -433,9 +442,19 @@ final class AppModel {
         cachedList = PeopleList(people: library.people, groups: library.groups, today: today)
         day = DayPlan(people: library.people, today: today)
         family = FamilyIndex(people: library.people)
-        // A person who left the day's talk-to list folds up; a deleted one loses their page.
-        if let open = openInToday, !day.waiting.contains(where: { $0.person.id == open }) { openInToday = nil }
-        if let page = pageInToday, library.person(page) == nil { pageInToday = nil }
+        settleToday()
+    }
+
+    /// Nobody stays open or selected on Today who is not on it any more.
+    private func settleToday() {
+        guard filter == .today else { return }
+        if let page = pageInToday {
+            if library.person(page) == nil { pageInToday = nil }
+            return
+        }
+        let waiting = Set(day.waiting.map(\.id))
+        if let open = openInToday, !waiting.contains(open) { openInToday = nil }
+        if let chosen = selection, !waiting.contains(chosen) { selection = nil }
     }
 
     private func searchChanged() {
@@ -528,14 +547,11 @@ final class AppModel {
         refreshDay()
         filter = .today
         search = ""
+        pageInToday = nil
         guard ReminderPlanner.day(named: id) != nil else { return }
-        // Select after clearing the search, so the search's earlier selection cannot replace it.
-        guard let person = ReminderPlanner.person(toShowFor: id, in: library.people) else { return }
-        selection = person
-        if day.waiting.contains(where: { $0.person.id == person }) {
-            openInToday = person
-        } else {
-            pageInToday = person
+        // After clearing the search, so the search's earlier selection cannot replace it.
+        if let person = ReminderPlanner.person(toShowFor: id, in: library.people) {
+            if day.waiting.contains(where: { $0.id == person }) { openInToday = person } else { pageInToday = person }
         }
         NSRunningApplication.current.activate(options: [])
     }

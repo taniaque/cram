@@ -4,14 +4,22 @@ import SwiftUI
 struct FollowUpLine: View {
     @Environment(AppModel.self) private var model
     let person: Person
+    /// False where the day is already told beside the person's name.
+    var showsDay = true
     @State private var pickingDate = false
 
     private var late: Bool { person.followUp.map { $0 < model.today } == true }
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 16) { due; pills }
-            VStack(alignment: .leading, spacing: 10) { due; pills }
+        Group {
+            if showsDay {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 16) { due; pills }
+                    VStack(alignment: .leading, spacing: 10) { due; pills }
+                }
+            } else {
+                pills
+            }
         }
         .popover(isPresented: $pickingDate, arrowEdge: .bottom) {
             DayCalendar(title: "Follow-up", day: person.followUp ?? model.today) {
@@ -49,6 +57,9 @@ struct FollowUpLine: View {
             pill("In a week", day: model.today.adding(days: 7))
             pill("In a month", day: model.today.adding(months: 1))
             pill("In 3 months", day: model.today.adding(months: 3))
+            if !showsDay {
+                Button("Another day") { pickingDate = true }.buttonStyle(PillButtonStyle())
+            }
         }
     }
 
@@ -92,8 +103,9 @@ struct PromiseKeepButton: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(keeping)
+        .disabled(keeping || model.isReadOnly)
         .accessibilityLabel("Mark as kept")
+        .accessibilityHint(person.promised)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: keeping)
     }
 }

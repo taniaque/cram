@@ -135,6 +135,7 @@ struct SidebarView: View {
     private func show(_ filter: PeopleFilter) {
         model.search = ""
         model.filter = filter
+        model.pageInToday = nil
         focus = .list
     }
 

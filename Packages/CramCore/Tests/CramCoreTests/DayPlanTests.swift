@@ -32,6 +32,10 @@ private func entry(_ text: String, on dayText: String, created: Date = fixed) ->
     Interaction(day: CalendarDay(dayText)!, text: text, kind: .note, created: created)
 }
 
+extension DayPlan.Hello {
+    fileprivate var reason: String { text.isEmpty ? when : "\(when): \(text)" }
+}
+
 // MARK: Waiting
 
 @Test func waitingIsLateLongestFirstThenDueTodayThenBirthdayOnlyByName() {
@@ -369,7 +373,9 @@ private func entry(_ text: String, on dayText: String, created: Date = fixed) ->
             "Person \(index)", birthday: birthday, followUp: followUp,
             promised: index % 7 == 0 ? "Something" : "", history: history))
     }
+    let start = ContinuousClock.now
     let plan = DayPlan(people: people, today: today)
+    #expect(ContinuousClock.now - start < .seconds(5))
     #expect(plan.waiting.count == 3)
     #expect(plan.week[0].people.count == 3)
     #expect(plan.birthdays.count == 500)

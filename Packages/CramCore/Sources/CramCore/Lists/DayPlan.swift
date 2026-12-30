@@ -56,13 +56,17 @@ public struct DayPlan: Sendable {
 
     public struct Hello: Identifiable, Equatable, Sendable {
         public let person: Person
-        public let reason: String
+        /// "A year ago", or "Last time, 3 Mar".
+        public let when: String
+        /// What was written then, on one line. Empty when the entry says nothing.
+        public let text: String
 
         public var id: Person.ID { person.id }
 
-        public init(person: Person, reason: String) {
+        public init(person: Person, when: String, text: String) {
             self.person = person
-            self.reason = reason
+            self.when = when
+            self.text = text
         }
     }
 
@@ -202,7 +206,7 @@ public struct DayPlan: Sendable {
             }
             // The days around this date in earlier years, so that each entry needs only one look.
             var anniversaries: [CalendarDay: (distance: Int, years: Int)] = [:]
-            for years in 1...20 {
+            for years in 1...60 {
                 let date = today.adding(months: -12 * years)
                 for offset in -3...3 { anniversaries[date.adding(days: offset)] = (abs(offset), years) }
             }
@@ -221,7 +225,7 @@ public struct DayPlan: Sendable {
             }
             for item in yearAgo {
                 let label = item.years == 1 ? "A year ago" : "\(item.years) years ago"
-                hellos.append(Hello(person: item.person, reason: "\(label): \(Self.oneLine(item.entry.text))"))
+                hellos.append(Hello(person: item.person, when: label, text: Self.oneLine(item.entry.text)))
             }
             // The silent longest, at most twenty, starting at another one each day.
             let yearAgoIDs = Set(yearAgo.map(\.person.id))
@@ -240,8 +244,8 @@ public struct DayPlan: Sendable {
                 for person in silent {
                     let last = person.history[0]
                     let when = DueText.date(last.day, today: today)
-                    let words = Self.saysNothing(last) ? "" : ": \(Self.oneLine(last.text))"
-                    hellos.append(Hello(person: person, reason: "Last time, \(when)\(words)"))
+                    let words = Self.saysNothing(last) ? "" : Self.oneLine(last.text)
+                    hellos.append(Hello(person: person, when: "Last time, \(when)", text: words))
                 }
             }
         }
@@ -365,7 +369,7 @@ public struct DayPlan: Sendable {
         if let space = flat[..<end].lastIndex(of: " ") {
             return flat[..<space] + "…"
         }
-        return String(flat[..<end]) + "…"
+        return String(flat[..<end].dropLast()) + "…"
     }
 }
 

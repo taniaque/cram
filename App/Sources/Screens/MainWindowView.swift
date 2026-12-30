@@ -57,12 +57,17 @@ struct MainWindowView: View {
             ensureSelection(selectingPlace: false)
             focus = .list
         }
-        .onChange(of: model.filter) { _, _ in ensureSelection(selectingPlace: true) }
+        .onChange(of: model.filter) { _, new in
+            if new != .everyone { beforeSearch = nil }
+            ensureSelection(selectingPlace: true)
+        }
         .onChange(of: model.search) { old, new in
             if old.isEmpty, !new.isEmpty {
-                beforeSearch = (model.filter, model.selection)
-                // A search that begins on Today continues in Everyone, so the list and page appear.
-                if model.filter == .today { model.filter = .everyone }
+                if model.filter == .today {
+                    searchFromToday()
+                } else if beforeSearch?.filter != .today {
+                    beforeSearch = (model.filter, model.selection)
+                }
             }
             if new.isEmpty { endSearch() } else { ensureSelection(selectingPlace: true) }
         }
@@ -76,12 +81,22 @@ struct MainWindowView: View {
         .onReceive(NotificationCenter.default.publisher(for: .cramWillQuit)) { _ in dropDrafts() }
         .onChange(of: window.focusRequest) { _, request in
             guard let request else { return }
+            // The list takes this one itself: on Today its search field is not there yet.
+            if request == .search { return searchFromToday() }
             focus = request
             window.focusRequest = nil
         }
     }
 
+    /// Today has no list, so a search that begins there goes on in Everyone.
+    private func searchFromToday() {
+        guard model.filter == .today else { return }
+        beforeSearch = (.today, nil)
+        model.filter = .everyone
+    }
+
     private func ensureSelection(selectingPlace: Bool) {
+        if model.filter == .today { return }
         let people = model.list.sections(model.filter, search: model.search).flatMap(\.people)
             + model.noteResults.map(\.person)
         if let id = model.selection, people.contains(where: { $0.id == id }) { return }
@@ -100,7 +115,7 @@ struct MainWindowView: View {
             ensureSelection(selectingPlace: false)
             return
         }
-        if before.filter == .today, model.filter == .everyone {
+        if before.filter == .today {
             model.filter = .today
         } else if before.filter == model.filter {
             model.selection = before.selection

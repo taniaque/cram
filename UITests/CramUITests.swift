@@ -31,43 +31,54 @@ final class CramUITests: XCTestCase {
         see(row("Amina Okello"))
         gone(row("Mei Tanaka"))
 
-        app.typeKey(.return, modifierFlags: [])
-        selected(row("Amina Okello"))
-
+        // Nobody was chosen, so Today is back.
         app.typeKey(.escape, modifierFlags: [])
-        value(search, "")
-        // Nobody was chosen in the search, so Today is back.
         title("Wednesday 30 December")
         see(row("Mei Tanaka"))
+
+        app.typeKey("b", modifierFlags: [])
+        app.typeKey("a", modifierFlags: [])
+        value(search, "ba")
+        app.typeKey(.return, modifierFlags: [])
+        selected(row("Amina Okello"))
+        app.typeKey(.downArrow, modifierFlags: [])
+        selected(row("Rafael Costa"))
+        app.typeKey(.escape, modifierFlags: [])
+        value(search, "")
+        title("Everyone")
+        selected(row("Rafael Costa"))
+    }
+
+    func testFindSomeoneFromToday() {
+        app.typeKey("f", modifierFlags: .command)
+        title("Everyone")
+        app.typeText("mei")
+        value(search, "mei")
+        app.typeKey(.escape, modifierFlags: [])
+        title("Wednesday 30 December")
     }
 
     func testANoteSavedOnTodayMovesThePersonToDoneToday() {
         value(sidebar("Today"), "3 people")
         row("Amina Okello").click()
         see(note)
-        note.click()
         app.typeText(coffee)
         value(note, coffee)
         see("Follow up on Wednesday 13 January")
 
         app.typeKey(.return, modifierFlags: .command)
         // She is gone from "Talk to" and stands under "Done today".
-        let done = element("Done today")
-        see(done)
-        XCTAssertGreaterThan(row("Amina Okello").frame.minY, done.frame.maxY,
-                             "Amina stands under Done today, not in Talk to")
         value(sidebar("Today"), "2 people")
-
+        see(done("Amina Okello"))
         app.typeKey("z", modifierFlags: .command)
         value(sidebar("Today"), "3 people")
-        gone(element("Done today"))
+        gone(done("Amina Okello"))
         see(row("Amina Okello"))
     }
 
     func testAnIgnoredDateIsNotUsed() {
         row("Amina Okello").click()
         see(note)
-        note.click()
         app.typeText(coffee)
         element("Ignore this date").click()
         see("No follow-up from this note")
@@ -83,6 +94,8 @@ final class CramUITests: XCTestCase {
 
     func testGotInTouchAndUndoInTheNotice() {
         value(sidebar("Today"), "3 people")
+        app.typeKey(.downArrow, modifierFlags: [])
+        selected(row("Amina Okello"))
         app.typeKey("d", modifierFlags: .command)
         value(sidebar("Today"), "2 people")
         see("Saved. Next follow-up 30 Jan")
@@ -175,11 +188,19 @@ final class CramUITests: XCTestCase {
         }
         // On Today the arrow keys walk "Talk to"; ⌘Return opens the page inside Today.
         app.typeKey(.downArrow, modifierFlags: [])
+        selected(row("Amina Okello"))
+        app.typeKey(.downArrow, modifierFlags: [])
         selected(row("Jonas Lindqvist"))
         app.typeKey(.return, modifierFlags: .command)
-        see("‹ Today")
+        see("Back to Today")
         app.typeKey(.escape, modifierFlags: [])
         selected(row("Jonas Lindqvist"))
+        app.typeKey(.return, modifierFlags: [])
+        app.typeText("Hello")
+        value(note, "Hello")
+        app.typeKey(.escape, modifierFlags: [])
+        app.typeKey(.escape, modifierFlags: [])
+        gone(note)
         app.typeKey(.leftArrow, modifierFlags: [])
         app.typeKey(.downArrow, modifierFlags: [])
         title("Upcoming")
@@ -322,6 +343,11 @@ final class CramUITests: XCTestCase {
     /// A person in the list. Its words are the name, the organisation and when to talk next.
     private func row(_ name: String) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", name, name + ", ")).firstMatch
+    }
+
+    /// A line under "Done today": the name, what was written and the next day.
+    private func done(_ name: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS ', Next '", name + ", ")).firstMatch
     }
 
     /// The history is drawn once it comes near the screen, and the screen of the build Mac is small.
