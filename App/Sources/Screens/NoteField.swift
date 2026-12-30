@@ -39,7 +39,6 @@ private struct GrowingTextView: NSViewRepresentable {
     var ignoredPhrase: String?
     var onEscape: () -> Void
     @Environment(AppModel.self) private var model
-    @Environment(WindowState.self) private var window
 
     func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
 
@@ -70,7 +69,6 @@ private struct GrowingTextView: NSViewRepresentable {
         editor.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
         editor.onFocusChange = { [weak coordinator = context.coordinator] focused in
             coordinator?.parent.isFocused = focused
-            coordinator?.parent.window.focusedNote = focused ? coordinator?.parent.undoKey : nil
         }
         editor.onEscape = { [weak coordinator = context.coordinator] in coordinator?.parent.onEscape() }
 
@@ -164,23 +162,9 @@ private final class FocusReportingTextView: NSTextView {
     /// Escape in a text view would offer to complete the word; here it leaves the note.
     override func cancelOperation(_ sender: Any?) { onEscape?() }
 
-#if os(macOS)
-    override func insertTab(_ sender: Any?) {
-        if NSApp.currentEvent?.modifierFlags.contains(.option) == true {
-            super.insertTab(sender)
-        } else {
-            window?.selectNextKeyView(sender)
-        }
-    }
-
-    override func insertBacktab(_ sender: Any?) {
-        if NSApp.currentEvent?.modifierFlags.contains(.option) == true {
-            super.insertBacktab(sender)
-        } else {
-            window?.selectPreviousKeyView(sender)
-        }
-    }
-#endif
+    /// Tab goes on to the next control, as in any other field; Option-Tab still writes one.
+    override func insertTab(_ sender: Any?) { window?.selectNextKeyView(sender) }
+    override func insertBacktab(_ sender: Any?) { window?.selectPreviousKeyView(sender) }
 
     override func becomeFirstResponder() -> Bool {
         guard super.becomeFirstResponder() else { return false }

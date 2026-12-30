@@ -362,7 +362,7 @@ struct PersonEditor: View {
         draft.phones = cleanValues(phoneRows.map(\.text))
         draft.tags = cleanedTags(draft.tags)
         addTag()
-        guard isNew || model.library.person(draft.id) != nil else { dismiss(); return }
+        // Only what this sheet edits, so a note saved meanwhile stays.
         var record = isNew ? draft : model.library.person(draft.id) ?? draft
         record.name = draft.name
         record.role = draft.role

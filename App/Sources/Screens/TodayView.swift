@@ -1,4 +1,3 @@
-import AppKit
 import CramCore
 import SwiftUI
 
@@ -17,9 +16,6 @@ struct TodayView: View {
     @State private var lastLine: String?
 
     private var day: DayPlan { model.day }
-    private var partTransition: AnyTransition {
-        reduceMotion ? .opacity : .opacity.animation(.easeOut(duration: 0.3).delay(0.25))
-    }
 
     var body: some View {
         if let id = model.pageInToday, let person = model.library.person(id) {
@@ -44,10 +40,10 @@ struct TodayView: View {
                     } else {
                         sentence
                         WeekStrip(openPage: { openPage($0) })
-                        talkTo.transition(partTransition)
-                        hello.transition(partTransition)
-                        birthdays.transition(partTransition)
-                        inTouchToday.transition(partTransition)
+                        talkTo
+                        hello
+                        birthdays
+                        inTouchToday
                     }
                 }
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.3).delay(0.25),
@@ -79,14 +75,10 @@ struct TodayView: View {
             .onChange(of: model.selection) { _, id in
                 if let id { proxy.scrollTo(waitingLine(id), anchor: nil) }
             }
-            .onChange(of: model.leftWaiting) {
-                guard let left = model.leftWaiting, left.wasOpen, window.focusedNote == left.id else { return }
-                guard focus == .list || focus == .person else { return }
-#if os(macOS)
-                guard NSApp.isActive else { return }
-#endif
+            .onChange(of: model.openInToday) { _, id in
+                // The open line can leave while the cursor stands in its note.
+                guard id == nil, window.noteFocused else { return }
                 window.noteFocused = false
-                window.focusedNote = nil
                 focus = .list
             }
             .onAppear {
@@ -106,14 +98,10 @@ struct TodayView: View {
     private func move(by step: Int) {
         let ids = shownWaiting.map(\.id)
         guard focus == .list, !ids.isEmpty else { return }
-        let left = model.takeLeftWaiting()
         if let current = model.selection.flatMap({ ids.firstIndex(of: $0) }) {
             model.selection = ids[max(0, min(ids.count - 1, current + step))]
-            return
-        }
-        if let left {
-            let index = step > 0 ? left.index : left.index - 1
-            model.selection = ids[max(0, min(ids.count - 1, index))]
+        } else if let place = model.placeInToday {
+            model.selection = ids[max(0, min(ids.count - 1, step > 0 ? place : place - 1))]
         } else {
             model.selection = step > 0 ? ids.first : ids.last
         }
@@ -128,12 +116,10 @@ struct TodayView: View {
     private func unfold(_ id: Person.ID) {
         withAnimation(folding) { model.openInToday = id }
         window.noteFocused = true
-        window.focusedNote = id
     }
 
     private func fold() {
         window.noteFocused = false
-        window.focusedNote = nil
         withAnimation(folding) { model.openInToday = nil }
     }
 
@@ -141,7 +127,6 @@ struct TodayView: View {
 
     private func openPage(_ id: Person.ID, from line: String? = nil) {
         window.noteFocused = false
-        window.focusedNote = nil
         lastLine = line
         model.pageInToday = id
     }
@@ -379,7 +364,6 @@ private struct PersonName: View {
 private struct WaitingLine: View {
     @Environment(AppModel.self) private var model
     @Environment(WindowState.self) private var window
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let waiting: DayPlan.Waiting
     let last: Bool
     let toggle: () -> Void
@@ -408,7 +392,7 @@ private struct WaitingLine: View {
         .overlay(alignment: .bottom) {
             if !last { Rectangle().fill(Palette.line).frame(height: 1) }
         }
-        .transition(reduceMotion ? .opacity : .opacity.animation(.easeOut(duration: 0.3).delay(0.25)))
+        .transition(.opacity)
     }
 
     private var summary: some View {
@@ -516,7 +500,10 @@ private struct GotInTouchButton: View {
     private func touch() {
         guard !touched else { return }
         touched = true
-        // The filled pill draws before the line leaves.
-        Task { [model, id = person.id] in model.gotInTouch(id) }
+        // Two frames, so that the filled pill is drawn before its line begins to leave.
+        Task { [model, id = person.id] in
+            try? await Task.sleep(for: .milliseconds(30))
+            model.gotInTouch(id)
+        }
     }
 }

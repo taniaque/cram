@@ -45,6 +45,8 @@ struct PersonCard: View {
                     Text("You promised").font(.small).foregroundStyle(Palette.secondary)
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text(person.promised).font(.bodyText).foregroundStyle(Palette.ink)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         PromiseKeepButton(person: person)
                     }
                 }

@@ -4,7 +4,6 @@ import SwiftUI
 @main
 struct CramApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-    @Environment(\.openWindow) private var openWindow
     @State private var window = WindowState(keepsDrafts: !CommandLine.arguments.contains("--sample"))
 
     var body: some Scene {
@@ -19,16 +18,6 @@ struct CramApp: App {
                 // The columns reach up beside the window buttons; there is no separate title bar.
                 .ignoresSafeArea(.container, edges: .top)
                 .task {
-                    appDelegate.model.openWindow = {
-#if os(macOS)
-                        openWindow(id: "main")
-#else
-                        for window in NSApp.windows where window.canBecomeMain {
-                            window.makeKeyAndOrderFront(nil)
-                        }
-#endif
-                        NSApp.activate()
-                    }
                     keepWindowOnScreen()
                     await Snapshots.takeIfRequested()
                 }

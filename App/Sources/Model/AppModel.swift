@@ -10,13 +10,6 @@ struct AppAlert: Identifiable {
     var message: String
 }
 
-/// A Today line that left, so the keyboard can continue from its old position.
-struct LeftWaiting: Equatable {
-    let id: Person.ID
-    let index: Int
-    let wasOpen: Bool
-}
-
 /// The words a change leaves behind. A fresh identity each time, so the same words again still show.
 struct Notice: Identifiable, Equatable {
     let id = UUID()
@@ -36,7 +29,7 @@ final class AppModel {
     var filter: PeopleFilter {
         didSet {
             guard filter != oldValue else { return }
-            leftWaiting = nil
+            placeInToday = nil
             openInToday = nil
             pageInToday = nil
             // On Today nobody is selected until the keyboard or a click chooses someone.
@@ -50,26 +43,18 @@ final class AppModel {
         }
     }
     var selection: Person.ID? {
-        didSet { if selection != nil { leftWaiting = nil } }
+        didSet { if selection != nil { placeInToday = nil } }
     }
-    /// The Today line that left, with its old position, until the keyboard chooses another.
-    private(set) var leftWaiting: LeftWaiting?
+    /// Where the chosen line of Today stood before it left, so the arrows go on from there.
+    private(set) var placeInToday: Int?
     /// The person whose line is unfolded on the Today screen.
     var openInToday: Person.ID? {
-        didSet {
-            if let openInToday {
-                leftWaiting = nil
-                selection = openInToday
-            }
-        }
+        didSet { if let openInToday { selection = openInToday } }
     }
     /// The person whose whole page is shown instead of the Today screen.
     var pageInToday: Person.ID? {
         didSet {
-            if let pageInToday {
-                leftWaiting = nil
-                selection = pageInToday
-            }
+            if let pageInToday { selection = pageInToday }
             settleToday()
         }
     }
@@ -147,6 +132,9 @@ final class AppModel {
     private let todayProvider: () -> CalendarDay
     @ObservationIgnored
     private let defaults: UserDefaults?
+    /// Opens the main window again after it was closed.
+    @ObservationIgnored
+    var showWindow: (() -> Void)?
     @ObservationIgnored
     private var saver: LibrarySaver?
     @ObservationIgnored
@@ -163,9 +151,6 @@ final class AppModel {
     private var wakeObserver: (any NSObjectProtocol)?
     @ObservationIgnored
     private var timeObservers: [any NSObjectProtocol] = []
-    /// Set by the app scene, which can recreate a main window that was closed.
-    @ObservationIgnored
-    var openWindow: (() -> Void)?
 
     init(library: Library, saver: LibrarySaver?, today: @escaping () -> CalendarDay, defaults: UserDefaults? = nil) {
         let currentDay = today()
@@ -179,7 +164,6 @@ final class AppModel {
         self.filter = .today
         self.search = ""
         self.selection = nil
-        self.leftWaiting = nil
         self.notice = nil
         self.alert = nil
         self.today = currentDay
@@ -474,29 +458,18 @@ final class AppModel {
     }
 
     /// Nobody stays open or selected on Today who is not on it any more.
-    private func settleToday(before previous: [Person.ID]? = nil) {
+    private func settleToday(before previous: [Person.ID] = []) {
         guard filter == .today else { return }
         if let page = pageInToday {
             if library.person(page) == nil { pageInToday = nil }
             return
         }
-        let old = previous ?? day.waiting.map(\.id)
         let waiting = Set(day.waiting.map(\.id))
-        if let open = openInToday, !waiting.contains(open) {
-            leftWaiting = LeftWaiting(id: open, index: old.firstIndex(of: open) ?? 0, wasOpen: true)
-            openInToday = nil
-        }
+        if let open = openInToday, !waiting.contains(open) { openInToday = nil }
         if let chosen = selection, !waiting.contains(chosen) {
-            if leftWaiting == nil {
-                leftWaiting = LeftWaiting(id: chosen, index: old.firstIndex(of: chosen) ?? 0, wasOpen: false)
-            }
             selection = nil
+            placeInToday = previous.firstIndex(of: chosen)
         }
-    }
-
-    func takeLeftWaiting() -> LeftWaiting? {
-        defer { leftWaiting = nil }
-        return leftWaiting
     }
 
     private func searchChanged() {
@@ -560,12 +533,7 @@ final class AppModel {
         for name in [Notification.Name.NSSystemTimeZoneDidChange,
                      Notification.Name(rawValue: "NSSystemClockDidChange")] {
             timeObservers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                Task { @MainActor in
-#if os(macOS)
-                    TimeZone.resetSystemTimeZone()
-#endif
-                    self?.refreshDay()
-                }
+                Task { @MainActor in self?.refreshDay() }
             })
         }
     }
@@ -581,6 +549,7 @@ final class AppModel {
     }
 
     private func refreshDay() {
+        NSTimeZone.resetSystemTimeZone()
         let current = todayProvider()
         let dayChanged = current != today
         if dayChanged { today = current }
@@ -591,9 +560,6 @@ final class AppModel {
     }
 
     func applicationDidBecomeActive() {
-#if os(macOS)
-        TimeZone.resetSystemTimeZone()
-#endif
         refreshDay()
         Task { [weak self] in
             guard let self, await self.reminderService?.refreshPermission() == true else { return }
@@ -611,8 +577,8 @@ final class AppModel {
         if let person = ReminderPlanner.person(toShowFor: id, in: library.people) {
             if day.waiting.contains(where: { $0.id == person }) { openInToday = person } else { pageInToday = person }
         }
-        openWindow?()
-        NSApp.activate()
+        showWindow?()
+        NSRunningApplication.current.activate(options: [])
     }
 
     private func remindersPermissionChanged(_ status: UNAuthorizationStatus) {

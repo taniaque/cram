@@ -11,6 +11,7 @@ struct MainWindowView: View {
     @Environment(AppModel.self) private var model
     @Environment(WindowState.self) private var window
     @Environment(\.undoManager) private var undoManager
+    @Environment(\.openWindow) private var openWindow
     @FocusState private var focus: WindowFocus?
 
     private var person: Person? {
@@ -52,15 +53,13 @@ struct MainWindowView: View {
         }
         .onAppear {
             if let undoManager { model.undoManager = undoManager }
+            model.showWindow = { openWindow(id: "main") }
             dropDrafts()
             ensureSelection(selectingPlace: false)
             focus = .list
         }
         .onChange(of: model.filter) { _, new in
-            if new != .everyone {
-                window.beforeSearch = nil
-                window.picked = nil
-            }
+            if new != .everyone { window.beforeSearch = nil }
             ensureSelection(selectingPlace: true)
         }
         .onChange(of: model.search) { old, new in
@@ -90,17 +89,12 @@ struct MainWindowView: View {
                 return .ignored
             }
             endSearch()
-            focus = .list
             return .handled
         }
         .onChange(of: window.focusRequest) { _, request in
             guard let request else { return }
             // The list takes this one itself: on Today its search field is not there yet.
-            if request == .search {
-                searchFromToday()
-                window.focusRequest = nil
-                return
-            }
+            if request == .search { return searchFromToday() }
             focus = request
             window.focusRequest = nil
         }
@@ -108,14 +102,10 @@ struct MainWindowView: View {
 
     /// Today has no list, so a search that begins there goes on in Everyone.
     private func searchFromToday() {
-        guard model.filter == .today else {
-            focus = .search
-            return
-        }
+        guard model.filter == .today else { return }
         window.beforeSearch = WindowState.SearchMemory(filter: .today, selection: nil)
         window.picked = model.selection
         model.filter = .everyone
-        focus = .search
     }
 
     private func ensureSelection(selectingPlace: Bool) {

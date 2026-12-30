@@ -43,8 +43,6 @@ final class WindowState {
     /// Whether the cursor stands in the note. The note is an AppKit text view, which SwiftUI's own
     /// focus does not know, so asking SwiftUI to focus it would leave the cursor nowhere.
     var noteFocused = false
-    /// The person whose note has the AppKit cursor, so removing another line cannot take its focus.
-    var focusedNote: Person.ID?
     /// Whose card a picture of the app shows. Only `Snapshots` sets it.
     var cardInSnapshot: Person.ID?
     struct Draft: Codable {
@@ -184,7 +182,6 @@ struct ScreenCommands: Commands {
             Button("Write a note") {
                 if model.filter == .today, model.pageInToday == nil { model.openInToday = model.selection }
                 window.noteFocused = true
-                window.focusedNote = model.selection
             }
                 .keyboardShortcut("l", modifiers: .command)
                 .disabled(model.selection == nil || sheetOpen)

@@ -167,7 +167,6 @@ struct PeopleColumnView: View {
         guard focus == .list, let id = model.selection else { return .ignored }
         choose(id)
         window.noteFocused = true
-        window.focusedNote = id
         return .handled
     }
 
@@ -248,7 +247,7 @@ struct PeopleColumnView: View {
                 EmptyStateView(symbol: "circle", title: "No one in this group yet",
                                message: "Drag someone here from the list, or edit them and choose this group.")
             } else if model.filter == .due {
-                EmptyStateView(symbol: "calendar", title: "Nobody planned",
+                EmptyStateView(symbol: "calendar", title: "Nobody for today",
                                message: "Open someone to choose when to talk next.")
             } else {
                 EmptyStateView(symbol: "calendar", title: "Nothing coming up",

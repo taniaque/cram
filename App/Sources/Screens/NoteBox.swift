@@ -77,7 +77,6 @@ struct NoteBox: View {
 
     private func leave() {
         focus = false
-        if window.focusedNote == person.id { window.focusedNote = nil }
         onLeave()
     }
 }
