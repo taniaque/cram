@@ -15,10 +15,15 @@ struct QuickLog: View {
     @State private var showingDiscard = false
     @State private var noteFocused = false
     @FocusState private var focused: Field?
+    private let close: (() -> Void)?
 
     private enum Field: Hashable { case person }
 
-    init() {}
+    init(close: (() -> Void)? = nil) { self.close = close }
+
+    private func finish() {
+        if let close { close() } else { dismiss() }
+    }
 
     private var selected: Person? {
         if let newPerson { return newPerson }
@@ -123,7 +128,7 @@ struct QuickLog: View {
         }
         .onExitCommand { requestCancel() }
         .confirmationDialog("Discard this note?", isPresented: $showingDiscard, titleVisibility: .visible) {
-            Button("Discard note", role: .destructive) { dismiss() }
+            Button("Discard note", role: .destructive) { finish() }
             Button("Keep editing", role: .cancel) {}
         } message: {
             Text("Your note has not been saved.")
@@ -132,7 +137,7 @@ struct QuickLog: View {
 
     private func requestCancel() {
         if noteEmpty && (savedMessage != nil || trimmedQuery.isEmpty) {
-            dismiss()
+            finish()
         } else {
             showingDiscard = true
         }
@@ -260,7 +265,7 @@ struct QuickLog: View {
         Task {
             try? await Task.sleep(for: .milliseconds(900))
             if noteEmpty {
-                dismiss()
+                finish()
             } else {
                 // The owner has started another note; stay open so it is not lost.
                 saving = false

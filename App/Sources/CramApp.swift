@@ -11,6 +11,9 @@ struct CramApp: App {
             MainWindowView()
                 .environment(appDelegate.model)
                 .environment(window)
+                .onAppear {
+                    appDelegate.openMainWindow = { openWindow(id: "main") }
+                }
                 .frame(minWidth: 960, minHeight: 600)
                 .task { await Snapshots.takeIfRequested() }
         }
@@ -31,6 +34,20 @@ struct CramApp: App {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = AppModel.live()
+    private let quickLogPanel = QuickLogPanel(model: model)
+    var openMainWindow: (() -> Void)?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        GlobalShortcut.shared.showPanel = { [weak self] in self?.quickLogPanel.show() }
+        GlobalShortcut.shared.register()
+    }
+
+    func applicationShouldTerminateWhenLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        openMainWindow?()
+        return true
+    }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         // Whatever is still being typed joins the last save.
