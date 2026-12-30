@@ -273,7 +273,7 @@ final class AppModel {
 
     func restore(_ backup: Backup) {
         guard !isReadOnly else { refuseChange(); return }
-        guard change(.restoreBackup, { $0.restore(backup) }) else { return }
+        guard change(.restoreBackup, { $0.restore(backup, now: Date()) }) else { return }
         say(.restoreBackup)
     }
 
@@ -291,10 +291,14 @@ final class AppModel {
 
     @discardableResult
     private func change(_ action: Change, _ mutation: (inout Library) -> Void) -> Bool {
-        var updated = library
+        let before = library
+        var updated = before
         mutation(&updated)
-        guard updated != library else { return false }
-        apply(updated, action: action)
+        guard updated != before else { return false }
+        let changes = updated.takeChanges()
+        library = updated
+        enqueueSave(changes)
+        remember(action, before: before)
         return true
     }
 

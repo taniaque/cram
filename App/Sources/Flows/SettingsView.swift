@@ -65,7 +65,7 @@ struct SettingsView: View {
                             Button("Restore a backup") { restore() }
                                 .buttonStyle(PillButtonStyle())
                                 .disabled(busy)
-                            Text("Adds people and groups from a backup. If the same record is in both places, the newer one wins. Nothing is removed.")
+                            Text("People and groups from the backup are added, and anyone you deleted since then comes back. Where someone is in both, the newer version stays.")
                                 .font(.small)
                                 .foregroundStyle(Palette.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -110,7 +110,7 @@ struct SettingsView: View {
             }
             Button("Cancel", role: .cancel) { restoreBackup = nil }
         } message: {
-            Text("People and groups will be added to Cram. Where the same record is already here, the newer copy wins. Nothing will be removed.")
+            Text("People and groups from the backup are added, and anyone you deleted since then comes back. Where someone is in both, the newer version stays.")
         }
     }
 
@@ -145,8 +145,10 @@ struct SettingsView: View {
                 }.value
                 restoreBackup = backup
                 showingRestore = true
+            } catch let error as BackupError {
+                model.alert = AppAlert(title: "The backup could not be read", message: error.localizedDescription)
             } catch {
-                model.alert = AppAlert(title: "The backup could not be read", message: "Choose a Cram backup file ending in .crambackup. Your library has not changed.")
+                model.alert = AppAlert(title: "The backup could not be read", message: "The file could not be read. Choose a Cram backup file ending in .crambackup. Your library has not changed.")
             }
         }
     }

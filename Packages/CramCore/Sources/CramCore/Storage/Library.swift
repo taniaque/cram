@@ -77,6 +77,21 @@ public struct Library: Sendable, Equatable {
         changedGroups.insert(scrubbed.id)
     }
 
+    // A restore has already chosen the dates, including the moment a deleted record returns.
+    mutating func putRestored(_ person: Person) {
+        let scrubbed = Self.scrubbed(person)
+        guard peopleByID[scrubbed.id] != scrubbed else { return }
+        peopleByID[scrubbed.id] = scrubbed
+        changedPeople.insert(scrubbed.id)
+    }
+
+    mutating func putRestored(_ group: PersonGroup) {
+        let scrubbed = Self.scrubbed(group)
+        guard groupsByID[scrubbed.id] != scrubbed else { return }
+        groupsByID[scrubbed.id] = scrubbed
+        changedGroups.insert(scrubbed.id)
+    }
+
     public mutating func deletePerson(_ id: Person.ID, now: Date) {
         guard let person = peopleByID[id], person.deleted == nil else { return }
         let tombstone = Person(
