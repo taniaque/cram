@@ -153,7 +153,7 @@ private func day(_ text: String) -> CalendarDay { CalendarDay(text)! }
         // The earliest word decides.
         ("Call, then lunch", .call),
         ("Lunch, then called", .meal),
-        ("Met for coffee, then emailed", .meeting),
+        ("Met for coffee, then emailed", .meal),
         ("Email about the dinner plans", .email),
         ("Dinner and a call", .meal),
         ("Workshop, then a quick call", .meeting),
@@ -162,6 +162,185 @@ private func day(_ text: String) -> CalendarDay { CalendarDay(text)! }
         ("Lunch. Follow up in 2 weeks", .meal),
         ("Sent notes. Ping in 3 days", .note),
         ("Met. Check back next month", .meeting),
+    ]
+    for (text, expected) in cases {
+        #expect(KindDetector.detect(text) == expected, "\"\(text)\"")
+    }
+}
+
+// The way a busy person really types: short weekday names, dates without "on",
+// short units, and the month markers. Half of these are traps that must not set a date.
+@Test func theWayABusyPersonTypesSetsTheDayTheyMean() {
+    let cases: [(String, String?)] = [
+        // Weekdays without "on", long and short.
+        ("follow up Monday", "2027-01-04"),
+        ("ping Fri", "2027-01-01"),
+        ("remind me tues", "2027-01-05"),
+        ("check in thur", "2026-12-31"),
+        ("follow up sat", "2027-01-02"),
+        ("ping sun", "2027-01-03"),
+        ("follow up mon", "2027-01-04"),
+        ("PING WED", "2027-01-06"),
+        // Dates without "on".
+        ("follow up 14 March", "2027-03-14"),
+        ("remind me 3 Feb", "2027-02-03"),
+        // Fortnight and the week after next.
+        ("the week after next", "2027-01-13"),
+        ("follow up the week after next", "2027-01-13"),
+        ("in a fortnight", "2027-01-13"),
+        ("ping in a fortnight", "2027-01-13"),
+        // End, start, early and mid of a month or the year.
+        ("follow up end of the month", "2026-12-31"),
+        ("follow up end of next month", "2027-01-31"),
+        ("follow up end of March", "2027-03-31"),
+        ("follow up end of the year", "2026-12-31"),
+        ("remind me end of December", "2026-12-31"),
+        ("follow up start of March", "2027-03-01"),
+        ("follow up early March", "2027-03-01"),
+        ("follow up beginning of next month", "2027-01-01"),
+        ("follow up start of next month", "2027-01-01"),
+        ("follow up mid March", "2027-03-15"),
+        ("follow up mid-March", "2027-03-15"),
+        ("follow up middle of March", "2027-03-15"),
+        // "in" phrases: couples, fews, half a year.
+        ("in a couple of weeks", "2027-01-13"),
+        ("follow up in a couple of weeks", "2027-01-13"),
+        ("in couple of days", "2027-01-01"),
+        ("in a few weeks", "2027-01-20"),
+        ("follow up in a few months", "2027-03-30"),
+        ("in half a year", "2027-06-30"),
+        ("follow up in half a year", "2027-06-30"),
+        // Short units, with and without a space.
+        ("in 2 wks", "2027-01-13"),
+        ("in 2wks", "2027-01-13"),
+        ("follow up in 3 mths", "2027-03-30"),
+        ("in 10d", "2027-01-09"),
+        ("follow up in 2w", "2027-01-13"),
+        ("in 6m", "2027-06-30"),
+        ("follow up in 1y", "2027-12-30"),
+        // Trailing "time" and "from now", and a range.
+        ("in 2 weeks' time", "2027-01-13"),
+        ("in 2 weeks time", "2027-01-13"),
+        ("follow up in 2 weeks' time", "2027-01-13"),
+        ("follow up 2 weeks from now", "2027-01-13"),
+        ("in 2-3 weeks", "2027-01-13"),
+        // New cues.
+        ("circle back in 2 weeks", "2027-01-13"),
+        ("touch base tomorrow", "2026-12-31"),
+        ("reconnect next week", "2027-01-06"),
+        ("chase in 3 days", "2027-01-02"),
+        ("nudge on Friday", "2027-01-01"),
+        ("f/u tomorrow", "2026-12-31"),
+        ("fu next month", "2027-01-30"),
+        // Traps: no date was meant.
+        ("follow up today", nil),
+        ("remind me today", nil),
+        ("follow up in spring", nil),
+        ("follow up in autumn", nil),
+        ("follow up in winter", nil),
+        ("follow up after Christmas", nil),
+        ("follow up soon", nil),
+        ("follow up sometime", nil),
+        ("follow up sometime in March", nil),
+        ("raised in 6m tranches", nil),
+        ("the round closed in 6m tranches", nil),
+        ("chase the 6m tranches", nil),
+        ("follow up in 2 seconds", nil),
+        ("in a second", nil),
+        ("follow up in 2 min", nil),
+        ("in 2 secs", nil),
+        ("I may call her", nil),
+        ("we march in the parade", nil),
+        ("remind me in march", nil),
+        ("the sun is out", nil),
+        ("sunshine", nil),
+        ("I sat down with Amina", nil),
+        ("follow up in may", nil),
+        ("second thoughts about the venue", nil),
+        ("follow up on the 2nd", nil),
+        ("end of the month", nil),
+        ("follow up end of the road", nil),
+        ("follow up mid air", nil),
+        ("follow up next fortnight", nil),
+        ("follow up the week after", nil),
+        ("ping in 0w", nil),
+        ("follow up in 1000d", nil),
+        ("follow up thursdayish", nil),
+    ]
+    for (text, expected) in cases {
+        let match = FollowUpParser.parse(text, today: today)
+        if let expected {
+            #expect(match?.day == day(expected), "\"\(text)\"")
+        } else {
+            #expect(match == nil, "\"\(text)\"")
+        }
+    }
+}
+
+// Month markers when the obvious day has already passed: the next one is meant.
+@Test func monthMarkersRollOverToTheNextOccurrence() {
+    #expect(FollowUpParser.parse("follow up end of the month", today: day("2026-12-31"))?.day == day("2027-01-31"))
+    #expect(FollowUpParser.parse("follow up end of the year", today: day("2026-12-31"))?.day == day("2027-12-31"))
+    #expect(FollowUpParser.parse("follow up end of March", today: day("2027-03-31"))?.day == day("2028-03-31"))
+    #expect(FollowUpParser.parse("follow up start of March", today: day("2027-03-01"))?.day == day("2028-03-01"))
+    #expect(FollowUpParser.parse("follow up mid March", today: day("2027-03-15"))?.day == day("2028-03-15"))
+    #expect(FollowUpParser.parse("follow up end of February", today: day("2027-02-28"))?.day == day("2028-02-29"))
+}
+
+// What the owner would call the event, with the words an owner actually uses.
+@Test func theOwnerNamesTheEvent() {
+    let cases: [(String, InteractionKind)] = [
+        // A meal word after met, meeting or saw wins in the same clause.
+        ("Met Amina for lunch", .meal),
+        ("Meeting over coffee", .meal),
+        ("Saw Jonas for a drink", .meal),
+        ("Met for supper", .meal),
+        ("Supper at hers", .meal),
+        ("Wine on Friday", .meal),
+        ("Breakfast meeting at 8am", .meal),
+        ("Aperitif with the board", .meal),
+        // A second clause after a comma and "then" keeps it a meeting.
+        ("Met at the conference, then coffee with Mei", .meeting),
+        ("Saw the demo at the pitch", .meeting),
+        ("Met Jonas at the event", .meeting),
+        // New call words.
+        ("Caught up by phone with Amina", .call),
+        ("FaceTime with Jonas", .call),
+        ("Teams call at 3pm", .call),
+        ("Google Meet with the team", .call),
+        ("WhatsApp call with Mei", .call),
+        ("Zoom pitch with the investors", .call),
+        // New email words.
+        ("Replied to her last email", .email),
+        ("Forwarded the deck to Mei", .email),
+        // New meeting words, unless a call word comes first.
+        ("Pitch with the investors", .meeting),
+        ("Panel at the expo", .meeting),
+        ("Gallery event on Thursday", .meeting),
+        ("Demo for the client", .meeting),
+        // Traps: not these words inside longer ones.
+        ("Messaged Amina about the contract", .note),
+        ("Texted Jonas the figures", .note),
+        ("DM'd Mei", .note),
+        ("We must prevent delays", .note),
+        ("A demographic shift", .note),
+        ("He pitched the fork", .note),
+        ("Wined and dined them", .note),
+        ("Sunshine on the terrace", .note),
+        ("Second thoughts", .note),
+        ("Seconded the proposal", .note),
+        ("I sat down with Amina", .note),
+        ("The team retreat", .note),
+        ("Events planned for June", .note),
+        ("Interviewed for the role", .note),
+        ("Facetimed her yesterday", .note),
+        ("Whatsapped him", .note),
+        ("Unreplied to so far", .note),
+        ("Marching bands in June", .note),
+        ("The sun is out", .note),
+        ("Sawed the wood", .note),
+        ("Demos of the product", .note),
+        ("Panelling the office", .note),
     ]
     for (text, expected) in cases {
         #expect(KindDetector.detect(text) == expected, "\"\(text)\"")
