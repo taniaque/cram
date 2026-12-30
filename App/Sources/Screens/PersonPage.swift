@@ -49,7 +49,7 @@ struct PersonPageView: View {
                     PersonHeader(person: person)
                     // A calendar left open must never change the next person.
                     FollowUpLine(person: person).id(person.id)
-                    NoteBox(person: person, focus: $window.noteFocused, onLeave: { focus = onBack == nil ? .list : .person })
+                    NoteBox(person: person, focus: $window.noteFocused, onLeave: { window.focusRequest = onBack == nil ? .list : .person })
                     Brief(person: person)
                     HistoryList(person: person)
                 }

@@ -65,11 +65,25 @@ final class CramUITests: XCTestCase {
     func testAShortcutLeavesTheNoteBehind() {
         row("Mei Tanaka").click()
         app.typeText("Lunch")
+        value(note, "Lunch")
         app.typeKey("3", modifierFlags: .command)
         title("Everyone")
         app.typeText("costa")
         value(search, "costa")
         see(row("Rafael Costa"))
+    }
+
+    func testANoteOnTodayKeepsItsKeys() {
+        row("Amina Okello").click()
+        see(note)
+        app.typeText("Lunch")
+        app.typeKey(.return, modifierFlags: [])
+        app.typeText("Tea")
+        app.typeKey(.leftArrow, modifierFlags: [])
+        app.typeKey(.upArrow, modifierFlags: [])
+        app.typeText("x")
+        value(note, "Luxnch\nTea")
+        selected(row("Amina Okello"))
     }
 
     func testLettersTypedFastOnTodayAllReachTheSearch() {

@@ -6,9 +6,6 @@ export PATH="$HOME/xcodegen/bin:$PATH"
 mkdir -p out/failures
 xcodegen generate --quiet
 arch=$(uname -m)
-# On the Intel builder the service that draws icons stops answering, and with it every menu and window
-# the tests look at. It starts again by itself.
-sudo -n killall iconservicesagent iconservicesd 2>/dev/null || true
 xcodebuild test -project Cram.xcodeproj -scheme CramUITests -derivedDataPath build-tests \
   -resultBundlePath out/tests.xcresult -destination "platform=macOS,arch=$arch" ARCHS="$arch" \
   -test-timeouts-enabled YES -default-test-execution-time-allowance 120 -maximum-test-execution-time-allowance 120 \
@@ -22,8 +19,6 @@ watch=$!
     n=$((n + 1))
     sudo -n sample "$pid" 2 -file "out/failures/sample-$n.txt" > "out/failures/sample-$n.log" 2>&1 || true
     ps -o pid,%cpu,rss,etime,command -p "$pid" >> "out/failures/sample-$n.log" || true
-    [ $n != 2 ] || sudo -n sample iconservicesagent 1 -file out/failures/icons.txt > /dev/null 2>&1 || true
-    [ $n != 2 ] || ps -Aro pid,%cpu,etime,comm | head -25 > out/failures/processes.txt || true
   done ) &
 listen=$!
 passed=yes; wait "$pid" || passed=no

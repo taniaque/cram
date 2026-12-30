@@ -296,7 +296,7 @@ private func temporaryFolder() -> LibraryFolder {
     #expect(lines[0].hasPrefix("Name,Role,Organisation,Emails,Phones,LinkedIn,Birthday,Group,Tags,Follow up,Cares about,You promised,Family,Met through,Last contact"))
     let jonasLine = try #require(lines.first { $0.hasPrefix("Jonas Lindqvist,") })
     #expect(jonasLine.contains(",Amina Okello,"))
-    let historyRows = CSV.parse(CSVExport.history(people))
+    let historyRows = try CSV.parse(CSVExport.history(people))
     #expect(historyRows[0] == ["Date", "Name", "Organisation", "Type", "Note", "Introduced to"])
     // The same entry stands in all three histories, each with its own links.
     #expect(historyRows.count == 4)

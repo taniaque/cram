@@ -199,7 +199,7 @@ func randomEditsSurviveSavingAndLoading(seed: Int) throws {
     let deleted = Person(name: "Deleted Dan", created: Date(timeIntervalSince1970: 1), deleted: Date(timeIntervalSince1970: 2))
     let people = [nasty, plain, deleted]
 
-    let rows = CSV.parse(CSVExport.people(people, groups: [group]))
+    let rows = try CSV.parse(CSVExport.people(people, groups: [group]))
     #expect(rows.first == ["Name", "Role", "Organisation", "Emails", "Phones", "LinkedIn", "Birthday", "Group", "Tags", "Follow up", "Cares about", "You promised", "Family", "Met through", "Last contact"])
     #expect(rows.count == 3) // header plus the two live people; the deleted one is left out
     let row = try #require(rows.first { $0[0] == "Amina \"Boss\" Okello, Jr." })
@@ -223,7 +223,7 @@ func randomEditsSurviveSavingAndLoading(seed: Int) throws {
     let plainRow = try #require(rows.first { $0[0] == "Jonas Lindqvist" })
     #expect(plainRow == ["Jonas Lindqvist"] + [String](repeating: "", count: 14))
 
-    let historyRows = CSV.parse(CSVExport.history(people))
+    let historyRows = try CSV.parse(CSVExport.history(people))
     #expect(historyRows.first == ["Date", "Name", "Organisation", "Type", "Note", "Introduced to"])
     #expect(historyRows.count == 3)
     #expect(historyRows[1] == ["2026-12-29", "Amina \"Boss\" Okello, Jr.", "ACME,\nInc.", "Note", "multi\nline note, with comma", ""])
@@ -232,7 +232,7 @@ func randomEditsSurviveSavingAndLoading(seed: Int) throws {
 
 @Test func csvExportQuotesAFieldWhoseOnlyLineBreakIsACarriageReturnLineFeed() throws {
     let person = Person(name: "Amina", caresAbout: "line one\r\nline two", created: Date(timeIntervalSince1970: 1))
-    let rows = CSV.parse(CSVExport.people([person], groups: []))
+    let rows = try CSV.parse(CSVExport.people([person], groups: []))
     #expect(rows.count == 2)
     #expect(rows.last?.contains("line one\r\nline two") == true)
 }
