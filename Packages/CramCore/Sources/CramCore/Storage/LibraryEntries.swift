@@ -25,12 +25,31 @@ extension Library {
         kind: InteractionKind? = nil, ignoreFollowUp: Bool = false, introduced: [Person.ID] = [],
         metThrough: [IntroducedBy] = [], now: Date
     ) {
+        let known = Set(person(id)?.history.map(\.id) ?? [])
         log(
             text, for: id, today: today,
             followUp: ignoreFollowUp ? nil : FollowUpParser.parse(text, today: today)?.day,
             kind: kind ?? KindDetector.detect(text), now: now, kindIsChosen: kind != nil,
             introduced: introduced, metThrough: metThrough
         )
+        guard NoReplyDetector.detect(text),
+              let entry = person(id)?.history.first(where: { !known.contains($0.id) })
+        else { return }
+        setNoReply(true, interaction: entry.id, for: id, now: now)
+    }
+
+    /// Marks or clears one entry in this person's history only.
+    public mutating func setNoReply(
+        _ noReply: Bool, interaction: Interaction.ID, for personID: Person.ID, now: Date
+    ) {
+        guard var updated = person(personID),
+              let entry = updated.history.first(where: { $0.id == interaction }),
+              entry.noReply != noReply
+        else { return }
+        var changed = entry
+        changed.noReply = noReply
+        updated.record(changed)
+        put(updated, now: now)
     }
 
     /// Corrects the type of one history entry in every history that has it, each keeping its own
@@ -59,6 +78,7 @@ extension Library {
             else { continue }
             var edited = entry
             edited.introduced = stored.introduced
+            edited.noReply = stored.noReply
             updated.record(edited)
             put(updated, now: now)
         }

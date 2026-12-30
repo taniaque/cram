@@ -289,6 +289,15 @@ final class AppModel {
         say(.changeEntryKind, kind: kind)
     }
 
+    func setNoReply(_ noReply: Bool, interaction: Interaction.ID, person: Person.ID) {
+        guard !isReadOnly else { refuseChange(); return }
+        let now = Date()
+        guard change(noReply ? .markNoReply : .markReplied, {
+            $0.setNoReply(noReply, interaction: interaction, for: person, now: now)
+        }) else { return }
+        say(noReply ? .markNoReply : .markReplied)
+    }
+
     func save(_ interaction: Interaction, person: Person.ID) {
         guard !isReadOnly else { refuseChange(); return }
         let stored = library.person(person)?.history.first { $0.id == interaction.id }

@@ -710,6 +710,20 @@ final class CramUITests: XCTestCase {
         title("Wednesday 30 December")
     }
 
+    func testNoReplyEndsWithTheNextAnswer() {
+        app.typeKey("3", modifierFlags: .command)
+        title("Everyone")
+        row("Sofie Maas").click()
+        element("No reply?").click()
+        element("No reply").click()
+        title("Everyone")
+        see(row("Sofie Maas"))
+        gone(row("Amina Okello"))
+        element("They replied").click()
+        see("Everybody has replied")
+        gone(row("Sofie Maas"))
+    }
+
     // MARK: Finding and waiting
 
     private var search: XCUIElement { app.textFields["Find someone"].firstMatch }

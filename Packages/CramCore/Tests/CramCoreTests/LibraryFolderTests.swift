@@ -28,7 +28,7 @@ private func remove(_ folder: LibraryFolder) {
     #expect(FileManager.default.fileExists(atPath: folder.url.path))
     let data = try Data(contentsOf: folder.url.appendingPathComponent("library.json"))
     let metadata = try JSONSerialization.jsonObject(with: data) as? [String: Int]
-    #expect(metadata == ["version": 2])
+    #expect(metadata == ["version": 3])
 }
 
 @Test func versionOneOpensAndIsRaisedToTheCurrentVersion() throws {
@@ -50,7 +50,7 @@ private func remove(_ folder: LibraryFolder) {
     #expect(result.people.first?.isQuiet == false)
     let data = try Data(contentsOf: folder.url.appendingPathComponent("library.json"))
     let metadata = try JSONSerialization.jsonObject(with: data) as? [String: Int]
-    #expect(metadata == ["version": 2])
+    #expect(metadata == ["version": 3])
 }
 
 @Test func savingIntoAVersionOneFolderRaisesItFirst() throws {
@@ -60,7 +60,7 @@ private func remove(_ folder: LibraryFolder) {
     let metadata = folder.url.appendingPathComponent("library.json")
     try Data(#"{"version": 1}"#.utf8).write(to: metadata)
     try folder.save(Person(name: "Daniel Mensah", isQuiet: true, created: Date(timeIntervalSince1970: 1_790_000_000)))
-    #expect(try JSONSerialization.jsonObject(with: Data(contentsOf: metadata)) as? [String: Int] == ["version": 2])
+    #expect(try JSONSerialization.jsonObject(with: Data(contentsOf: metadata)) as? [String: Int] == ["version": 3])
 }
 
 @Test func everyFieldSurvivesARoundTripIncludingDeletedRecords() throws {

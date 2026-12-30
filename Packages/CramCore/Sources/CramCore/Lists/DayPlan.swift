@@ -143,7 +143,10 @@ public struct DayPlan: Sendable {
                     let text = Self.oneLine(entry.text)
                     return entry.day == newest.day ? text : "\(DueText.date(entry.day, today: today)): \(text)"
                 }
-                return Waiting.Last(text: words ?? "", ago: DueText.ago(newest.day, today: today))
+                return Waiting.Last(
+                    text: words ?? "",
+                    ago: DueText.ago(newest.day, today: today)
+                        + (person.noReplySince == nil ? "" : ", no reply"))
             }
             waiting.append(Waiting(person: person, last: last, late: late, birthday: birthday))
         }
@@ -209,7 +212,8 @@ public struct DayPlan: Sendable {
         let waitingIDs = Set(waiting.map(\.person.id))
         if waiting.count <= 3 {
             let candidates = living.filter { person in
-                guard !person.isQuiet, person.followUp == nil, !waitingIDs.contains(person.id), let last = person.history.first
+                guard !person.isQuiet, person.noReplySince == nil, person.followUp == nil,
+                      !waitingIDs.contains(person.id), let last = person.history.first
                 else { return false }
                 return last.day.days(until: today) > 60
             }
