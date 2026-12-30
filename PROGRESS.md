@@ -34,7 +34,7 @@ Milestone 2, the screens, is merged. Cram builds, starts and quits on a real Mac
 - [x] Two people who share an email address and only half of a name are asked about at import, never joined silently. One page's words about a family member stay off the other page. Only one copy of Cram runs at a time
 - [ ] Introductions, asked for by the owner on 30 December 2026 after a look at research and other apps (`work/intro-core`, the screens follow): one note stands in both histories, names are found after "introduced", "Met through" on a person's page
 - [ ] "Worth a hello" reaches people nobody has written about yet, at most one in three, from different groups (`work/hello`), asked for with the introductions
-- [ ] The import shows everything it joins, changes or leaves out (`work/import-care`): joined entries, who somebody is in Cram with "Not the same person", different LinkedIn addresses and birthdays, a file that was cut off, cards without a name
+- [x] The import shows everything it joins, changes or leaves out: joined entries, who somebody is in Cram with "Not the same person", different LinkedIn addresses and birthdays, a file that was cut off, cards without a name
 - [ ] The keyboard on Today: the note, the search and the list get it at the right moment, no typed letter is lost. Repaired after the clicking tests; the Mac build must still confirm it
 
 Milestone 3, the first version on the owner's Mac: accessibility pass, keyboard only, 5,000 people, first release build.

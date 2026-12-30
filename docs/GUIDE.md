@@ -6,7 +6,7 @@ Cram keeps your people, notes and follow-ups on your Mac. All names here are mad
 Cram needs macOS 14 or later. It runs on Apple silicon and Intel Macs.
 1. Sign in to GitHub; downloading artifacts needs a login. Open the Cram project's **Actions** tab.
 2. Open the newest successful **Build and test** run.
-3. Under **Artifacts**, download the Cram artifact from a successful **Mac app** job. It holds `Cram-macos-26.zip` or `Cram-macos-26-intel.zip`. Either works on both kinds of Mac. GitHub downloads a zip.
+3. Under **Artifacts**, download the Cram artifact from a successful **Mac app** job. It holds a zip whose name starts with `Cram-macos`. Each of them works on both kinds of Mac. GitHub downloads a zip.
 4. Unpack the download, then unpack the Cram zip inside it. Drag `Cram.app` to **Applications**.
 5. Open Cram. The first time, macOS may say: “Apple could not verify ‘Cram’ is free of malware that may harm your Mac or compromise your privacy.” This is expected; the build has no signature from a paid Apple developer account.
 6. Open **System Settings > Privacy & Security**. Find the message about Cram. Click **Open Anyway**, then confirm.
@@ -25,9 +25,10 @@ If Cram is empty, click **Import** on Today. Otherwise choose **File > Import…
 3. Review the people. Click the blue button at the bottom right.
 
 ### When someone is in both
-- **Already here** is a clear match. Cram fills blank details and adds new email addresses and phone numbers. A Contacts photo can replace the old one. Your notes, history, follow-ups, groups, tags, promises and family stay. Role and organisation change only if you click **Use the file**.
+- **Already here** is a clear match. Cram fills blank details and adds new email addresses and phone numbers. A Contacts photo can replace the old one. Your notes, history, follow-ups, groups, tags, promises and family stay. Where the role, organisation, LinkedIn address or birthday differ, Cram shows both and keeps yours unless you click **Use the file**. If Cram took someone for the wrong person, click **Not the same person** to add them as someone new.
 - **Perhaps someone you know** is uncertain. Choose **Yes, combine** or **No, add as new**. Cram leaves that person out until you answer.
 - New LinkedIn people start ticked. Check the list before continuing.
+- **2 entries joined** under a name means that the file held that person more than once.
 
 ### Notifications
 1. Open **Cram > Settings…**. Under **Reminders**, turn on **Reminders for follow-ups and birthdays**. Choose an hour beside **Remind me at**. A first install uses 09:00.
@@ -157,7 +158,8 @@ Cram groups people into one follow-up notification for a day, and one birthday n
 ### The import missed someone
 - For Contacts, import again and tick the person under **New**. They start unticked. If Contacts was refused, allow Cram in **System Settings > Privacy & Security > Contacts**.
 - Under **Perhaps someone you know**, choose **Yes, combine** or **No, add as new**. Unanswered people are left out.
-- Search **Everyone**. Cram may have updated the person under **Already here** instead of adding a copy. For LinkedIn, use a Connections CSV with **First Name** and **Last Name** columns. A row with no name is left out.
+- Search **Everyone**. Cram may have updated the person under **Already here** instead of adding a copy. For LinkedIn, use a Connections CSV with **First Name** and **Last Name** columns. A row with no name is left out. For Contacts, Cram says below the list how many cards without a person's name it left out.
+- “This file is cut off at the end” means that the download stopped early. Download it from LinkedIn again.
 
 ### Undo
 Click **Undo** in the message at the bottom of the window soon after a change. You can also choose **Edit > Undo**. Cram keeps up to 50 steps while it stays open. One Undo reverses a whole import or spread of late people. Quitting clears the undo history.
