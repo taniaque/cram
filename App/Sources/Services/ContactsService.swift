@@ -15,12 +15,12 @@ nonisolated final class ContactsService: @unchecked Sendable {
     }
 
     func importCandidates() async throws -> [ImportCandidate] {
-        let status = CNContactStore.authorizationStatus(for: .contact)
+        let status = CNContactStore.authorizationStatus(for: .contacts)
         if status == .notDetermined {
-            let granted = try await CNContactStore().requestAccess(for: .contact)
+            let granted = try await CNContactStore().requestAccess(for: .contacts)
             guard granted else { throw ContactsError.denied }
         }
-        guard CNContactStore.authorizationStatus(for: .contact) == .authorized else {
+        guard CNContactStore.authorizationStatus(for: .contacts) == .authorized else {
             throw ContactsError.denied
         }
 

@@ -77,7 +77,7 @@ final class AppModel {
 
     static func live() -> AppModel {
         guard let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
-            let model = AppModel(library: Library(), saver: nil, today: CalendarDay.today)
+            let model = AppModel(library: Library(), saver: nil, today: { CalendarDay.today() })
             model.isReadOnly = true
             model.alert = AppAlert(
                 title: "Your library could not be opened",
@@ -110,7 +110,7 @@ final class AppModel {
             }
             return model
         } catch {
-            let model = AppModel(library: Library(), saver: nil, today: CalendarDay.today)
+            let model = AppModel(library: Library(), saver: nil, today: { CalendarDay.today() })
             model.isReadOnly = true
             model.alert = AppAlert(
                 title: "Your library could not be opened",
