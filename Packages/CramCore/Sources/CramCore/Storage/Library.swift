@@ -114,17 +114,17 @@ public struct Library: Sendable, Equatable {
 
     public mutating func gotInTouch(_ id: Person.ID, today: CalendarDay, now: Date) {
         guard person(id) != nil else { return }
-        log("Got in touch.", for: id, today: today, followUp: today.adding(months: 1), kind: .note, now: now)
+        log("Got in touch.", for: id, today: today, followUp: today.adding(months: 1), kind: .note, now: now, kindIsChosen: false)
     }
 
     public mutating func log(
         _ text: String, for id: Person.ID, today: CalendarDay,
-        followUp: CalendarDay?, kind: InteractionKind, now: Date
+        followUp: CalendarDay?, kind: InteractionKind, now: Date, kindIsChosen: Bool = false
     ) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, var person = peopleByID[id], person.deleted == nil else { return }
         person.record(Interaction(
-            day: today, text: text, kind: kind, kindIsChosen: true, created: now
+            day: today, text: text, kind: kind, kindIsChosen: kindIsChosen, created: now
         ))
         let next = followUp ?? {
             guard let current = person.followUp else { return nil as CalendarDay? }
