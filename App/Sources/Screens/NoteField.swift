@@ -162,6 +162,10 @@ private final class FocusReportingTextView: NSTextView {
     /// Escape in a text view would offer to complete the word; here it leaves the note.
     override func cancelOperation(_ sender: Any?) { onEscape?() }
 
+    /// Tab goes on to the next control, as in any other field; Option-Tab still writes one.
+    override func insertTab(_ sender: Any?) { window?.selectNextKeyView(sender) }
+    override func insertBacktab(_ sender: Any?) { window?.selectPreviousKeyView(sender) }
+
     override func becomeFirstResponder() -> Bool {
         guard super.becomeFirstResponder() else { return false }
         reportFocus()
@@ -233,6 +237,7 @@ struct FollowUpHint: View {
     @Environment(AppModel.self) private var model
     let text: String
     var notice: String?
+    var announcesChanges = true
     @Binding var ignoredPhrase: String?
 
     var body: some View {
@@ -244,7 +249,7 @@ struct FollowUpHint: View {
                 .font(.small)
                 .foregroundStyle(match != nil && !ignored ? Palette.action : Palette.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-                .modifier(LiveAnnouncement(message: message))
+                .modifier(LiveAnnouncement(message: message, enabled: announcesChanges && notice == nil))
             if let match {
                 Button(ignored ? "Use it" : "Ignore") { ignoredPhrase = ignored ? nil : match.phrase }
                     .buttonStyle(.plain)
@@ -263,10 +268,11 @@ struct FollowUpHint: View {
 
 private struct LiveAnnouncement: ViewModifier {
     let message: String
+    var enabled = true
 
     func body(content: Content) -> some View {
         content.onChange(of: message) { _, new in
-            AccessibilityNotification.Announcement(new).post()
+            if enabled { AccessibilityNotification.Announcement(new).post() }
         }
     }
 }

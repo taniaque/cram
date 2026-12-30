@@ -27,7 +27,7 @@ struct PersonCard: View {
                 }
                 .fixedSize(horizontal: false, vertical: true)
             }
-            ForEach(birthdays, id: \.self) { entry in
+            ForEach(birthdays, id: \.member?.id) { entry in
                 BirthdayWords(words: Birthdays.today(entry, today: model.today))
             }
             if !(person.emails + person.phones + [person.linkedIn]).allSatisfy(\.isEmpty) {
@@ -44,7 +44,9 @@ struct PersonCard: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("You promised").font(.small).foregroundStyle(Palette.secondary)
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(person.promised).font(.bodyText).foregroundStyle(Palette.ink).lineLimit(3)
+                        Text(person.promised).font(.bodyText).foregroundStyle(Palette.ink)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         PromiseKeepButton(person: person)
                     }
                 }

@@ -51,10 +51,52 @@ final class CramUITests: XCTestCase {
     func testFindSomeoneFromToday() {
         app.typeKey("f", modifierFlags: .command)
         title("Everyone")
+        app.typeKey(.escape, modifierFlags: [])
+        title("Wednesday 30 December")
+
+        app.typeKey("f", modifierFlags: .command)
+        title("Everyone")
         app.typeText("mei")
         value(search, "mei")
         app.typeKey(.escape, modifierFlags: [])
         title("Wednesday 30 December")
+    }
+
+    func testDestinationShortcutsClearSearch() {
+        app.typeKey("f", modifierFlags: .command)
+        app.typeText("mei")
+        value(search, "mei")
+        app.typeKey("2", modifierFlags: .command)
+        title("Upcoming")
+        value(search, "")
+
+        app.typeText("mei")
+        value(search, "mei")
+        app.typeKey("3", modifierFlags: .command)
+        title("Everyone")
+        value(search, "")
+
+        app.typeText("mei")
+        value(search, "mei")
+        app.typeKey("1", modifierFlags: .command)
+        title("Wednesday 30 December")
+        gone(search)
+    }
+
+    func testDueKeepsAPersonChosenFromNoteResults() {
+        app.typeKey("3", modifierFlags: .command)
+        title("Everyone")
+        element("Due").click()
+        title("Everyone")
+        search.click()
+        app.typeText("rural finance")
+        value(search, "rural finance")
+        see("In your notes")
+        row("Rafael Costa").click()
+        see("What happened with Rafael?")
+        element("Clear search").click()
+        value(search, "")
+        see("What happened with Rafael?")
     }
 
     func testANoteSavedOnTodayMovesThePersonToInTouchToday() {
@@ -110,6 +152,26 @@ final class CramUITests: XCTestCase {
         title("Wednesday 30 December")
     }
 
+    func testACircleInTheWeekOpensItsCard() {
+        let rafael = app.buttons["Rafael Costa"].firstMatch
+        see(rafael)
+        rafael.click()
+        see(inPopover("Open full profile"))
+    }
+
+    func testAPageOpenedFromTodayScrollsWithTheKeyboard() {
+        app.typeKey(.downArrow, modifierFlags: [])
+        selected(row("Amina Okello"))
+        app.typeKey(.return, modifierFlags: .command)
+        see("Back to Today")
+        let brief = element("Before you meet")
+        see(brief)
+        let before = brief.frame.minY
+        app.typeKey(.pageDown, modifierFlags: [])
+        wait(for: "exists == true", brief)
+        XCTAssertLessThan(brief.frame.minY, before)
+    }
+
     func testAHelloCardSetsAFollowUpAndLeavesWorthAHello() {
         // A card's label also holds when you last spoke and what was said.
         let grace = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Grace Nakato")).firstMatch
@@ -136,6 +198,34 @@ final class CramUITests: XCTestCase {
         row("Amina Okello").click()
         scrollToHistory()
         see(coffee)
+    }
+
+    func testDownContinuesWhereTheLeftLineStood() {
+        app.typeKey(.downArrow, modifierFlags: [])
+        selected(row("Amina Okello"))
+        app.typeKey("d", modifierFlags: .command)
+        value(sidebar("Today"), "2 people")
+        app.typeKey(.downArrow, modifierFlags: [])
+        selected(row("Jonas Lindqvist"))
+    }
+
+    func testTodayKeepsItsPartsInOrder() {
+        app.typeKey(.downArrow, modifierFlags: [])
+        app.typeKey("d", modifierFlags: .command)
+        app.typeKey(.downArrow, modifierFlags: [])
+        app.typeKey("d", modifierFlags: .command)
+        value(sidebar("Today"), "1 person")
+        let talk = element("Talk to")
+        let hello = element("Worth a hello")
+        let birthdays = element("Birthdays")
+        let touched = element("In touch today")
+        see(talk)
+        see(hello)
+        see(birthdays)
+        see(touched)
+        XCTAssertLessThan(talk.frame.minY, hello.frame.minY)
+        XCTAssertLessThan(hello.frame.minY, birthdays.frame.minY)
+        XCTAssertLessThan(birthdays.frame.minY, touched.frame.minY)
     }
 
     func testGotInTouchAndUndoInTheNotice() {
@@ -299,25 +389,15 @@ final class CramUITests: XCTestCase {
         value(note, "Hello")
     }
 
-    func testEverybodyReachedChangesTheSentenceAndPutsInTouchFirst() {
+    func testTheSentenceTellsWhoYouWereInTouchWith() {
         for (name, remaining) in [("Amina Okello", "2 people"), ("Jonas Lindqvist", "1 person"), ("Mei Tanaka", "")] {
             app.buttons["Got in touch with \(name)"].firstMatch.click()
-            // Each button logs after its short fill animation; wait before the next click moves the list.
+            // Each line leaves after a moment; wait before the next click moves the list.
             value(sidebar("Today"), remaining)
         }
         // Rafael's sample history already holds an entry from today.
-        see("You were in touch with four people today.")
-        let inTouch = element("In touch today")
-        let hello = element("Worth a hello")
-        see(inTouch)
-        see(hello)
-        // The move is animated; compare once both headings have settled in their new places.
-        let expectation = expectation(description: "In touch today moves above Worth a hello")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
-            XCTAssertLessThan(inTouch.frame.minY, hello.frame.minY)
-            expectation.fulfill()
-        }
-        wait(for: [expectation], timeout: 5)
+        let words = "You were in touch with four people today."
+        see(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", words, words)).firstMatch)
     }
 
     func testAnEntryIsCorrected() {

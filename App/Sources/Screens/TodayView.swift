@@ -41,14 +41,12 @@ struct TodayView: View {
                         sentence
                         WeekStrip(openPage: { openPage($0) })
                         talkTo
-                        // Once everybody is reached, who you saw stands first.
-                        if day.waiting.isEmpty { inTouchToday }
                         hello
                         birthdays
-                        if !day.waiting.isEmpty { inTouchToday }
+                        inTouchToday
                     }
                 }
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.3),
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.3).delay(0.25),
                            value: [day.waiting.map(\.id), day.inTouch.map(\.id)])
                 .frame(maxWidth: Metrics.dayWidth)
                 .frame(maxWidth: .infinity)
@@ -78,7 +76,10 @@ struct TodayView: View {
                 if let id { proxy.scrollTo(waitingLine(id), anchor: nil) }
             }
             .onChange(of: model.openInToday) { _, id in
-                if id == nil { window.noteFocused = false }
+                // The open line can leave while the cursor stands in its note.
+                guard id == nil, window.noteFocused else { return }
+                window.noteFocused = false
+                focus = .list
             }
             .onAppear {
                 if focus != .sidebar { focus = .list }
@@ -97,11 +98,13 @@ struct TodayView: View {
     private func move(by step: Int) {
         let ids = shownWaiting.map(\.id)
         guard focus == .list, !ids.isEmpty else { return }
-        guard let current = model.selection.flatMap({ ids.firstIndex(of: $0) }) else {
+        if let current = model.selection.flatMap({ ids.firstIndex(of: $0) }) {
+            model.selection = ids[max(0, min(ids.count - 1, current + step))]
+        } else if let place = model.placeInToday {
+            model.selection = ids[max(0, min(ids.count - 1, step > 0 ? place : place - 1))]
+        } else {
             model.selection = step > 0 ? ids.first : ids.last
-            return
         }
-        model.selection = ids[max(0, min(ids.count - 1, current + step))]
     }
 
     private func openSelection(_ press: KeyPress) -> KeyPress.Result {
@@ -116,6 +119,7 @@ struct TodayView: View {
     }
 
     private func fold() {
+        window.noteFocused = false
         withAnimation(folding) { model.openInToday = nil }
     }
 
@@ -131,7 +135,7 @@ struct TodayView: View {
 
     private var title: some View {
         HStack(spacing: 14) {
-            DaySun(done: day.inTouch.count, total: day.waiting.count + day.inTouch.count)
+            DaySun(inTouch: day.inTouch.count)
             Text(DueText.dateWithWeekday(model.today, today: model.today))
                 .font(.pageTitle).foregroundStyle(Palette.ink).lineLimit(1)
                 .accessibilityAddTraits(.isHeader)
@@ -150,13 +154,12 @@ struct TodayView: View {
         .frame(height: 34)
     }
 
-    /// A greeting and the day in one sentence. Once the last person is reached, the sentence is the finish.
+    /// A greeting and the day in one sentence, with the same look whatever the day brings.
     private var sentence: some View {
-        let finished = day.waiting.isEmpty && !day.inTouch.isEmpty
-        return TimelineView(.everyMinute) { context in
-            Text(finished ? day.summary : "\(greeting(at: context.date)) \(day.summary)")
-                .font(.system(size: finished ? 19 : 17, weight: finished ? .semibold : .regular))
-                .foregroundStyle(finished ? Palette.ink : Palette.secondary)
+        TimelineView(.everyMinute) { context in
+            Text("\(greeting(at: context.date)) \(day.summary)")
+                .font(.system(size: 17, weight: .regular))
+                .foregroundStyle(Palette.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.top, 12).padding(.bottom, 26)
@@ -471,7 +474,6 @@ private struct HoverSurface: ViewModifier {
 /// "Got in touch" fills briefly, then the person moves to "In touch today".
 private struct GotInTouchButton: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let person: Person
     @State private var hovering = false
     @State private var touched = false
@@ -497,10 +499,10 @@ private struct GotInTouchButton: View {
 
     private func touch() {
         guard !touched else { return }
-        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) { touched = true }
-        // Not tied to this view, so the person is logged even when the line has left by then.
+        touched = true
+        // Two frames, so that the filled pill is drawn before its line begins to leave.
         Task { [model, id = person.id] in
-            try? await Task.sleep(for: .milliseconds(reduceMotion ? 200 : 450))
+            try? await Task.sleep(for: .milliseconds(30))
             model.gotInTouch(id)
         }
     }

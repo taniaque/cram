@@ -1,3 +1,4 @@
+import Accessibility
 import CramCore
 import SwiftUI
 
@@ -36,7 +37,7 @@ struct NoteBox: View {
             HStack(alignment: .center, spacing: 16) {
                 FollowUpHint(text: text.wrappedValue,
                              notice: savedMessage.flatMap { savedEntry == nil ? nil : $0 },
-                             ignoredPhrase: ignoredPhrase)
+                             announcesChanges: savedMessage == nil, ignoredPhrase: ignoredPhrase)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Button("Save", action: save)
                     .buttonStyle(ActionButtonStyle())
@@ -68,9 +69,10 @@ struct NoteBox: View {
         guard let entry = model.log(value, for: person.id, ignoring: ignoredPhrase.wrappedValue) else { return }
         window.noteDrafts[person.id] = nil
         window.ignoredPhrases[person.id] = nil
-        leave()
         savedEntry = entry
         savedMessage = model.notice?.text
+        if let savedMessage { AccessibilityNotification.Announcement(savedMessage).post() }
+        leave()
     }
 
     private func leave() {
