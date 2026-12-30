@@ -17,6 +17,10 @@ private let today = CalendarDay("2027-01-10")!
     #expect(DueText.short(today.adding(days: 60), today: today) == "2 months")
     #expect(DueText.short(today.adding(days: 89), today: today) == "3 months")
     #expect(DueText.short(today.adding(days: 344), today: today) == "11 months")
+    #expect(DueText.short(today.adding(days: 345), today: today) == "1 year")
+    #expect(DueText.short(today.adding(days: 364), today: today) == "1 year")
+    #expect(DueText.short(today.adding(days: -345), today: today) == "1 year late")
+    #expect(DueText.short(today.adding(days: -364), today: today) == "1 year late")
     #expect(DueText.short(today.adding(days: 365), today: today) == "1 year")
     #expect(DueText.short(today.adding(days: 548), today: today) == "2 years")
 }

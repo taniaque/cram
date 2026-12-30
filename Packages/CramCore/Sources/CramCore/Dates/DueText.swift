@@ -37,7 +37,7 @@ public enum DueText {
         case 1: return "1 day"
         case 2...13: return "\(days) days"
         case 14...59: return "\(rounded(days, by: 7)) weeks"
-        case 60...364: return "\(rounded(days, by: 30)) months"
+        case 60..<345: return "\(rounded(days, by: 30)) months"
         default:
             let years = max(1, rounded(days, by: 365))
             return "\(years) \(years == 1 ? "year" : "years")"

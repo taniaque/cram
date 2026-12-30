@@ -25,6 +25,8 @@ import Testing
     #expect(KindDetector.detect("Lunch, then called") == .meal)
     #expect(KindDetector.detect("Sent email. Met for coffee") == .email)
     #expect(KindDetector.detect("Workshop and drinks") == .meeting)
+    #expect(KindDetector.detect("Dinner call") == .meal)
+    #expect(KindDetector.detect("Call dinner") == .call)
 }
 
 @Test func followUpWordingDoesNotSetTheKind() {

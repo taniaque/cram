@@ -32,7 +32,7 @@ private func day(_ text: String) -> CalendarDay { CalendarDay(text)! }
     #expect(FollowUpParser.parse("in 1 day", today: today)?.day == today.adding(days: 1))
     #expect(FollowUpParser.parse("in a month", today: today)?.day == day("2027-01-30"))
     #expect(FollowUpParser.parse("in thirteen days", today: today) == nil)
-    #expect(FollowUpParser.parse("Coffee tomorrow ☕️!", today: today)?.day == day("2026-12-31"))
+    #expect(FollowUpParser.parse("Coffee ☕️ tomorrow!", today: today)?.day == day("2026-12-31"))
 }
 
 @Test func weekdayDatesAreAlwaysAfterToday() {
@@ -68,6 +68,7 @@ private func day(_ text: String) -> CalendarDay { CalendarDay(text)! }
     #expect(FollowUpParser.parse("Ping next week. Check back tomorrow", today: today)?.day == day("2026-12-31"))
     #expect(FollowUpParser.parse("Ping next week\r\nCheck back tomorrow", today: today)?.day == day("2026-12-31"))
     #expect(FollowUpParser.parse("Remind me in 2 weeks. He is away tomorrow", today: today)?.day == day("2027-01-13"))
+    #expect(FollowUpParser.parse("Follow up; he is away in 2 weeks", today: today)?.day == day("2027-01-13"))
     #expect(FollowUpParser.parse("Follow up on Friday, lunch next month", today: today)?.day == day("2027-01-01"))
     #expect(FollowUpParser.parse("Follow up yesterday, remind me tomorrow", today: today)?.day == day("2026-12-31"))
 }
@@ -92,6 +93,8 @@ private func day(_ text: String) -> CalendarDay { CalendarDay(text)! }
     #expect(FollowUpParser.parse("within 2 weeks", today: today) == nil)
     #expect(FollowUpParser.parse("cumin a week", today: today) == nil)
     #expect(FollowUpParser.parse("in 2 weeks later", today: today) == nil)
+    #expect(FollowUpParser.parse("tomorrow 🎉", today: today) == nil)
+    #expect(FollowUpParser.parse("tomorrow ☕️!", today: today) == nil)
     #expect(FollowUpParser.parse("back in 2 weeks", today: today)?.day == day("2027-01-13"))
 }
 
@@ -100,6 +103,19 @@ private func day(_ text: String) -> CalendarDay { CalendarDay(text)! }
     let match = try #require(FollowUpParser.parse(text, today: today))
     #expect(text[match.range] == "in 2 weeks")
     #expect(match.day == day("2027-01-13"))
+}
+
+@Test func uncuedForeignTextKeepsOriginalIndices() {
+    let texts = [
+        String(decoding: Array("🎉 Café. Follow up in 2 weeks".utf16), as: UTF16.self),
+        String(decoding: Array("🎉 Café in 2 weeks!!!".utf16), as: UTF16.self),
+        NSString(string: "🎉 Café in 2 weeks!!!") as String
+    ]
+    for text in texts {
+        let match = FollowUpParser.parse(text, today: today)
+        #expect(match?.day == day("2027-01-13"))
+        #expect(match.map { text[$0.range] } == "in 2 weeks")
+    }
 }
 
 @Test func oddTextIsSafe() {
