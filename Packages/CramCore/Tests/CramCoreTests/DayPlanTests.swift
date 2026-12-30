@@ -11,14 +11,29 @@ private let today = day("2027-01-10") // a Sunday
 
 private func person(
     _ name: String, birthday: Birthday? = nil, family: [FamilyMember] = [],
-    organisation: String = "", role: String = "", followUp: CalendarDay? = nil,
-    promised: String = "", history: [Interaction] = [], deleted: Date? = nil
+    organisation: String = "", role: String = "", group: PersonGroup.ID? = nil,
+    followUp: CalendarDay? = nil, promised: String = "", history: [Interaction] = [],
+    deleted: Date? = nil, created: Date = fixed
 ) -> Person {
     Person(
         name: name, role: role, organisation: organisation, birthday: birthday,
-        followUp: followUp, promised: promised, family: family, history: history,
-        created: fixed, deleted: deleted
+        groupID: group, followUp: followUp, promised: promised, family: family, history: history,
+        created: created, deleted: deleted
     )
+}
+
+private let groupA = PersonGroup(id: UUID(uuidString: "AAAAAAAA-0000-0000-0000-000000000001")!, name: "Group A", colour: .slate)
+private let groupB = PersonGroup(id: UUID(uuidString: "AAAAAAAA-0000-0000-0000-000000000002")!, name: "Group B", colour: .slate)
+private let groupC = PersonGroup(id: UUID(uuidString: "AAAAAAAA-0000-0000-0000-000000000003")!, name: "Group C", colour: .slate)
+
+/// A person with no history at all, created `daysAgo` days before today.
+private func newFace(
+    _ name: String, organisation: String = "", role: String = "", group: PersonGroup.ID? = nil,
+    createdDaysAgo: Int, birthday: Birthday? = nil, followUp: CalendarDay? = nil
+) -> Person {
+    person(name, birthday: birthday, organisation: organisation, role: role, group: group,
+           followUp: followUp,
+           created: today.adding(days: -createdDaysAgo).date(hour: 12))
 }
 
 private func member(
@@ -220,14 +235,13 @@ extension DayPlan.Hello {
         person("Got G", history: [entry("Got in touch.", on: "2026-01-10")]),
         person("Recent R", history: [entry("Recent", on: "2026-12-20")]),
         person("Due D", followUp: day("2027-02-01"), history: [entry("Year ago", on: "2026-01-10")]),
-        person("Empty E"),
     ], today: today)
-    #expect(plan.hellos.map(\.person.name) == ["Cleo C", "Amy A", "Bob B", "Got G"])
+    #expect(plan.hellos.map(\.person.name) == ["Cleo C", "Amy A", "Got G", "Bob B"])
     #expect(plan.hellos.map(\.reason) == [
         "2 years ago: Exactly two years",
         "A year ago: Coffee then",
-        "A year ago: One year",
         "A year ago",
+        "A year ago: One year",
     ])
     #expect(plan.hellos.map(\.id) == plan.hellos.map(\.person.id))
 }
@@ -291,6 +305,99 @@ extension DayPlan.Hello {
     ])
     #expect(plan.hellos[0].reason.hasPrefix("3 months ago: "))
     #expect(plan.hellos[0].reason.dropFirst("3 months ago: ".count).count == 120)
+}
+
+// MARK: New faces
+
+/// Another new face comes first each day, so a test asks for the day on which it is the first's turn.
+private func firstTurn(of count: Int) -> CalendarDay {
+    today.adding(days: (count - day("2000-01-01").days(until: today) % count) % count)
+}
+
+@Test func aNewFaceHasNothingWrittenYetAndRoleAndOrganisation() {
+    let plan = DayPlan(people: [
+        newFace("Nia New", organisation: "Kheti Finance", role: "Founder", createdDaysAgo: 60),
+        newFace("Only Role", role: "Adviser", createdDaysAgo: 50),
+        newFace("Only Org", organisation: "Banco Verde", createdDaysAgo: 40),
+        newFace("Neither", createdDaysAgo: 30),
+    ], today: firstTurn(of: 4))
+    #expect(plan.hellos.map(\.person.name) == ["Nia New", "Only Role", "Only Org", "Neither"])
+    #expect(plan.hellos.map(\.text) == ["Founder, Kheti Finance", "Adviser", "Banco Verde", ""])
+    #expect(plan.hellos.allSatisfy { $0.isNew && $0.when == "Nothing written yet" })
+}
+
+@Test func threePeopleOfDifferentGroupsStandTogether() {
+    let plan = DayPlan(people: [
+        person("Memory", group: groupA.id, history: [entry("Coffee", on: "2026-01-10")]),
+        person("Silent, same group", group: groupA.id, history: [entry("Long ago", on: "2026-08-01")]),
+        person("Silent, other group", group: groupB.id, history: [entry("Long ago", on: "2026-09-01")]),
+        newFace("New", createdDaysAgo: 30),
+    ], today: today)
+    #expect(plan.hellos.map(\.person.name) == ["Memory", "Silent, other group", "New", "Silent, same group"])
+}
+
+@Test func peopleOfOneGroupStandTogetherWhenThereIsNobodyElse() {
+    let plan = DayPlan(people: ["A", "B", "C"].map {
+        person($0, group: groupA.id, history: [entry("Long ago", on: "2026-09-01")])
+    }, today: today)
+    #expect(plan.hellos.map(\.person.name).sorted() == ["A", "B", "C"])
+}
+
+@Test func thereIsOneNewFaceInThreeUntilNobodyElseIsLeft() {
+    let day = firstTurn(of: 4)
+    let plan = DayPlan(people: [
+        person("Silent", history: [entry("Long ago", on: "2026-09-01")]),
+        person("Memory 1", history: [Interaction(day: day.adding(months: -12), text: "Coffee", kind: .meal)]),
+        person("Memory 2", history: [Interaction(day: day.adding(months: -12), text: "Coffee", kind: .meal)]),
+        person("Memory 3", history: [Interaction(day: day.adding(months: -12), text: "Coffee", kind: .meal)]),
+    ] + (1...4).map { newFace("New \($0)", createdDaysAgo: 40 - $0) }, today: day)
+    #expect(plan.hellos.map(\.person.name) == [
+        "Memory 1", "Silent", "New 1",
+        "Memory 2", "Memory 3", "New 2",
+        "New 3", "New 4",
+    ])
+}
+
+@Test func everyNewFaceHasATurn() {
+    let people = (1...5).map { newFace("New \($0)", createdDaysAgo: 25 - $0) }
+    let firsts = (0..<5).compactMap { DayPlan(people: people, today: today.adding(days: $0)).hellos.first?.person.name }
+    #expect(Set(firsts).count == 5)
+}
+
+@Test func aNewFaceWaitsAWeekAndNeedsAReason() {
+    let plan = DayPlan(people: [
+        newFace("Six days", createdDaysAgo: 6),
+        newFace("Seven days", createdDaysAgo: 7),
+        newFace("Has a follow-up", createdDaysAgo: 30, followUp: day("2027-02-01")),
+        newFace("Birthday today", createdDaysAgo: 30, birthday: Birthday(day: 10, month: 1, year: 1990)),
+        person("Deleted", deleted: later, created: today.adding(days: -30).date(hour: 12)),
+    ], today: today)
+    #expect(plan.hellos.map(\.person.name) == ["Seven days"])
+}
+
+@Test func nobodyAppearsTwiceAndTwentyOfEachAreEnough() {
+    let groups = [groupA.id, groupB.id, groupC.id]
+    let people = (0..<300).map { index in
+        switch index % 3 {
+        case 0: newFace("New \(index)", group: groups[index % 2], createdDaysAgo: 30)
+        case 1: person("Memory \(index)", group: groups[index % 3], history: [entry("Then", on: "2026-01-10")])
+        default: person("Silent \(index)", group: groups[index % 2], history: [entry("Then", on: "2026-08-01")])
+        }
+    }
+    let hellos = DayPlan(people: people, today: today).hellos
+    #expect(hellos.count == 60)
+    #expect(Set(hellos.map(\.id)).count == 60)
+    for start in stride(from: 0, to: 60, by: 3) {
+        #expect(hellos[start..<start + 3].filter(\.isNew).count == 1)
+    }
+}
+
+@Test func fiveThousandNewFacesStayQuick() {
+    let people = (0..<5_000).map { newFace("New \($0)", createdDaysAgo: 30) }
+    let start = ContinuousClock.now
+    let plan = DayPlan(people: people, today: today)
+    #expect(ContinuousClock.now - start < .seconds(1))
+    #expect(plan.hellos.count == 20)
 }
 
 // MARK: In touch
