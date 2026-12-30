@@ -24,6 +24,8 @@ public enum FamilyText {
                 parts.append("born \(Self.date(born, locale))")
                 // A baby in the first month gets no second mention of the date.
                 return parts.joined(separator: ", ")
+            } else if days == 0 {
+                // On the day "turns 2 today" below says it.
             } else if months < 24 {
                 parts.append(months == 1 ? "1 month" : "\(months) months")
             } else if let age = birthday.turning(on: today) {

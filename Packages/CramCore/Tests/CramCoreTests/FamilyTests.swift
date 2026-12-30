@@ -435,7 +435,7 @@ private func entry(
 
 @Test func detailsGivesYearsFromTwentyFourMonths() {
     let twentyFour = Birthday(day: 6, month: 1, year: 2025)!
-    #expect(FamilyText.details(entry(birthday: twentyFour), today: day("2027-01-06")) == "child, 2 years old, turns 2 today")
+    #expect(FamilyText.details(entry(birthday: twentyFour), today: day("2027-01-06")) == "child, turns 2 today")
     let four = Birthday(day: 15, month: 6, year: 2022)!
     #expect(FamilyText.details(entry(birthday: four), today: day("2027-01-06")) == "child, 4 years old, birthday 15 June")
 }
@@ -449,7 +449,7 @@ private func entry(
     let turns = Birthday(day: 9, month: 1, year: 2025)!
     #expect(FamilyText.details(entry(birthday: turns), today: day("2027-01-06")) == "child, 23 months, turns 2 on Saturday 9 January")
     #expect(FamilyText.details(entry(birthday: turns), today: day("2027-01-08")) == "child, 23 months, turns 2 tomorrow")
-    #expect(FamilyText.details(entry(birthday: turns), today: day("2027-01-09")) == "child, 2 years old, turns 2 today")
+    #expect(FamilyText.details(entry(birthday: turns), today: day("2027-01-09")) == "child, turns 2 today")
     let thirty = Birthday(day: 5, month: 2, year: 2025)!
     #expect(FamilyText.details(entry(birthday: thirty), today: day("2027-01-06")) == "child, 23 months, turns 2 on Friday 5 February")
 }
@@ -464,8 +464,8 @@ private func entry(
 @Test func detailsForTwentyNinthOfFebruary() {
     let leap = Birthday(day: 29, month: 2, year: 2000)!
     #expect(FamilyText.details(entry(birthday: leap), today: day("2027-02-27")) == "child, 26 years old, turns 27 tomorrow")
-    #expect(FamilyText.details(entry(birthday: leap), today: day("2027-02-28")) == "child, 27 years old, turns 27 today")
-    #expect(FamilyText.details(entry(birthday: leap), today: day("2028-02-29")) == "child, 28 years old, turns 28 today")
+    #expect(FamilyText.details(entry(birthday: leap), today: day("2027-02-28")) == "child, turns 27 today")
+    #expect(FamilyText.details(entry(birthday: leap), today: day("2028-02-29")) == "child, turns 28 today")
     let expected = Birthday(day: 29, month: 2, year: 2028)!
     #expect(FamilyText.details(entry(birthday: expected), today: day("2027-01-06")) == "child, due on Tuesday 29 February 2028")
 }
