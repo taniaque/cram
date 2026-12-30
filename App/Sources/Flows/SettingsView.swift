@@ -6,7 +6,7 @@ struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
 
-    @State private var busy = false
+    @State private var runningJobs = 0
     @State private var restoreBackup: Backup?
     @State private var showingRestore = false
     @State private var backupMessage: String?
@@ -35,8 +35,8 @@ struct SettingsView: View {
                             .toggleStyle(.switch)
                             .tint(Palette.done)
                         HStack {
-                            Text("At").font(.bodyText)
-                            Picker("Hour", selection: $model.reminderHour) {
+                            Text("Remind me at").font(.bodyText)
+                            Picker("Remind me at", selection: $model.reminderHour) {
                                 ForEach(0..<24, id: \.self) { hour in
                                     Text(String(format: "%02d:00", hour)).tag(hour)
                                 }
@@ -64,7 +64,7 @@ struct SettingsView: View {
                         VStack(alignment: .leading, spacing: 8) {
                             Button("Restore a backup") { restore() }
                                 .buttonStyle(PillButtonStyle())
-                                .disabled(busy)
+                                .disabled(runningJobs > 0)
                             Text("People and groups from the backup are added, and anyone you deleted since then comes back. Where someone is in both, the newer version stays.")
                                 .font(.small)
                                 .foregroundStyle(Palette.secondary)
@@ -76,14 +76,19 @@ struct SettingsView: View {
                         dataRow("Export history", detail: "Save every note as a spreadsheet.") {
                             export(history: true)
                         }
+                        Text("These files are not locked. Anyone who has them can read your notes.")
+                            .font(.small)
+                            .foregroundStyle(Palette.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                         Button("Show in Finder") { showData() }
                             .buttonStyle(PillButtonStyle())
+                            .disabled(runningJobs > 0)
                     }
                     Text("Cram has no account and no server. Your people stay on this Mac.")
                         .font(.bodyText)
                         .foregroundStyle(Palette.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                    if busy {
+                    if runningJobs > 0 {
                         HStack(spacing: 8) {
                             ProgressView().controlSize(.small)
                             Text("Working…").font(.small).foregroundStyle(Palette.secondary)
@@ -103,6 +108,7 @@ struct SettingsView: View {
         }
         .frame(width: 460)
         .background(Palette.background)
+        .onExitCommand { dismiss() }
         .confirmationDialog("Restore this backup?", isPresented: $showingRestore, titleVisibility: .visible) {
             Button("Restore backup") {
                 if let restoreBackup { model.restore(restoreBackup) }
@@ -118,26 +124,32 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 8) {
             Button(title, action: action)
                 .buttonStyle(PillButtonStyle())
-                .disabled(busy)
+                .disabled(runningJobs > 0)
             Text(detail).font(.small).foregroundStyle(Palette.secondary)
         }
     }
 
     private func backUp() {
-        busy = true
+        runningJobs += 1
         backupMessage = nil
+        let people = model.library.allPeople
+        let groups = model.library.allGroups
+        let today = model.today
         Task {
-            defer { busy = false }
-            if let url = await FileService.saveBackup(model.makeBackup(), today: model.today) {
+            defer { runningJobs -= 1 }
+            let backup = await Task.detached(priority: .userInitiated) {
+                Backup(created: Date(), people: people, groups: groups)
+            }.value
+            if let url = await FileService.saveBackup(backup, today: today) {
                 backupMessage = "Backed up everything to \(url.lastPathComponent)."
             }
         }
     }
 
     private func restore() {
-        busy = true
+        runningJobs += 1
         Task {
-            defer { busy = false }
+            defer { runningJobs -= 1 }
             do {
                 guard let url = await FileService.chooseBackup() else { return }
                 let backup = try await Task.detached(priority: .userInitiated) {
@@ -154,11 +166,11 @@ struct SettingsView: View {
     }
 
     private func export(history: Bool) {
-        busy = true
+        runningJobs += 1
         let people = model.library.people
         let groups = model.library.groups
         Task {
-            defer { busy = false }
+            defer { runningJobs -= 1 }
             do {
                 let url = history ? await FileService.saveHistoryCSV() : await FileService.savePeopleCSV()
                 guard let url else { return }
