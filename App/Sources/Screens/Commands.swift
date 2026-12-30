@@ -30,11 +30,23 @@ struct EditorRoute: Identifiable, Hashable {
 final class WindowState {
     var sheet: EditorRoute?
     var focusRequest: WindowFocus?
-    var noteDrafts: [Person.ID: String] = [:]
+    struct Draft: Codable {
+        var person: Person?
+        var personText = ""
+        var note = ""
+    }
+
+    var noteDrafts: [Person.ID: String] = [:] {
+        didSet { persistDrafts() }
+    }
+    var quickLogDraft = Draft() {
+        didSet { persistDrafts() }
+    }
     /// A group waiting for the delete question, from the menu, the context menu or VoiceOver.
     var groupToDelete: PersonGroup?
 
     private static let draftsKey = "noteDrafts"
+    private static let quickLogKey = "quickLogDraft"
     private let keepsDrafts: Bool
 
     init(keepsDrafts: Bool = true) {
@@ -46,9 +58,19 @@ final class WindowState {
             else { return }
             drafts[id] = text
         }
+        if let data = UserDefaults.standard.data(forKey: Self.quickLogKey),
+           let draft = try? JSONDecoder().decode(Draft.self, from: data) {
+            quickLogDraft = draft
+        }
     }
 
-    /// Written when the app quits or loses focus, so a half-typed note survives both.
+    func dropDrafts(notIn people: [Person]) {
+        let ids = Set(people.filter { $0.deleted == nil }.map(\.id))
+        noteDrafts = noteDrafts.filter { ids.contains($0.key) }
+        if let id = quickLogDraft.person?.id, !ids.contains(id) { quickLogDraft = Draft() }
+    }
+
+    /// Every change is written at once, so quitting never depends on a window still being open.
     func persistDrafts() {
         guard keepsDrafts else { return }
         let stored = noteDrafts.reduce(into: [String: String]()) { result, entry in
@@ -56,6 +78,9 @@ final class WindowState {
             result[entry.key.uuidString] = entry.value
         }
         UserDefaults.standard.set(stored, forKey: Self.draftsKey)
+        if let data = try? JSONEncoder().encode(quickLogDraft) {
+            UserDefaults.standard.set(data, forKey: Self.quickLogKey)
+        }
     }
 }
 

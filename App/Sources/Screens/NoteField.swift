@@ -10,10 +10,11 @@ struct NoteField: View {
     var label = "Note"
     /// The person the text belongs to, so each one keeps its own typing undo. Nil shares one stack.
     var undoKey: Person.ID?
+    var ignoredRange: NSRange? = nil
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            GrowingTextView(text: $text, isFocused: isFocused, undoKey: undoKey)
+            GrowingTextView(text: $text, isFocused: isFocused, undoKey: undoKey, ignoredRange: ignoredRange)
                 .frame(minHeight: 56, maxHeight: 190)
                 .font(.note)
                 .foregroundStyle(Palette.ink)
@@ -34,6 +35,8 @@ private struct GrowingTextView: NSViewRepresentable {
     @Binding var text: String
     @Binding var isFocused: Bool
     var undoKey: Person.ID?
+    var ignoredRange: NSRange?
+    @Environment(AppModel.self) private var model
 
     func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
 
@@ -79,18 +82,35 @@ private struct GrowingTextView: NSViewRepresentable {
         let switched = coordinator.parent.undoKey != undoKey
         coordinator.parent = self
         container.setFocus(isFocused)
-        guard let editor = container.textView, editor.string != text else { return }
-        // Never assign over typing still on the stack: the next Command-Z would replay stale ranges.
-        // A set within the same person (a saved note) clears it; a switch keeps each person's own stack.
-        if !switched { coordinator.stack.removeAllActions() }
-        editor.string = text
-        container.invalidateIntrinsicContentSize()
-        container.needsLayout = true
+        guard let editor = container.textView else {
+            updateFollowUp(in: container)
+            return
+        }
+        if editor.string != text {
+            // Never assign over typing still on the stack: the next Command-Z would replay stale ranges.
+            // A set within the same person (a saved note) clears it; a switch keeps each person's own stack.
+            if !switched { coordinator.stack.removeAllActions() }
+            editor.string = text
+            container.invalidateIntrinsicContentSize()
+            container.needsLayout = true
+        }
+        updateFollowUp(in: container)
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: EditorContainer, context: Context) -> CGSize? {
         let width = proposal.width ?? nsView.bounds.width
         return CGSize(width: width, height: min(190, nsView.measuredHeight(for: width)))
+    }
+
+    private func updateFollowUp(in container: EditorContainer) {
+        guard let editor = container.textView else { return }
+        editor.layoutManager?.removeTemporaryAttributes(editor.textStorage)
+        guard let match = FollowUpParser.parse(text, today: model.today) else { return }
+        let range = NSRange(match.range, in: text)
+        guard range != ignoredRange else { return }
+        editor.layoutManager?.addTemporaryAttributes(
+            [.foregroundColor: NSColor(Palette.action)], forCharacterRange: range
+        )
     }
 
     static func dismantleNSView(_ container: EditorContainer, coordinator: Coordinator) {
@@ -118,6 +138,7 @@ private struct GrowingTextView: NSViewRepresentable {
         func textDidChange(_ notification: Notification) {
             guard let editor = notification.object as? NSTextView else { return }
             parent.text = editor.string
+            if let container { updateFollowUp(in: container) }
             container?.invalidateIntrinsicContentSize()
             container?.needsLayout = true
         }
@@ -182,8 +203,17 @@ private final class EditorContainer: NSView {
     }
 
     func setFocus(_ value: Bool) {
+        let becameFocused = value && !focusRequested
         focusRequested = value
-        guard let window, value != (window.firstResponder === textView) else { return }
+        guard let window, value != (window.firstResponder === textView) else {
+            if becameFocused {
+                textView?.setSelectedRange(NSRange(location: (textView?.string ?? "").utf16.count, length: 0))
+            }
+            return
+        }
+        if becameFocused, let textView {
+            textView.setSelectedRange(NSRange(location: textView.string.utf16.count, length: 0))
+        }
         if value {
             window.makeFirstResponder(textView)
         } else {
@@ -196,10 +226,14 @@ struct FollowUpHint: View {
     @Environment(AppModel.self) private var model
     let text: String
     var notice: String?
+    @Binding var ignoredRange: NSRange?
 
     private var match: FollowUpMatch? { FollowUpParser.parse(text, today: model.today) }
+    private var range: NSRange? { match.map { NSRange($0.range, in: text) } }
+    private var ignored: Bool { range != nil && range == ignoredRange }
     private var message: String {
         if let notice { return notice }
+        if ignored { return "No follow-up from this note" }
         if let day = match?.day {
             return "Follow up on \(DueText.date(day, today: model.today, locale: Locale(identifier: "en_GB")))"
         }
@@ -207,11 +241,24 @@ struct FollowUpHint: View {
     }
 
     var body: some View {
-        Text(message)
-            .font(.small)
-            .foregroundStyle(notice == nil && match != nil ? Palette.action : Palette.secondary)
-            .fixedSize(horizontal: false, vertical: true)
-            .modifier(LiveAnnouncement(message: message))
+        HStack(alignment: .top, spacing: 12) {
+            Text(message)
+                .font(.small)
+                .foregroundStyle(notice == nil && match != nil && !ignored ? Palette.action : Palette.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .modifier(LiveAnnouncement(message: message))
+            if notice == nil, match != nil {
+                Button(ignored ? "Use it" : "Ignore") {
+                    ignoredRange = ignored ? nil : range
+                }
+                .buttonStyle(.plain)
+                .font(.small)
+                .foregroundStyle(Palette.secondary)
+            }
+        }
+        .onChange(of: range) { _, new in
+            if ignoredRange != nil, ignoredRange != new { ignoredRange = nil }
+        }
     }
 }
 

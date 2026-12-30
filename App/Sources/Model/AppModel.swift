@@ -185,11 +185,11 @@ final class AppModel {
         }
     }
 
-    func log(_ text: String, for id: Person.ID, kind: InteractionKind? = nil) {
+    func log(_ text: String, for id: Person.ID, kind: InteractionKind? = nil, ignoreFollowUp: Bool = false) {
         guard !isReadOnly else { refuseChange(); return }
         let now = Date()
         guard change(.addEntry, { library in
-            library.log(note: text, for: id, today: today, kind: kind, now: now)
+            library.log(note: text, for: id, today: today, kind: kind, ignoreFollowUp: ignoreFollowUp, now: now)
         }) else { return }
         // The note box and the quick log confirm a saved note where it was written.
         say(.addEntry, followUp: library.person(id)?.followUp, showsInWindow: false)
