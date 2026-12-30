@@ -6,14 +6,14 @@ For whoever picks this up next. Newest state first.
 
 Step 0 is done: pushing, key guard, StepFun, Mistral Vibe and the Mac build all work.
 
-Milestone 1, the foundation, is nearly complete. Each piece is built on its own `work/<name>` branch, reviewed by a second worker, then merged.
+Milestone 1, the foundation, is complete apart from its first Mac build. Each piece is built on its own `work/<name>` branch, reviewed by a second worker, then merged.
 
 - [x] Data model, dates in words, type detection, people list
 - [x] Storage on disk and the operations that change it
 - [x] Reminders, backup, CSV export
 - [x] Colours, type styles, building blocks
-- [ ] Import from LinkedIn and Contacts, with duplicate handling: in review
-- [ ] App state, undo, saving, Mac services: in review
+- [x] Import from LinkedIn and Contacts, with duplicate handling
+- [ ] App state, undo, saving, Mac services: merged, first Mac build still to come, second review under way
 
 Milestone 2, the screens, is under way: two competing versions of the main window, and the sheets for import, editing, quick log and settings.
 
