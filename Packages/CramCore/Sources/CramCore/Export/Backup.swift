@@ -76,6 +76,6 @@ public struct Backup: Equatable, Sendable {
     }
 }
 
-public enum BackupError: Error, Equatable {
+enum BackupError: Error, Equatable {
     case notABackup, newerVersion(Int), damaged
 }

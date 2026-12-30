@@ -154,6 +154,6 @@ public struct LibraryFolder: Sendable {
     }
 }
 
-public enum LibraryError: Error, Equatable {
+enum LibraryError: Error, Equatable {
     case newerVersion(Int)
 }
