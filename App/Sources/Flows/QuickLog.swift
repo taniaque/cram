@@ -1,3 +1,4 @@
+import Accessibility
 import CramCore
 import SwiftUI
 
@@ -253,7 +254,7 @@ struct QuickLog: View {
             message += " Next follow-up \(DueText.date(day, today: model.today))"
         }
         savedMessage = message
-        AccessibilityNotification.Announcement(message).perform()
+        AccessibilityNotification.Announcement(message).post()
         note = ""
         focused = nil
         noteFocused = false

@@ -1,3 +1,4 @@
+import Accessibility
 import AppKit
 import CramCore
 import SwiftUI
@@ -219,7 +220,7 @@ private struct LiveAnnouncement: ViewModifier {
 
     func body(content: Content) -> some View {
         content.onChange(of: message) { _, new in
-            AccessibilityNotification.Announcement(new).perform()
+            AccessibilityNotification.Announcement(new).post()
         }
     }
 }
