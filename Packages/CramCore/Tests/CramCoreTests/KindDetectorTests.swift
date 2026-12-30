@@ -45,9 +45,31 @@ import Testing
 }
 
 @Test func keywordsAreWholeWords() {
-    for text in ["coffeehouse", "recall", "emailedness", "meetings", "coffee2", "2coffee"] {
+    for text in ["coffeehouse", "recall", "emailedness", "coffee2", "2coffee"] {
         #expect(KindDetector.detect(text) == .note)
     }
+    #expect(KindDetector.detect("meetings") == .meeting)
     #expect(KindDetector.detect("(Coffee), with Amina!") == .meal)
     #expect(KindDetector.detect("coffee\nwith Amina") == .meal)
+}
+
+@Test func knownWordsKeepTheirKindInOtherForms() {
+    for word in ["calls", "calling", "phoning", "video call"] {
+        #expect(KindDetector.detect("\(word) with Amina") == .call)
+    }
+    for word in ["emails", "emailing", "e-mailed", "e-mailing", "mailing"] {
+        #expect(KindDetector.detect("\(word) to Amina") == .email)
+    }
+    for word in ["lunches", "dinners", "coffees", "beers", "drinks", "teas"] {
+        #expect(KindDetector.detect("Had \(word) with Amina") == .meal)
+    }
+    for word in ["meetings", "visits", "visiting", "interviews"] {
+        #expect(KindDetector.detect("\(word) with Amina") == .meeting)
+    }
+}
+
+@Test func futureAndPersonalCallWordingStillSetsTheKind() {
+    #expect(KindDetector.detect("Will call Amina next week") == .call)
+    #expect(KindDetector.detect("Call her next week") == .call)
+    #expect(KindDetector.detect("I will call her next week") == .call)
 }

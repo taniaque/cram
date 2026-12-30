@@ -3,6 +3,7 @@ import Testing
 @testable import CramCore
 
 private let today = CalendarDay("2026-12-30")!
+private let monday = CalendarDay("2027-03-01")!
 
 private func day(_ text: String) -> CalendarDay { CalendarDay(text)! }
 
@@ -135,4 +136,105 @@ private func day(_ text: String) -> CalendarDay { CalendarDay(text)! }
     #expect(match.map { long[$0.range] } == "in 2 weeks")
     let longTrap = String(repeating: "raised in 6m tranches and ", count: 1500) + "sold"
     #expect(FollowUpParser.parse(longTrap, today: today) == nil)
+}
+
+@Test func refusalsSetNoDateOnlyBesideTheCue() {
+    for text in [
+        "Please do not follow up in 2 weeks", "Don't remind me in 3 days",
+        "Don’t remind me in 3 days", "No need to ping in 2 weeks",
+        "Follow up not in 2 weeks", "never chase again in 2 weeks"
+    ] {
+        #expect(FollowUpParser.parse(text, today: monday) == nil)
+    }
+    #expect(FollowUpParser.parse("Not happy with the draft. Follow up in 2 weeks", today: monday)?.day == day("2027-03-15"))
+    #expect(FollowUpParser.parse("She does not like calls, follow up in 2 weeks", today: monday)?.day == day("2027-03-15"))
+    #expect(FollowUpParser.parse("Do not follow up in 2 weeks. Ping Amina tomorrow", today: monday)?.day == day("2027-03-02"))
+}
+
+@Test func anOpeningDateBeforeTheCueCountsWhenNoDateFollows() {
+    let cases: [(String, String)] = [
+        ("In 2 weeks, follow up with Amina", "2027-03-15"),
+        ("Tomorrow, ping Amina", "2027-03-02"),
+        ("On 14 March, remind me to call", "2027-03-14"),
+        ("Friday, check back", "2027-03-05")
+    ]
+    for (text, expected) in cases {
+        #expect(FollowUpParser.parse(text, today: monday)?.day == day(expected))
+    }
+    #expect(FollowUpParser.parse("Tomorrow, follow up on 14 March", today: monday)?.day == day("2027-03-14"))
+    #expect(FollowUpParser.parse("Met on Friday, catch up went well", today: monday) == nil)
+    #expect(FollowUpParser.parse("Friday, catch up went well", today: monday) == nil)
+    #expect(FollowUpParser.parse("We met on Friday, catch up went well", today: monday) == nil)
+}
+
+@Test func whitespaceInsideCuesAndDatesIsInterchangeable() {
+    #expect(FollowUpParser.parse("Follow  up in 2 weeks", today: monday)?.day == day("2027-03-15"))
+    #expect(FollowUpParser.parse("follow up in 2\u{00A0}weeks", today: monday)?.day == day("2027-03-15"))
+    #expect(FollowUpParser.parse("Remind\tme on 14\u{00A0}March", today: monday)?.day == day("2027-03-14"))
+}
+
+@Test func abbreviatedMonthsDoNotEndTheSentence() {
+    let cases: [(String, String)] = [
+        ("Follow up on Mar. 14", "2027-03-14"),
+        ("Follow up on Sept. 3", "2027-09-03"),
+        ("Follow up on 14 Mar.", "2027-03-14")
+    ]
+    for (text, expected) in cases {
+        #expect(FollowUpParser.parse(text, today: monday)?.day == day(expected))
+    }
+}
+
+@Test func aCoupleNeedsNoOf() {
+    #expect(FollowUpParser.parse("Follow up in a couple weeks", today: monday)?.day == day("2027-03-15"))
+    #expect(FollowUpParser.parse("Follow up in a couple of weeks", today: monday)?.day == day("2027-03-15"))
+}
+
+@Test func aWeekdayAndDateMakeOneFullDate() {
+    let cases = [
+        ("follow up on Friday, 12 March", "2027-03-12", "on Friday, 12 March"),
+        ("follow up on Thursday 11 March 2027", "2027-03-11", "on Thursday 11 March 2027")
+    ]
+    for (text, expected, range) in cases {
+        let match = FollowUpParser.parse(text, today: monday)
+        #expect(match?.day == day(expected))
+        #expect(match.map { String(text[$0.range]) } == Optional(range))
+    }
+}
+
+@Test func numericDatesRequireOnePossibleReading() {
+    let cases: [(String, String)] = [
+        ("14/03/2027", "2027-03-14"), ("14.03.2027", "2027-03-14"),
+        ("2027.03.14", "2027-03-14"), ("03/14/2027", "2027-03-14")
+    ]
+    for (date, expected) in cases {
+        #expect(FollowUpParser.parse("Follow up on \(date)", today: monday)?.day == day(expected))
+    }
+    #expect(FollowUpParser.parse("Follow up on 03/04/2027", today: monday) == nil)
+    #expect(FollowUpParser.parse("Follow up on 31/02/2027", today: monday) == nil)
+}
+
+@Test func endMarkersWorkAfterACue() {
+    #expect(FollowUpParser.parse("Follow up EOM", today: monday)?.day == day("2027-03-31"))
+    #expect(FollowUpParser.parse("Follow up EOW", today: monday)?.day == day("2027-03-05"))
+    #expect(FollowUpParser.parse("Follow up EOY", today: monday)?.day == day("2027-12-31"))
+    #expect(FollowUpParser.parse("Follow up end of next April", today: monday)?.day == day("2027-04-30"))
+    #expect(FollowUpParser.parse("Follow up end of April", today: monday)?.day == day("2027-04-30"))
+}
+
+@Test func followingUpWithSomeoneKeepsItsExistingMeaning() {
+    let text = "Following up with Amina in 2 weeks"
+    let match = FollowUpParser.parse(text, today: monday)
+    #expect(match?.day == day("2027-03-15"))
+    #expect(match.map { text[$0.range] } == "in 2 weeks")
+}
+
+@Test func hyphenatedCuesAndShortUnitsDoNotMakeFalseMatches() {
+    #expect(FollowUpParser.parse("Ping-pong with Amina tomorrow, then lunch", today: monday) == nil)
+    #expect(FollowUpParser.parse("Follow up in 6m tranches with Amina", today: monday) == nil)
+    #expect(FollowUpParser.parse("Follow up in 6m with Amina", today: monday)?.day == day("2027-09-01"))
+    #expect(FollowUpParser.parse("Follow up in 6m. Amina is away", today: monday)?.day == day("2027-09-01"))
+    #expect(FollowUpParser.parse("Follow up in 6m, then call", today: monday)?.day == day("2027-09-01"))
+    #expect(FollowUpParser.parse("Follow up in 6m about the plan", today: monday)?.day == day("2027-09-01"))
+    #expect(FollowUpParser.parse("Follow up in 6m on the plan", today: monday)?.day == day("2027-09-01"))
+    #expect(FollowUpParser.parse("Follow up in 6m to discuss", today: monday)?.day == day("2027-09-01"))
 }
