@@ -34,8 +34,8 @@ private func backupFixture() -> Backup {
 
 @Test func backupIsReadableJsonWithSortedKeysAndMillisecondDates() throws {
     let text = String(data: try backupFixture().data(), encoding: .utf8)!
-    #expect(text.contains("\"format\" : \"cram-backup\""))
-    #expect(text.contains("\"version\" : 1"))
+    #expect(text.contains("\"format\":\"cram-backup\""))
+    #expect(text.contains("\"version\":1"))
     #expect(text.contains(".250Z"))
     #expect(text.contains(".500Z"))
     let keys = ["created", "format", "groups", "people", "version"]
@@ -66,6 +66,11 @@ private func backupFixture() -> Backup {
     let other = Data("{\"format\": \"other\", \"version\": 1}".utf8)
     #expect(throws: BackupError.notABackup) { try Backup(data: other) }
     #expect(throws: BackupError.notABackup) { try Backup(data: Data("[1, 2]".utf8)) }
+}
+
+@Test func aBackupThatWasCutOffIsDamaged() throws {
+    let data = try Backup(created: Date(timeIntervalSince1970: 1_800_000_000), people: [Person(name: "Amina Okello")], groups: []).data()
+    #expect(throws: BackupError.damaged) { try Backup(data: data.dropLast(40)) }
 }
 
 @Test func newerVersionWhenVersionIsHigher() {

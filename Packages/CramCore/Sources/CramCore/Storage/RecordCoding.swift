@@ -3,6 +3,13 @@ import Foundation
 internal enum RecordCoding {
     private static let dateFormatter = UTCDateFormatter()
 
+    /// One line for a whole backup: a third smaller, and still text that any editor opens.
+    static var compactEncoder: JSONEncoder {
+        let encoder = encoder
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        return encoder
+    }
+
     static var encoder: JSONEncoder {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]

@@ -124,3 +124,11 @@ private func person(
     #expect(list.count(.upcoming) == 1_666)
     #expect(list.sections(.everyone, search: "network bao").flatMap(\.people).count == 2_500)
 }
+
+@Test func searchFindsNamesWithAnApostropheHoweverTheyAreTyped() {
+    let people = [Person(name: "Zuri O'Hara"), Person(name: "Nia D’Souza"), Person(name: "Omar Farouk")]
+    let list = PeopleList(people: people, groups: [], today: CalendarDay("2027-03-01")!)
+    func found(_ search: String) -> [String] { list.sections(.everyone, search: search).flatMap(\.people).map(\.name) }
+    for search in ["ohara", "o'hara", "O’Hara", "hara", "zuri oh"] { #expect(found(search) == ["Zuri O'Hara"], "\(search)") }
+    #expect(found("dsouza") == ["Nia D’Souza"])
+}

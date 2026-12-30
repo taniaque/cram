@@ -1,17 +1,19 @@
 import Foundation
 
 enum Text {
+    private static let locale = Locale(identifier: "en")
+
     static func folded(_ text: String) -> String {
         text.folding(
             options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive],
-            locale: Locale(identifier: "en")
+            locale: locale
         ).lowercased()
     }
 
     static func compare(_ left: String, _ right: String) -> ComparisonResult {
         let comparison = left.compare(
             right, options: [.numeric, .caseInsensitive, .diacriticInsensitive, .widthInsensitive],
-            locale: Locale(identifier: "en")
+            locale: locale
         )
         if comparison != .orderedSame { return comparison }
         let foldedLeft = folded(left)

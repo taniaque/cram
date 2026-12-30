@@ -54,7 +54,7 @@ public struct PeopleList: Sendable {
         let entries = people.filter { $0.deleted == nil }.map { person in
             let fields = [person.name, person.organisation, person.role,
                           person.groupID.flatMap { groupNames[$0] } ?? ""] + person.tags
-            return Entry(person: person, searchWords: fields.flatMap(Self.words))
+            return Entry(person: person, searchWords: fields.flatMap(Self.searchWords))
         }
         dueSorted = entries.sorted { a, b in
             switch (a.person.followUp, b.person.followUp) {
@@ -110,6 +110,13 @@ public struct PeopleList: Sendable {
         case .everyone: return everyoneCount
         case .group(let id): return groupCounts[id, default: 0]
         }
+    }
+
+    /// An apostrophe does not split a word, so "ohara" and "o'hara" both find O'Hara; "hara" does too.
+    private static func searchWords(_ text: String) -> [String] {
+        let words = words(text)
+        return words + text.split(whereSeparator: \.isWhitespace).filter { $0.contains { "'’".contains($0) } }
+            .map { Text.folded(String($0)).filter { $0.isLetter || $0.isNumber } }
     }
 
     private static func words(_ text: String) -> [String] {
