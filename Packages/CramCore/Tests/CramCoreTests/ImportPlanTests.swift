@@ -365,6 +365,121 @@ import Testing
         })
     }
 
+    @Test func phoneMatchOutranksNameOrganisationMatch() {
+        let byNameOrg = Person(name: "Amina Okello", organisation: "Baobab", created: created)
+        let byPhone = Person(name: "Amina Okello", phones: ["+44 20 7946 0958"], created: created)
+        let candidate = ImportCandidate(
+            name: "Amina Okello", organisation: "Baobab", phones: ["02079460958"]
+        )
+        guard case .perhaps(let id) = ImportPlan(
+            candidates: [candidate], existing: [byNameOrg, byPhone]
+        ).items[0].outcome else {
+            Issue.record("Two certain matches must be ambiguous"); return
+        }
+        #expect(id == byPhone.id)
+    }
+
+    @Test func equalStrengthCertainTieChoosesEarliestPerson() {
+        let first = Person(name: "Amina Okello", emails: ["shared@example.com"], created: created)
+        let second = Person(name: "Amina Smith", emails: ["shared@example.com"], created: created)
+        let candidate = ImportCandidate(name: "Amina Okello", emails: ["SHARED@example.com"])
+        guard case .perhaps(let id) = ImportPlan(
+            candidates: [candidate], existing: [first, second]
+        ).items[0].outcome else {
+            Issue.record("Two certain matches must be ambiguous"); return
+        }
+        #expect(id == first.id)
+    }
+
+    @Test func certainMatchBeatsPerhapsMatch() {
+        let certain = Person(name: "Amina Okello", emails: ["amina@example.com"], created: created)
+        let sameNameOnly = Person(name: "Amina Okello", created: created)
+        let candidate = ImportCandidate(name: "Amina Okello", emails: ["amina@example.com"])
+        guard case .unchanged(let id) = ImportPlan(
+            candidates: [candidate], existing: [certain, sameNameOnly]
+        ).items[0].outcome else {
+            Issue.record("The certain match must win over the same-name possible match"); return
+        }
+        #expect(id == certain.id)
+    }
+
+    @Test func equalStrengthPerhapsTieChoosesEarliestPerson() {
+        let first = Person(name: "Jonah Reed", created: created)
+        let second = Person(name: "Jonah Reed", created: created)
+        guard case .perhaps(let id) = ImportPlan(
+            candidates: [ImportCandidate(name: "Jonah Reed")], existing: [first, second]
+        ).items[0].outcome else {
+            Issue.record("Expected a possible match"); return
+        }
+        #expect(id == first.id)
+    }
+
+    @Test func exactNamePerhapsOutranksSurnameOrganisationPerhaps() {
+        let byName = Person(name: "Amina Okello", created: created)
+        let byInitial = Person(name: "A Okello", organisation: "Baobab", created: created)
+        let candidate = ImportCandidate(name: "Amina Okello", organisation: "Baobab")
+        guard case .perhaps(let id) = ImportPlan(
+            candidates: [candidate], existing: [byName, byInitial]
+        ).items[0].outcome else {
+            Issue.record("Expected a possible match"); return
+        }
+        #expect(id == byName.id)
+    }
+
+    @Test func longDuplicateChainMergesIntoOneItem() throws {
+        let candidates = [
+            ImportCandidate(name: "Ada Lovelace", emails: ["ada@example.com"]),
+            ImportCandidate(name: "Ada Lovelace", emails: ["ada@example.com", "ada2@example.com"]),
+            ImportCandidate(
+                name: "Ada Lovelace", emails: ["ada2@example.com"],
+                linkedIn: "https://www.linkedin.com/in/ada"
+            ),
+            ImportCandidate(
+                name: "Ada Lovelace", phones: ["+44 20 7946 0958"],
+                linkedIn: "https://www.linkedin.com/in/ada"
+            ),
+            ImportCandidate(name: "Ada Lovelace", phones: ["02079460958"])
+        ]
+        let plan = ImportPlan(candidates: candidates, existing: [])
+        #expect(plan.items.count == 1)
+        let merged = try #require(plan.items.first)
+        #expect(merged.candidate.emails == ["ada@example.com", "ada2@example.com"])
+        #expect(merged.candidate.linkedIn == "https://www.linkedin.com/in/ada")
+        #expect(merged.candidate.phones == ["+44 20 7946 0958"])
+    }
+
+    @Test func duplicatesMergeOnPhoneAndSurnameAlone() {
+        let candidates = [
+            ImportCandidate(name: "Amina Okello", phones: ["+44 20 7946 0958"]),
+            ImportCandidate(name: "Jonah Okello", phones: ["02079460958"])
+        ]
+        let plan = ImportPlan(candidates: candidates, existing: [])
+        #expect(plan.items.count == 1)
+        #expect(plan.items[0].candidate.name == "Amina Okello")
+    }
+
+    @Test func fiveThousandPeoplePlanQuickly() {
+        let existing = (0..<5_000).map { index in
+            Person(
+                name: "Person \(index)", emails: ["person\(index)@example.com"], created: created
+            )
+        }
+        let candidates = (0..<5_000).map { index in
+            ImportCandidate(name: "Person \(index)", emails: ["PERSON\(index)@EXAMPLE.COM"])
+        }
+        let start = Date()
+        let plan = ImportPlan(candidates: candidates, existing: existing)
+        let elapsed = Date().timeIntervalSince(start)
+        #expect(plan.items.count == 5_000)
+        #expect(plan.items.allSatisfy { item in
+            if case .unchanged = item.outcome { return true }
+            return false
+        })
+        #if !DEBUG
+        #expect(elapsed < 1.0)
+        #endif
+    }
+
     @Test func oddInputDoesNotCrashOrCreateBlankContacts() {
         let candidate = ImportCandidate(
             name: "👩🏽‍💻 שלום", emails: ["", "  ", "SAME@example.com", "same@example.com"],
