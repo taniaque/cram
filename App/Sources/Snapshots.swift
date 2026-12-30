@@ -1,23 +1,108 @@
 import AppKit
+import CramCore
+import SwiftUI
 
-/// Launched with `--snapshots`, the app saves pictures of its window in light and dark mode, then quits.
-/// The build uses this to check the design. It has no effect in normal use.
+/// Each snapshot gets an off-screen window, so the build screen is never a constraint.
 enum Snapshots {
     static func takeIfRequested() async {
         guard CommandLine.arguments.contains("--snapshots") else { return }
         let folder = FileManager.default.temporaryDirectory.appending(path: "snapshots")
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        for (name, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
-            NSApp.appearance = NSAppearance(named: appearance)
-            try? await Task.sleep(for: .seconds(1))
-            guard let view = NSApp.windows.first(where: \.isVisible)?.contentView?.superview,
-                  let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds)
-            else { continue }
-            view.cacheDisplay(in: view.bounds, to: bitmap)
-            try? bitmap.representation(using: .png, properties: [:])?
-                .write(to: folder.appending(path: "gallery-\(name).png"))
+        let large = NSSize(width: 1180, height: 760)
+        let cases: [(String, NSSize, @MainActor () -> AnyView)] = [
+            ("today", large, { SnapshotContent.mode(.today) }),
+            ("person-late", large, { SnapshotContent.mode(.person) }),
+            ("composing", large, { SnapshotContent.mode(.composing) }),
+            ("everyone", large, { SnapshotContent.mode(.everyone) }),
+            ("search", large, { SnapshotContent.mode(.search) }),
+            ("empty", large, { SnapshotContent.mode(.empty) }),
+            ("caught-up", large, { SnapshotContent.mode(.caughtUp) }),
+            ("narrow", NSSize(width: 960, height: 600), { SnapshotContent.mode(.person) }),
+            ("gallery", large, { AnyView(DesignGallery()) }),
+        ]
+        for (name, size, makeView) in cases {
+            for (appearanceName, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+                let window = SnapshotWindow(size: size, view: makeView())
+                window.appearance = NSAppearance(named: appearance)
+                window.orderFront(nil)
+                await settle()
+                guard let content = window.contentView else {
+                    window.close()
+                    continue
+                }
+                content.layoutSubtreeIfNeeded()
+                let bitmap = NSBitmapImageRep(
+                    bitmapDataPlanes: nil,
+                    pixelsWide: Int(ceil(content.bounds.width * 2)),
+                    pixelsHigh: Int(ceil(content.bounds.height * 2)),
+                    bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                    colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+                )
+                if let bitmap {
+                    bitmap.size = content.bounds.size
+                    content.cacheDisplay(in: content.bounds, to: bitmap)
+                    try? bitmap.representation(using: .png, properties: [:])?
+                        .write(to: folder.appending(path: "\(name)-\(appearanceName).png"))
+                }
+                window.close()
+            }
         }
         print("snapshots: \(folder.path(percentEncoded: false))")
         NSApp.terminate(nil)
+    }
+
+    private static func settle() async {
+        for _ in 0..<8 {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+    }
+}
+
+private enum SnapshotMode { case today, person, composing, everyone, search, empty, caughtUp }
+
+private enum SnapshotContent {
+    @MainActor
+    static func mode(_ mode: SnapshotMode) -> AnyView {
+        let state = WindowState()
+        let model = AppModel.sample()
+        model.selection = model.library.people.first(where: { $0.name == "Amina Okello" })?.id
+        switch mode {
+        case .today, .person, .composing:
+            model.filter = .today
+        case .everyone:
+            model.filter = .everyone
+        case .search:
+            model.search = "ba"
+        case .empty:
+            let empty = AppModel(library: Library(), saver: nil, today: { SampleData.day })
+            return AnyView(MainWindowView().environment(empty).environment(state))
+        case .caughtUp:
+            var library = SampleData.library
+            let fixed = Date(timeIntervalSince1970: 1_800_000_000)
+            for person in library.people {
+                library.setFollowUp(SampleData.day.adding(days: 30), for: person.id, now: fixed)
+            }
+            let caughtUp = AppModel(library: library, saver: nil, today: { SampleData.day })
+            return AnyView(MainWindowView().environment(caughtUp).environment(state))
+        }
+        if mode == .composing, let id = model.selection {
+            state.noteDrafts[id] = "Coffee, wants the term sheet. Follow up in 2 weeks"
+        }
+        return AnyView(MainWindowView().environment(model).environment(state))
+    }
+}
+
+private final class SnapshotWindow: NSWindow {
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
+
+    init(size: NSSize, view: AnyView) {
+        super.init(contentRect: NSRect(origin: .zero, size: size),
+                   styleMask: [.titled, .resizable, .miniaturizable, .fullSizeContentView],
+                   backing: .buffered, defer: false)
+        titleVisibility = .hidden
+        titlebarAppearsTransparent = true
+        isReleasedWhenClosed = false
+        contentView = NSHostingView(rootView: view)
+        setContentSize(size)
     }
 }
