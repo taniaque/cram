@@ -75,6 +75,10 @@ struct FamilyRow: View {
     }
 
     private func open(_ id: Person.ID) {
+        if model.filter == .today {
+            model.pageInToday = id
+            return
+        }
         model.selection = id
         let visible = model.list.sections(model.filter, search: model.search)
         if !visible.contains(where: { $0.people.contains { $0.id == id } }) {

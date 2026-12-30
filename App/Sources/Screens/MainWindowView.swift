@@ -92,6 +92,7 @@ struct MainWindowView: View {
     private func searchFromToday() {
         guard model.filter == .today else { return }
         beforeSearch = (.today, nil)
+        picked = model.selection
         model.filter = .everyone
     }
 

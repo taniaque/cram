@@ -12,6 +12,7 @@ enum Snapshots {
         let cases: [(name: String, size: NSSize, view: @MainActor () -> AnyView)] = [
             ("today", tall, { SnapshotContent.mode(.today) }),
             ("today-open", tall, { SnapshotContent.mode(.todayOpen) }),
+            ("today-card", large, { SnapshotContent.mode(.todayCard) }),
             ("today-done", large, { SnapshotContent.mode(.todayDone) }),
             ("today-page", large, { SnapshotContent.mode(.todayPage) }),
             ("person-late", large, { SnapshotContent.mode(.person) }),
@@ -68,7 +69,7 @@ enum Snapshots {
 }
 
 private enum SnapshotMode {
-    case today, todayOpen, todayDone, todayPage, person, composing, everyone, everyoneDue,
+    case today, todayOpen, todayCard, todayDone, todayPage, person, composing, everyone, everyoneDue,
          search, searchNotes, manyLate, empty, caughtUp, longList, notice
 }
 
@@ -94,7 +95,7 @@ private enum SnapshotContent {
         let model = AppModel.sample()
         let amina = model.library.people.first(where: { $0.name == "Amina Okello" })?.id
         switch mode {
-        case .today, .todayOpen, .todayDone, .todayPage, .caughtUp:
+        case .today, .todayOpen, .todayCard, .todayDone, .todayPage, .caughtUp:
             break
         case .person, .composing, .everyone, .everyoneDue, .search, .searchNotes, .notice:
             model.filter = .everyone
@@ -126,6 +127,9 @@ private enum SnapshotContent {
             model.openInToday = amina
             state.noteDrafts[amina] = "Coffee, wants the term sheet. Follow up in 2 weeks"
         }
+        if mode == .todayCard {
+            state.cardInSnapshot = model.library.people.first { $0.name == "Mei Tanaka" }?.id
+        }
         if mode == .todayPage, let amina {
             model.pageInToday = amina
         }
@@ -140,6 +144,10 @@ private enum SnapshotContent {
                             today: SampleData.day, followUp: nil, kind: .call, now: fixed)
                 library.log("Coffee. Compared notes on the founders we both met at the summit.", for: jonas,
                             today: SampleData.day, followUp: nil, kind: .meal, now: fixed)
+            }
+            if let mei = library.people.first(where: { $0.name == "Mei Tanaka" })?.id {
+                library.log("Call. Wished her a happy birthday.", for: mei,
+                            today: SampleData.day, followUp: nil, kind: .call, now: fixed)
             }
             let done = AppModel(library: library, saver: nil, today: { SampleData.day })
             return AnyView(MainWindowView().environment(done).environment(state))

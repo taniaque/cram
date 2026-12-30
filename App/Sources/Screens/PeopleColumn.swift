@@ -44,9 +44,8 @@ struct PeopleColumnView: View {
     private var title: String {
         if searching { return "Search" }
         switch model.filter {
-        case .today: return "Today"
         case .upcoming: return "Upcoming"
-        case .everyone, .due: return "Everyone"
+        case .today, .everyone, .due: return "Everyone"
         case .group(let id): return model.library.groups.first(where: { $0.id == id })?.name ?? "Group"
         }
     }
@@ -296,9 +295,8 @@ struct PeopleColumnView: View {
     private var symbol: String {
         if searching { return AppIcon.everyone.symbol }
         switch model.filter {
-        case .today: return AppIcon.today.symbol
         case .upcoming: return AppIcon.upcoming.symbol
-        case .everyone, .due: return AppIcon.everyone.symbol
+        case .today, .everyone, .due: return AppIcon.everyone.symbol
         case .group: return "circle.fill"
         }
     }
@@ -306,9 +304,8 @@ struct PeopleColumnView: View {
     private var colour: Color {
         if searching { return AppIcon.everyone.colour }
         switch model.filter {
-        case .today: return AppIcon.today.colour
         case .upcoming: return AppIcon.upcoming.colour
-        case .everyone, .due: return AppIcon.everyone.colour
+        case .today, .everyone, .due: return AppIcon.everyone.colour
         case .group(let id): return model.library.groups.first(where: { $0.id == id })?.colour.dot ?? Palette.secondary
         }
     }

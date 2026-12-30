@@ -5,8 +5,13 @@ import SwiftUI
 /// follow-up.
 struct WeekStrip: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let openPage: (Person.ID) -> Void
     @State private var dropTarget: CalendarDay?
+    @State private var hoveredDay: CalendarDay?
+    @State private var hoveredPerson: Person.ID?
+
+    private var motion: Animation? { reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.7) }
 
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
@@ -19,13 +24,15 @@ struct WeekStrip: View {
 
     private func column(_ day: DayPlan.Day) -> some View {
         let isToday = day.day == model.today
+        let hovered = hoveredDay == day.day
         return VStack(alignment: .leading, spacing: 2) {
             Text(day.weekday).font(.small)
                 .foregroundStyle(isToday ? AppIcon.today.colour : Palette.secondary)
             Text("\(day.day.day)").font(.composerTitle)
                 .foregroundStyle(dropTarget == day.day ? Palette.action : isToday ? AppIcon.today.colour : Palette.ink)
+                .scaleEffect(dropTarget == day.day ? 1.2 : 1, anchor: .leading)
             HStack(spacing: 5) {
-                HStack(spacing: -10) {
+                HStack(spacing: hovered ? -3 : -10) {
                     ForEach(day.people.prefix(3)) { circle($0) }
                 }
                 if day.people.count > 3 {
@@ -33,6 +40,7 @@ struct WeekStrip: View {
                 }
                 if !day.birthdays.isEmpty {
                     Image(systemName: "gift").font(.system(size: 13, weight: .medium)).foregroundStyle(Palette.rose)
+                        .scaleEffect(hovered ? 1.25 : 1)
                 }
             }
             .frame(height: 30)
@@ -40,8 +48,14 @@ struct WeekStrip: View {
             .padding(.leading, day.people.isEmpty ? 0 : -2)
             .padding(.top, 5)
         }
+        .animation(motion, value: hoveredDay)
+        .animation(motion, value: hoveredPerson)
+        .animation(motion, value: dropTarget)
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
+        .onHover { inside in
+            if inside { hoveredDay = day.day } else if hoveredDay == day.day { hoveredDay = nil }
+        }
         .onDrop(of: [CramDrag.person], delegate: DayDrop(model: model, day: day.day, target: $dropTarget))
         .help(label(for: day))
         .accessibilityElement(children: .ignore)
@@ -54,12 +68,15 @@ struct WeekStrip: View {
     }
 
     private func circle(_ person: Person) -> some View {
-        Button { openPage(person.id) } label: {
+        PersonCardButton(person: person, openProfile: { openPage(person.id) }) {
             PersonCircle(initials: person.initials, colour: model.library.group(person.groupID)?.colour, size: 26)
                 .padding(2)
                 .background(Palette.background, in: Circle())
         }
-        .buttonStyle(.plain)
+        .scaleEffect(hoveredPerson == person.id ? 1.12 : 1)
+        .onHover { inside in
+            if inside { hoveredPerson = person.id } else if hoveredPerson == person.id { hoveredPerson = nil }
+        }
         .onDrag { CramDrag.start(person.id, as: CramDrag.person) }
     }
 
