@@ -33,6 +33,13 @@ private func entry(_ text: String, day: CalendarDay = day, created: Date = creat
     #expect(NoteSearch.find("dsouza", in: people).map(\.person.name) == ["Nia"])
 }
 
+@Test func apostropheSearchSnippetsLeaveSurroundingPunctuationOutsideTheHit() {
+    let snippet = NoteSnippet.piece(text: "About (O'Hara), tomorrow", search: "ohara")!
+    #expect(snippet.before == "About (")
+    #expect(snippet.hit == "O'Hara")
+    #expect(snippet.after == "), tomorrow")
+}
+
 @Test func noteSearchLeavesOutDeletedPeopleAndNameMatches() {
     let nameMatch = Person(name: "Term Sheet")
     let noteMatch = Person(name: "Amina", promised: "Term sheet")
@@ -52,6 +59,17 @@ private func entry(_ text: String, day: CalendarDay = day, created: Date = creat
     #expect(NoteSearch.find("te", in: [person]).count == 1)
 }
 
+@Test func cancelledNoteSearchReturnsNoResults() async {
+    let people = (0..<128).map { index in
+        Person(name: "Person \(index)", promised: "Term sheet", created: created)
+    }
+    let results = await Task.detached {
+        withUnsafeCurrentTask { $0?.cancel() }
+        return NoteSearch.find("term", in: people)
+    }.value
+    #expect(results.isEmpty)
+}
+
 @Test func newestMatchingEntryComesFirst() {
     let older = Person(name: "Older", history: [
         entry("Term sheet", day: day.adding(days: -2))
@@ -63,6 +81,17 @@ private func entry(_ text: String, day: CalendarDay = day, created: Date = creat
     let modified = day.date(hour: 0, in: TimeZone(secondsFromGMT: 0)!).addingTimeInterval(10)
     let field = Person(name: "Field", caresAbout: "Term sheet", created: created, modified: modified)
     #expect(NoteSearch.find("term", in: [older, newer, field]).map(\.person.name) == ["Field", "Newer", "Older"])
+}
+
+@Test func aNewerEntryWithoutAMatchDoesNotOutrankAnOlderMatch() {
+    let oldMatch = Person(name: "Old match", history: [
+        entry("Term sheet", day: day.adding(days: -10)),
+        entry("Unrelated", day: day),
+    ], created: created)
+    let newerMatch = Person(name: "Newer match", history: [
+        entry("Term sheet", day: day.adding(days: -1)),
+    ], created: created)
+    #expect(NoteSearch.find("term", in: [oldMatch, newerMatch]).map(\.person.name) == ["Newer match", "Old match"])
 }
 
 @Test func snippetsKeepTheHitAtTheStartMiddleAndEnd() {

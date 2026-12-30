@@ -28,7 +28,7 @@ struct CatchUpView: View {
                 .keyboardShortcut(.return)
             }
         }
-        .frame(width: 300)
+        .frame(width: 260)
         .padding(20)
     }
 }

@@ -21,6 +21,7 @@ struct ImportFlow: View {
     @State private var result = ""
     @State private var showingLeaveConfirmation = false
     @State private var summary: ImportSummary?
+    @State private var filledDetails: [Int: String] = [:]
     @State private var hasReviewChanges = false
 
     private var decisionsBinding: Binding<[Int: ImportPlan.Decision]> {
@@ -267,7 +268,10 @@ struct ImportFlow: View {
             Divider()
             ScrollView {
                 if let plan {
-                    ImportReview(plan: plan, existing: existing, decisions: decisionsBinding, source: source, search: search)
+                    ImportReview(
+                        plan: plan, existing: existing, decisions: decisionsBinding, source: source,
+                        search: search, filledDetails: filledDetails
+                    )
                         .padding(24)
                 }
             }
@@ -280,7 +284,7 @@ struct ImportFlow: View {
                 Button(importButtonTitle) { addPeople() }
                     .buttonStyle(ActionButtonStyle())
                     .keyboardShortcut(.return, modifiers: .command)
-                    .disabled(summary.map { $0.added == 0 && $0.updated == 0 } ?? true)
+                    .disabled(model.isReadOnly || (summary.map { $0.added == 0 && $0.updated == 0 } ?? true))
             }
             .padding(.horizontal, 24)
             .padding(.vertical, 16)
@@ -306,8 +310,38 @@ struct ImportFlow: View {
     private var updateCount: Int { summary?.updated ?? 0 }
 
     private func refreshSummary() {
-        guard let plan else { summary = nil; return }
-        summary = model.library.summary(plan, decisions: decisions, group: selectedGroup, now: Date())
+        guard let plan else { summary = nil; filledDetails = [:]; return }
+        let now = Date()
+        summary = model.library.summary(plan, decisions: decisions, group: selectedGroup, now: now)
+        let peopleByID = Dictionary(existing.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var details: [Int: String] = [:]
+        for item in plan.items {
+            let id: Person.ID?
+            switch item.outcome {
+            case .same(let value), .unchanged(let value): id = value
+            default: id = nil
+            }
+            guard let id, let person = peopleByID[id] else { continue }
+            var decision = decisions[item.id] ?? .skip
+            if decisions[item.id] == nil, case .same = item.outcome { decision = .merge(person.id) }
+            let rowPlan = ImportPlan(candidates: [item.candidate], existing: [person])
+            let merged = rowPlan.apply([0: decision], existing: [person], now: now).first ?? person
+            details[item.id] = filledDetails(person: person, merged: merged)
+        }
+        filledDetails = details
+    }
+
+    private func filledDetails(person: Person, merged: Person) -> String {
+        var filled: [String] = []
+        if person.name != merged.name { filled.append("name") }
+        if person.role != merged.role { filled.append("role") }
+        if person.organisation != merged.organisation { filled.append("organisation") }
+        if person.linkedIn != merged.linkedIn { filled.append("LinkedIn") }
+        if person.emails != merged.emails { filled.append("email address") }
+        if person.phones != merged.phones { filled.append("phone number") }
+        guard !filled.isEmpty else { return "Already up to date" }
+        if filled.count == 1 { return "Will fill in \(filled[0])" }
+        return "Will fill in \(filled.dropLast().joined(separator: ", ")) and \(filled.last ?? "")"
     }
 
     private func chooseGroup(_ id: PersonGroup.ID?) {
@@ -471,6 +505,7 @@ private struct ImportReview: View {
     @Binding var decisions: [Int: ImportPlan.Decision]
     let source: ImportFlow.Source
     let search: String
+    let filledDetails: [Int: String]
 
     var body: some View {
         let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -608,7 +643,7 @@ private struct ImportReview: View {
                     decisions[item.id] = .merge(person.id, useFileDetails: !usesFile(item.id))
                 }
             } else {
-                Text(existingID(item).flatMap { peopleByID[$0] }.map { filledDetails(item, person: $0) } ?? "No longer in Cram")
+                Text(filledDetails[item.id] ?? "No longer in Cram")
                     .font(.small)
                     .foregroundStyle(Palette.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -668,24 +703,6 @@ private struct ImportReview: View {
         }
     }
 
-    /// Carries the import out for this one person and names what is different afterwards.
-    private func filledDetails(_ item: ImportPlan.Item, person: Person) -> String {
-        var decision = decisions[item.id] ?? .skip
-        if decisions[item.id] == nil, case .same = item.outcome { decision = .merge(person.id) }
-        let plan = ImportPlan(candidates: [item.candidate], existing: [person])
-        let merged = plan.apply([0: decision], existing: [person], now: Date()).first ?? person
-        var filled: [String] = []
-        if person.name != merged.name { filled.append("name") }
-        if person.role != merged.role { filled.append("role") }
-        if person.organisation != merged.organisation { filled.append("organisation") }
-        if person.linkedIn != merged.linkedIn { filled.append("LinkedIn") }
-        if person.emails != merged.emails { filled.append("email address") }
-        if person.phones != merged.phones { filled.append("phone number") }
-        guard !filled.isEmpty else { return "Already up to date" }
-        if filled.count == 1 { return "Will fill in \(filled[0])" }
-        return "Will fill in \(filled.dropLast().joined(separator: ", ")) and \(filled.last ?? "")"
-    }
-
     private func isChosen(_ id: Int) -> Bool {
         switch decisions[id] {
         case .skip?: return false
@@ -695,7 +712,9 @@ private struct ImportReview: View {
     }
 
     private func setAll(_ items: [ImportPlan.Item], add: Bool) {
-        for item in items { decisions[item.id] = add ? .add : .skip }
+        var updated = decisions
+        for item in items { updated[item.id] = add ? .add : .skip }
+        decisions = updated
     }
 
     private func answerColour(_ id: Int) -> Color {

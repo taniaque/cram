@@ -56,8 +56,10 @@ public struct NoteSnippet: Equatable, Sendable {
             if raw.contains("'") || raw.contains("’") {
                 let folded = Text.folded(String(raw)).filter { $0.isLetter || $0.isNumber }
                 if words.contains(where: { folded.hasPrefix($0) }),
+                   let lower = raw.firstIndex(where: { $0.isLetter || $0.isNumber }),
+                   let upper = raw.lastIndex(where: { $0.isLetter || $0.isNumber }),
                    result == nil || wordStart < (result?.lowerBound ?? text.endIndex) {
-                    result = wordStart..<end
+                    result = lower..<raw.index(after: upper)
                 }
             }
             wordStart = end
@@ -100,7 +102,8 @@ public enum NoteSearch {
         let typedWords = Set(words(search))
         let needles = Dictionary(uniqueKeysWithValues: typedWords.map { ($0, Array($0.utf8)) })
         var matches: [RankedResult] = []
-        for person in people where person.deleted == nil && !nameMatches.contains(person.id) {
+        for (index, person) in people.enumerated() where person.deleted == nil && !nameMatches.contains(person.id) {
+            if index % 64 == 0, Task.isCancelled { return [] }
             var remaining = typedWords
             var newest: Field?
             for entry in person.history {

@@ -26,12 +26,7 @@ struct Notice: Identifiable, Equatable {
 @Observable
 @MainActor
 final class AppModel {
-    var filter: PeopleFilter {
-        didSet {
-            guard filter != oldValue else { return }
-            filterChanged()
-        }
-    }
+    var filter: PeopleFilter
     var search: String {
         didSet {
             guard search != oldValue else { return }
@@ -113,8 +108,6 @@ final class AppModel {
     private var noteSearchTask: Task<Void, Never>?
     @ObservationIgnored
     private var noteSearchGeneration: UInt = 0
-    @ObservationIgnored
-    private var noteSearchNameMatches: Set<Person.ID> = []
     @ObservationIgnored
     private var reminderService: ReminderService?
     @ObservationIgnored
@@ -431,13 +424,6 @@ final class AppModel {
         startNoteSearch(after: .milliseconds(150), generation: noteSearchGeneration)
     }
 
-    private func filterChanged() {
-        guard NoteSearch.isEligible(search), nameMatches(for: search) != noteSearchNameMatches else { return }
-        noteSearchGeneration &+= 1
-        isSearchingNotes = true
-        startNoteSearch(after: .zero, generation: noteSearchGeneration)
-    }
-
     private func libraryChangedDuringSearch() {
         guard NoteSearch.isEligible(search) else { return }
         noteSearchGeneration &+= 1
@@ -454,11 +440,15 @@ final class AppModel {
         let query = search
         let people = library.people
         let nameMatches = nameMatches(for: query)
-        noteSearchNameMatches = nameMatches
         noteSearchTask = Task { [weak self] in
             try? await Task.sleep(for: delay)
             guard !Task.isCancelled else { return }
-            let results = await Task.detached { NoteSearch.find(query, in: people, excluding: nameMatches) }.value
+            let scan = Task.detached { NoteSearch.find(query, in: people, excluding: nameMatches) }
+            let results = await withTaskCancellationHandler {
+                await scan.value
+            } onCancellation: {
+                scan.cancel()
+            }
             guard let self, self.noteSearchGeneration == generation else { return }
             self.noteResults = results
             self.isSearchingNotes = false
