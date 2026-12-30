@@ -699,7 +699,7 @@ final class CramUITests: XCTestCase {
         see(row("Sofie Maas"))
         gone(row("Amina Okello"))
         element("They replied").click()
-        see("Everybody has replied.")
+        see("Everybody has replied")
         gone(row("Sofie Maas"))
     }
 

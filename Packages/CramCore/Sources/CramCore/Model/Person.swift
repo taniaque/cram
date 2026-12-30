@@ -116,7 +116,8 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
 
     public var lastInteraction: Interaction? { history.first }
 
-    /// The oldest day in the unbroken run of marked entries at the top of history.
+    /// Since when they have not answered: the first day of the newest entries that got no reply.
+    /// Nil as soon as anything else has happened after them.
     public var noReplySince: CalendarDay? {
         guard history.first?.noReply == true else { return nil }
         return history.prefix { $0.noReply }.map(\.day).min()
@@ -159,7 +160,7 @@ public struct Interaction: Identifiable, Hashable, Codable, Sendable {
     /// The others this entry introduces, empty by default. The page where the note was written
     /// links to everyone; each of them links back to the page only.
     public var introduced: [PersonLink]
-    /// This entry got no answer.
+    /// No answer came to this. It is kept for this person only, not for others the entry names.
     public var noReply: Bool
 
     public init(

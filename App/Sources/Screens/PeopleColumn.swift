@@ -265,8 +265,8 @@ struct PeopleColumnView: View {
                 EmptyStateView(symbol: "circle", title: "No one in this group yet",
                                message: "Drag someone here from the list, or edit them and choose this group.")
             } else if model.filter == .noReply {
-                EmptyStateView(symbol: "calendar", title: "Everybody has replied.",
-                               message: "No one is waiting for an answer.")
+                EmptyStateView(symbol: AppIcon.everyone.symbol, title: "Everybody has replied",
+                               message: "When something gets no answer, say so under “Last time” on their page.")
             } else if model.filter == .due {
                 EmptyStateView(symbol: "calendar", title: "Nobody for today",
                                message: "Open someone to choose when to talk next.")
