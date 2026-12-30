@@ -277,7 +277,10 @@ enum CandidateDedup {
             let profile = ImportKeys.linkedInKey(candidate.linkedIn)
             if !profile.isEmpty { connect(.profile(profile), at: index) { ImportKeys.namesCouldMatch($0.name, $1.name) } }
             if !parts.name.isEmpty, !parts.organisation.isEmpty {
-                connect(.nameOrganisation(name: parts.name, organisation: parts.organisation), at: index) { _, _ in true }
+                connect(.nameOrganisation(name: parts.name, organisation: parts.organisation), at: index) {
+                    // Two birthdays are two people, a father and a son in one company.
+                    $0.birthday == nil || $1.birthday == nil || $0.birthday == $1.birthday
+                }
             }
             for key in phoneKeys(candidate.phones) {
                 connect(key, at: index) { first, second in

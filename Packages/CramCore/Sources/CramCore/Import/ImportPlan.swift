@@ -153,22 +153,15 @@ public struct ImportPlan: Sendable {
     ) -> Person {
         var result = person
         var changed = false
-        // The compared fields change only when the review asks for the file's versions.
+        // Only what the review showed as different changes, and only when it asks for the file's versions.
         if useFileDetails {
-            if !ImportKeys.isBlank(candidate.role), candidate.role != result.role {
-                result.role = candidate.role
-                changed = true
-            }
-            if !ImportKeys.isBlank(candidate.organisation), candidate.organisation != result.organisation {
-                result.organisation = candidate.organisation
-                changed = true
-            }
-            if !ImportKeys.isBlank(candidate.linkedIn), candidate.linkedIn != result.linkedIn {
-                result.linkedIn = candidate.linkedIn
-                changed = true
-            }
-            if let birthday = candidate.birthday, result.birthday != birthday {
-                result.birthday = birthday
+            for difference in differences(candidate, person) {
+                switch difference {
+                case .role: result.role = candidate.role
+                case .organisation: result.organisation = candidate.organisation
+                case .linkedIn: result.linkedIn = candidate.linkedIn
+                case .birthday: result.birthday = candidate.birthday
+                }
                 changed = true
             }
         }

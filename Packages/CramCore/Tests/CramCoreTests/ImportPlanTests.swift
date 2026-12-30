@@ -815,3 +815,23 @@ import Testing
     // An empty field is simply filled in, and two spellings of one address are the same.
     #expect(ImportPlan.differences(candidate, person).isEmpty)
 }
+
+@Test func theFileOnlyReplacesWhatTheReviewShowedAsDifferent() {
+    let person = Person(
+        name: "Amina Okello", role: "Director", organisation: "OldCo", linkedIn: "https://www.linkedin.com/in/amina"
+    )
+    let candidate = ImportCandidate(
+        name: "Amina Okello", role: "CEO", organisation: " OldCo ", linkedIn: "linkedin.com/in/amina/"
+    )
+    let plan = ImportPlan(candidates: [candidate], existing: [person])
+    let updated = plan.apply([0: .merge(person.id, useFileDetails: true)], existing: [person], now: Date())
+    #expect(updated.first?.role == "CEO")
+    #expect(updated.first?.organisation == "OldCo")
+    #expect(updated.first?.linkedIn == "https://www.linkedin.com/in/amina")
+}
+
+@Test func twoBirthdaysUnderOneNameAndCompanyAreTwoPeople() {
+    let father = ImportCandidate(name: "John Example", organisation: "Acme", birthday: Birthday(day: 3, month: 5, year: 1955))
+    let son = ImportCandidate(name: "John Example", organisation: "Acme", birthday: Birthday(day: 9, month: 8, year: 1988))
+    #expect(ImportPlan(candidates: [father, son], existing: []).items.map(\.entries) == [1, 1])
+}

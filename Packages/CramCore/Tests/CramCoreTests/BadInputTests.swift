@@ -130,8 +130,6 @@ func csvAndLinkedInReadSurviveRandomDamage(seed: Int) {
             #expect(candidates.allSatisfy { !$0.name.isEmpty }, "seed \(seed), iteration \(iteration)")
         } catch is LinkedInExport.Problem {
             // a clear error is fine, including a file cut off at the end
-        } catch is CSV.Error {
-            // the file was cut off inside quotes: LinkedInExport reports it as its own problem
         } catch {
             Issue.record("LinkedInExport.read threw \(error), seed \(seed), iteration \(iteration)")
         }
