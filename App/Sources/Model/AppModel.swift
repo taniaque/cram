@@ -123,6 +123,7 @@ final class AppModel {
     }
 
     static func live() -> AppModel {
+        if CommandLine.arguments.contains("--sample") { return sample() }
         let defaults: UserDefaults? = CommandLine.arguments.contains("--snapshots") ? nil : .standard
         guard let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
             let model = AppModel(library: Library(), saver: nil, today: { CalendarDay.today() }, defaults: defaults)

@@ -1,0 +1,281 @@
+import XCTest
+
+/// Uses the real app with made-up people, by keyboard and mouse, as its owner does.
+@MainActor
+final class CramUITests: XCTestCase {
+    private let app = XCUIApplication()
+    private let coffee = "Coffee, wants the term sheet. Follow up in 2 weeks"
+    private let promise = "Send the repayment figures and a note on the currency hedge."
+
+    override func setUp() async throws {
+        continueAfterFailure = false
+        app.launchArguments = ["--sample"]
+        app.launch()
+        see("list-title", "The main window did not open")
+        title("Today")
+    }
+
+    override func tearDown() async throws {
+        if testRun?.hasSucceeded == false {
+            keep(XCTAttachment(screenshot: XCUIScreen.main.screenshot()), "screen")
+            keep(XCTAttachment(string: app.debugDescription), "elements")
+        }
+        app.terminate()
+    }
+
+    func testTypingSearchesReturnOpensAndEscapeEndsIt() {
+        app.typeKey("b", modifierFlags: [])
+        app.typeKey("a", modifierFlags: [])
+        value(search, "ba")
+        title("Search")
+        see(row("Amina Okello"))
+        gone(row("Mei Tanaka"))
+
+        app.typeKey(.return, modifierFlags: [])
+        selected(row("Amina Okello"))
+        app.typeKey(.downArrow, modifierFlags: [])
+        selected(row("Rafael Costa"))
+
+        app.typeKey(.escape, modifierFlags: [])
+        value(search, "")
+        title("Today")
+        see(row("Mei Tanaka"))
+    }
+
+    func testANoteWithADateIsSavedAndUndone() {
+        row("Amina Okello").click()
+        app.typeKey(.return, modifierFlags: [])
+        app.typeText(coffee)
+        value(note, coffee)
+        see("Follow up on Wednesday 13 January")
+
+        app.typeKey(.return, modifierFlags: .command)
+        see(coffee)
+        see("Over a meal, 30 Dec, change the date")
+        value(note, "")
+        value(sidebar("Today"), "2 people")
+        gone(row("Amina Okello"))
+
+        app.typeKey("z", modifierFlags: .command)
+        value(sidebar("Today"), "3 people")
+        gone(element(coffee))
+        see(row("Amina Okello"))
+    }
+
+    func testAnIgnoredDateIsNotUsed() {
+        note.click()
+        app.typeText(coffee)
+        element("Ignore this date").click()
+        see("No follow-up from this note")
+        element("Save").click()
+        see(coffee)
+        gone(element("Follow up on Wednesday 13 January"))
+        value(note, "")
+    }
+
+    func testGotInTouchAndUndoInTheNotice() {
+        value(sidebar("Today"), "3 people")
+        app.typeKey("d", modifierFlags: .command)
+        value(sidebar("Today"), "2 people")
+        see("Saved. Next follow-up 30 Jan")
+        app.buttons["Undo"].firstMatch.click()
+        value(sidebar("Today"), "3 people")
+        see(row("Amina Okello"))
+    }
+
+    func testEditingAPersonAndDiscarding() {
+        app.typeKey("e", modifierFlags: .command)
+        see("Edit person")
+        replaceText(app.textFields["Role"], with: "Principal investor")
+        app.typeKey(.return, modifierFlags: .command)
+        gone(element("Edit person"))
+        see("Principal investor, Baobab Growth Fund")
+
+        app.typeKey("e", modifierFlags: .command)
+        see("Edit person")
+        replaceText(app.textFields["Role"], with: "Someone else")
+        app.typeKey(.escape, modifierFlags: [])
+        see("Discard your changes?")
+        element("Discard changes").click()
+        gone(element("Edit person"))
+        see("Principal investor, Baobab Growth Fund")
+    }
+
+    func testANewPersonIsShown() {
+        app.typeKey("n", modifierFlags: .command)
+        see("New person")
+        app.typeText("Nadia Test")
+        value(app.textFields["Name"], "Nadia Test")
+        app.typeKey(.return, modifierFlags: .command)
+        title("Everyone")
+        selected(row("Nadia Test"))
+    }
+
+    func testAQuickNoteForANamedPerson() {
+        app.typeKey("l", modifierFlags: [.shift, .command])
+        see("Log a note")
+        app.typeText("Mei Tanaka: Lunch at the market")
+        app.typeKey(.return, modifierFlags: [])
+        value(app.textViews["Note"], "Lunch at the market")
+        app.typeKey(.return, modifierFlags: .command)
+        gone(element("Log a note"))
+
+        app.typeKey("3", modifierFlags: .command)
+        title("Everyone")
+        row("Mei Tanaka").click()
+        see("Lunch at the market")
+    }
+
+    func testAQuickNoteSurvivesEscape() {
+        app.typeKey("l", modifierFlags: [.shift, .command])
+        see("Log a note")
+        app.typeText("Jonas Lindqvist")
+        app.typeKey(.return, modifierFlags: [])
+        app.typeText("Coffee next week, still")
+        value(app.textViews["Note"], "Coffee next week, still")
+        app.typeKey(.escape, modifierFlags: [])
+        gone(element("Log a note"))
+
+        app.typeKey("l", modifierFlags: [.shift, .command])
+        see("Log a note")
+        see("Jonas Lindqvist")
+        value(app.textViews["Note"], "Coffee next week, still")
+    }
+
+    func testAPromiseIsTickedOffAndComesBack() {
+        see(promise)
+        element("Mark as kept").click()
+        see("Promise kept")
+        gone(element(promise))
+        see("Add what you promised")
+        app.typeKey("z", modifierFlags: .command)
+        see(promise)
+    }
+
+    func testTheKeyboardReachesEveryList() {
+        for (key, name) in [("2", "Upcoming"), ("3", "Everyone"), ("1", "Today")] {
+            app.typeKey(key, modifierFlags: .command)
+            title(name)
+        }
+        app.typeKey(.downArrow, modifierFlags: [])
+        selected(row("Jonas Lindqvist"))
+        app.typeKey(.upArrow, modifierFlags: [])
+        selected(row("Amina Okello"))
+        app.typeKey(.leftArrow, modifierFlags: [])
+        app.typeKey(.downArrow, modifierFlags: [])
+        title("Upcoming")
+        app.typeKey(.rightArrow, modifierFlags: [])
+        app.typeKey(.downArrow, modifierFlags: [])
+        selected(row("Sofie Maas"))
+        app.typeKey(.return, modifierFlags: [])
+        app.typeText("Hello")
+        value(note, "Hello")
+    }
+
+    func testAnEntryIsCorrected() {
+        element("Call, change type").click()
+        app.menuItems["Over a meal"].firstMatch.click()
+        see("Over a meal, 6 Dec, change the date")
+
+        app.buttons["Met at a conference dinner. Offered to introduce her credit lead."].firstMatch.click()
+        let field = app.textFields["History entry"]
+        see(field)
+        replaceText(field, with: "Met at a dinner in Nairobi.")
+        app.typeKey(.return, modifierFlags: [])
+        gone(field)
+        see("Met at a dinner in Nairobi.")
+    }
+
+    func testAGroupIsMadeFilledAndDeleted() {
+        element("New group").click()
+        app.typeText("Advisers")
+        app.typeKey(.return, modifierFlags: .command)
+        see(sidebar("Advisers"))
+
+        row("Amina Okello").rightClick()
+        app.menuItems["Group"].firstMatch.hover()
+        app.menuItems["Advisers"].firstMatch.click()
+        value(sidebar("Advisers"), "1 person")
+
+        sidebar("Advisers").rightClick()
+        app.menuItems["Delete group"].firstMatch.click()
+        see("Delete Advisers?")
+        app.buttons["Delete"].firstMatch.click()
+        gone(sidebar("Advisers"))
+        value(sidebar("Everyone"), "7 people")
+    }
+
+    func testSettingsOpenAndClose() {
+        for (key, modifiers) in [(XCUIKeyboardKey.escape.rawValue, XCUIElement.KeyModifierFlags()), ("w", .command)] {
+            app.typeKey(",", modifierFlags: .command)
+            see("Follow-up reminders")
+            app.typeKey(key, modifierFlags: modifiers)
+            gone(element("Follow-up reminders"))
+        }
+        title("Today")
+    }
+
+    // MARK: Finding and waiting
+
+    private var search: XCUIElement { app.textFields["Find someone"].firstMatch }
+    private var note: XCUIElement {
+        app.textViews.matching(NSPredicate(format: "label BEGINSWITH 'What happened'")).firstMatch
+    }
+
+    private func sidebar(_ name: String) -> XCUIElement { app.buttons[name].firstMatch }
+
+    /// A person in the list. Its words are the name, the organisation and when to talk next.
+    private func row(_ name: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name + ", ")).firstMatch
+    }
+
+    /// Anything with these words: SwiftUI gives some of them as a label, some as a title or a value.
+    private func element(_ words: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(
+            format: "label == %@ OR title == %@ OR value == %@ OR identifier == %@", words, words, words, words
+        )).firstMatch
+    }
+
+    private func see(_ words: String, _ message: String = "", line: UInt = #line) {
+        see(element(words), message.isEmpty ? "“\(words)” is not on the screen" : message, line: line)
+    }
+
+    private func see(_ found: XCUIElement, _ message: String = "", line: UInt = #line) {
+        XCTAssertTrue(found.waitForExistence(timeout: 5), message, line: line)
+    }
+
+    private func gone(_ found: XCUIElement, line: UInt = #line) {
+        wait(for: "exists == false", found, line: line)
+    }
+
+    private func selected(_ found: XCUIElement, line: UInt = #line) {
+        wait(for: "exists == true AND isSelected == true", found, line: line)
+    }
+
+    private func value(_ found: XCUIElement, _ words: String, line: UInt = #line) {
+        wait(for: "value == '\(words)'", found, line: line)
+    }
+
+    private func title(_ words: String, line: UInt = #line) {
+        wait(for: "label == '\(words)' OR value == '\(words)'", app.staticTexts["list-title"].firstMatch, line: line)
+    }
+
+    private func wait(for condition: String, _ found: XCUIElement, line: UInt) {
+        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: condition), object: found)
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 5), .completed, "Not in time: \(condition)", line: line)
+    }
+
+    private func replaceText(_ field: XCUIElement, with words: String, line: UInt = #line) {
+        see(field, line: line)
+        field.click()
+        app.typeKey("a", modifierFlags: .command)
+        app.typeText(words)
+        value(field, words, line: line)
+    }
+
+    private func keep(_ attachment: XCTAttachment, _ name: String) {
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}
