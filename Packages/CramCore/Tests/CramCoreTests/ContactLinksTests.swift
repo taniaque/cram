@@ -20,7 +20,7 @@ import Testing
     #expect(ContactLinks.phone("+44 20 7946 0000")?.absoluteString == "tel:+442079460000")
     #expect(ContactLinks.phone("020-7946 (0000)")?.absoluteString == "tel:02079460000")
     #expect(ContactLinks.phone("123")?.absoluteString == "tel:123")
-    #expect(ContactLinks.phone("+４４ ２０")?.absoluteString == "tel:+%EF%BC%94%EF%BC%94%EF%BC%92%EF%BC%90")
+    #expect(ContactLinks.phone("+４４ ２０") == nil)
 }
 
 @Test func unusablePhoneNumbersHaveNoLink() {

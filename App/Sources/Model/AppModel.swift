@@ -226,16 +226,22 @@ final class AppModel {
         say(.deleteEntry)
     }
 
-    func save(_ person: Person) {
-        guard !isReadOnly else { refuseChange(); return }
+    @discardableResult
+    func save(_ person: Person) -> Bool {
+        guard !isReadOnly else { refuseChange(); return false }
         let now = Date()
-        if change(.savePerson, { $0.put(person, now: now) }) { say(.savePerson) }
+        guard change(.savePerson, { $0.put(person, now: now) }) else { return false }
+        say(.savePerson)
+        return true
     }
 
-    func save(_ group: PersonGroup) {
-        guard !isReadOnly else { refuseChange(); return }
+    @discardableResult
+    func save(_ group: PersonGroup) -> Bool {
+        guard !isReadOnly else { refuseChange(); return false }
         let now = Date()
-        if change(.saveGroup, { $0.put(group, now: now) }) { say(.saveGroup) }
+        guard change(.saveGroup, { $0.put(group, now: now) }) else { return false }
+        say(.saveGroup)
+        return true
     }
 
     func delete(person: Person.ID) {

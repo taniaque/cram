@@ -1,8 +1,11 @@
+import AppKit
 import CramCore
 import SwiftUI
 
 struct PersonHeader: View {
     @Environment(AppModel.self) private var model
+    @Environment(WindowState.self) private var window
+    @Environment(\.openURL) private var openURL
     let person: Person
     @State private var checkID = 0
 
@@ -18,6 +21,7 @@ struct PersonHeader: View {
                     Text(subtitle).font(.bodyText).foregroundStyle(Palette.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                contactDetails
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Button {
@@ -36,8 +40,68 @@ struct PersonHeader: View {
         }
     }
 
+    private var contactDetails: some View {
+        FlowLayout(spacing: 14) {
+            ForEach(Array(person.emails.prefix(2).enumerated()), id: \.offset) { _, email in
+                ContactDetail(text: email, url: ContactLinks.email(email), label: "Email \(email)")
+            }
+            ForEach(Array(person.phones.prefix(2).enumerated()), id: \.offset) { _, phone in
+                ContactDetail(text: phone, url: ContactLinks.phone(phone), label: "Call \(phone)")
+            }
+            if !person.linkedIn.isEmpty {
+                ContactDetail(text: "LinkedIn", url: ContactLinks.linkedIn(person.linkedIn),
+                              label: "Open LinkedIn profile", copyText: person.linkedIn)
+            }
+            let hidden = max(0, person.emails.count - 2) + max(0, person.phones.count - 2)
+            if hidden > 0 {
+                Button("\(hidden) more") { window.sheet = .person(person) }
+                    .foregroundStyle(Palette.action)
+            }
+            Button("Edit") { window.sheet = .person(person) }
+                .foregroundStyle(Palette.action)
+        }
+        .font(.small)
+        .foregroundStyle(Palette.secondary)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .contain)
+    }
+
     private var subtitle: String {
         [person.role, person.organisation].filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+}
+
+private struct ContactDetail: View {
+    @Environment(\.openURL) private var openURL
+    @State private var hovering = false
+    let text: String
+    let url: URL?
+    let label: String
+    var copyText: String?
+
+    var body: some View {
+        Group {
+            if let url {
+                Button { openURL(url) } label: {
+                    Text(text).fixedSize(horizontal: false, vertical: true)
+                        .foregroundStyle(hovering ? Palette.action : Palette.secondary)
+                }
+                .buttonStyle(.plain)
+                .onHover { hovering = $0 }
+                .accessibilityLabel(label)
+                .accessibilityAddTraits(.isLink)
+            } else {
+                Text(text).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .contextMenu { Button("Copy") { copy(copyText ?? text) } }
+        .accessibilityLabel(label)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func copy(_ text: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
     }
 }
 
@@ -48,7 +112,7 @@ private struct AnimatedCheckMark: View {
     var body: some View {
         CheckMark()
             .trim(from: 0, to: reduceMotion || drawn ? 1 : 0)
-            .stroke(Palette.background, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+            .stroke(.white, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
             .opacity(reduceMotion ? (drawn ? 1 : 0) : 1)
             .frame(width: 14, height: 12)
             .accessibilityHidden(true)

@@ -24,7 +24,7 @@ public enum ContactLinks {
         let number = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !number.isEmpty else { return nil }
         let digitsPart = number.hasPrefix("+") ? number.dropFirst() : number[...]
-        guard digitsPart.allSatisfy({ $0.isNumber || " ()-.".contains($0) }) else { return nil }
+        guard digitsPart.allSatisfy({ ($0.isASCII && $0.isNumber) || " ()-.".contains($0) }) else { return nil }
         let digits = digitsPart.filter(\.isNumber)
         guard !digits.isEmpty, digits.count <= 15 else { return nil }
         return URL(string: "tel:\(number.hasPrefix("+") ? "+" : "")\(digits)")

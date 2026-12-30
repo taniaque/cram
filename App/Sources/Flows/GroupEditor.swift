@@ -10,6 +10,7 @@ struct GroupEditor: View {
     @State private var needsColour = false
     @State private var showingDiscard = false
     @FocusState private var nameFocused: Bool
+    @FocusState private var focusedColour: GroupColour?
 
     init(group: PersonGroup?) {
         isNew = group == nil
@@ -33,7 +34,7 @@ struct GroupEditor: View {
                     .buttonStyle(.plain)
                     .foregroundStyle(Palette.ink)
                 Spacer()
-                Text(isNew ? "New group" : "Group")
+                Text(isNew ? "New group" : "Edit group")
                     .font(.composerTitle)
                 Spacer()
                 Button("Save") { save() }
@@ -74,7 +75,8 @@ struct GroupEditor: View {
             if needsColour {
                 let used = Set(model.library.groups.map(\.colour))
                 draft.colour = GroupColour.allCases.first { !used.contains($0) } ?? .violet
-                draft.order = model.library.groups.count
+                let highest = model.library.groups.map(\.order).max() ?? -1
+                draft.order = highest == Int.max ? highest : highest + 1
                 needsColour = false
             }
             nameFocused = true
@@ -100,9 +102,11 @@ struct GroupEditor: View {
             }
             .frame(width: 32, height: 32)
             .contentShape(Rectangle())
+            .accessibilityHidden(true)
         }
         .buttonStyle(.plain)
         .focusable()
+        .focused($focusedColour, equals: colour)
         .onKeyPress(.leftArrow) { move(-1); return .handled }
         .onKeyPress(.upArrow) { move(-1); return .handled }
         .onKeyPress(.rightArrow) { move(1); return .handled }
@@ -113,8 +117,10 @@ struct GroupEditor: View {
 
     private func move(_ amount: Int) {
         let colours = GroupColour.allCases
-        guard let index = colours.firstIndex(of: draft.colour) else { return }
-        draft.colour = colours[max(0, min(colours.count - 1, index + amount))]
+        guard let index = colours.firstIndex(of: focusedColour ?? draft.colour) else { return }
+        let next = max(0, min(colours.count - 1, index + amount))
+        draft.colour = colours[next]
+        focusedColour = draft.colour
     }
 
     private var trimmedName: String {
@@ -124,15 +130,15 @@ struct GroupEditor: View {
     private func save() {
         guard !trimmedName.isEmpty else { return }
         draft.name = trimmedName
-        model.save(draft)
+        guard model.save(draft) else { return }
         dismiss()
     }
 
     private func cancel() {
         let changed = if let original {
-            draft.name != original.name || draft.colour != original.colour
+            !trimmedName.isEmpty && (trimmedName != original.name || draft.colour != original.colour)
         } else {
-            !draft.name.isEmpty
+            !trimmedName.isEmpty
         }
         if changed { showingDiscard = true } else { dismiss() }
     }

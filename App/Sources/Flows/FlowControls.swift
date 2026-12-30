@@ -69,6 +69,7 @@ struct FlowEditor: View {
                         .foregroundStyle(Palette.secondary)
                         .opacity(text.isEmpty ? 1 : 0)
                         .allowsHitTesting(false)
+                        .accessibilityHidden(!text.isEmpty)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                         .padding(.top, 7)
                         .padding(.leading, 5)
