@@ -1,0 +1,362 @@
+import Foundation
+import Testing
+@testable import CramCore
+
+private func day(_ text: String) -> CalendarDay { CalendarDay(text)! }
+
+private let fixed = Date(timeIntervalSince1970: 1_790_000_000)
+private let later = Date(timeIntervalSince1970: 1_791_000_000)
+
+private let today = day("2027-01-10") // a Sunday
+
+private func person(
+    _ name: String, birthday: Birthday? = nil, family: [FamilyMember] = [],
+    organisation: String = "", role: String = "", followUp: CalendarDay? = nil,
+    promised: String = "", history: [Interaction] = [], deleted: Date? = nil
+) -> Person {
+    Person(
+        name: name, role: role, organisation: organisation, birthday: birthday,
+        followUp: followUp, promised: promised, family: family, history: history,
+        created: fixed, deleted: deleted
+    )
+}
+
+private func member(
+    _ relation: FamilyRelation, _ name: String, personID: Person.ID? = nil,
+    birthday: Birthday? = nil
+) -> FamilyMember {
+    FamilyMember(relation: relation, personID: personID, name: name, birthday: birthday)
+}
+
+private func entry(_ text: String, on dayText: String, created: Date = fixed) -> Interaction {
+    Interaction(day: CalendarDay(dayText)!, text: text, kind: .note, created: created)
+}
+
+// MARK: Waiting
+
+@Test func waitingIsLateLongestFirstThenDueTodayThenBirthdayOnlyByName() {
+    let plan = DayPlan(people: [
+        person("Zulu Late", followUp: day("2027-01-05")),
+        person("Alpha Late", followUp: day("2027-01-09")),
+        person("Bella Due", followUp: today),
+        person("Aaron Due", followUp: today),
+        person("Birthday Bri", birthday: Birthday(day: 10, month: 1, year: 1990)),
+        person("Future Fay", birthday: Birthday(day: 10, month: 1, year: 1990), followUp: day("2027-01-20")),
+        person("Nothing Nia"),
+    ], today: today)
+    #expect(plan.waiting.map(\.person.name) == [
+        "Zulu Late", "Alpha Late", "Aaron Due", "Bella Due", "Birthday Bri", "Future Fay"
+    ])
+    #expect(plan.waiting.map(\.late) == ["5 days late", "1 day late", nil, nil, nil, nil])
+    #expect(plan.waiting.map(\.birthday) == [nil, nil, nil, nil, "Turns 37 today", "Turns 37 today"])
+    #expect(plan.waiting.map(\.id) == plan.waiting.map(\.person.id))
+    #expect(plan.summary == "Six people to talk to, and 2 birthdays.")
+    // For today the week lists everyone in waiting, in that order.
+    #expect(plan.week[0].people.map(\.name) == plan.waiting.map(\.person.name))
+    #expect(plan.week[0].weekday == "Today")
+}
+
+@Test func someoneLateWithABirthdayKeepsBothWords() {
+    let mei = person("Mei Tanaka", birthday: Birthday(day: 10, month: 1, year: 1989),
+                    followUp: day("2027-01-08"))
+    let plan = DayPlan(people: [mei], today: today)
+    #expect(plan.waiting.count == 1)
+    #expect(plan.waiting[0].late == "2 days late")
+    #expect(plan.waiting[0].birthday == "Turns 38 today")
+    #expect(plan.summary == "One person to talk to, and Mei Tanaka turns 38.")
+}
+
+@Test func anEntryTodayAndABirthdayTodayLeaveWaitingButStayInDone() {
+    let logged = person("Logged Lea", birthday: Birthday(day: 10, month: 1, year: 1990),
+                         history: [entry("Happy birthday!", on: "2027-01-10")])
+    let other = person("Other Omar", history: [entry("A call", on: "2027-01-10")])
+    let plan = DayPlan(people: [logged, other], today: today)
+    #expect(plan.waiting.isEmpty)
+    #expect(plan.done.map(\.person.name) == ["Logged Lea", "Other Omar"])
+    #expect(plan.summary == "That is everyone for today. You were in touch with 2 people.")
+}
+
+@Test func aMemberBirthdayAloneMakesTheWholeSentence() {
+    let amina = person("Amina Okello", family: [member(.child, "Leo", birthday: Birthday(day: 10, month: 1, year: 2025))])
+    let plan = DayPlan(people: [amina], today: today)
+    #expect(plan.waiting[0].birthday == "Leo turns 2 today")
+    #expect(plan.summary == "Leo turns 2 today.")
+}
+
+// MARK: The week
+
+@Test func theWeekIsTodayAndSixDaysWithNamesAndBirthdays() {
+    let plan = DayPlan(people: [
+        person("Late Lena", followUp: day("2027-01-08")),
+        person("Today Tom", followUp: today),
+        person("Zoe", followUp: day("2027-01-13")),
+        person("Amy", followUp: day("2027-01-13")),
+        person("Midweek Mia", followUp: day("2027-01-11")),
+        person("Weekend Will", followUp: day("2027-01-16")),
+        person("Birthday Bob", birthday: Birthday(day: 13, month: 1, year: 1990)),
+        person("Far Fred", followUp: day("2027-01-25")),
+    ], today: today)
+    #expect(plan.week.count == 7)
+    #expect(plan.week.map(\.day) == (0...6).map { today.adding(days: $0) })
+    #expect(plan.week.map(\.id) == plan.week.map(\.day))
+    #expect(plan.week.map(\.weekday) == ["Today", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"])
+    #expect(plan.week[0].people.map(\.name) == ["Late Lena", "Today Tom"])
+    #expect(plan.week[1].people.map(\.name) == ["Midweek Mia"])
+    #expect(plan.week[3].people.map(\.name) == ["Amy", "Zoe"])
+    #expect(plan.week[6].people.map(\.name) == ["Weekend Will"])
+    #expect(plan.week[3].birthdays.map(\.name) == ["Birthday Bob"])
+    #expect(plan.week[2].birthdays.isEmpty)
+}
+
+@Test func theWeekCrossesTheTurnOfTheYear() {
+    let newYear = day("2026-12-30") // a Wednesday
+    let prit = person("Priti Sharma", followUp: day("2027-01-02"))
+    let nia = person("New Year Nia", birthday: Birthday(day: 2, month: 1, year: 1990))
+    let plan = DayPlan(people: [prit, nia], today: newYear)
+    #expect(plan.week.map(\.day).first == newYear)
+    #expect(plan.week[2].day == day("2027-01-01"))
+    #expect(plan.week.map(\.weekday) == ["Today", "Thu", "Fri", "Sat", "Sun", "Mon", "Tue"])
+    #expect(plan.week[3].people.map(\.name) == ["Priti Sharma"])
+    #expect(plan.week[3].birthdays.map(\.name) == ["New Year Nia"])
+    #expect(plan.summary == "Nobody is waiting for you today. Next is Priti Sharma on Saturday 2 January.")
+    #expect(plan.birthdays.map(\.when) == ["Saturday 2 January"])
+    #expect(plan.birthdays.map(\.text) == ["New Year Nia turns 37"])
+}
+
+@Test func theNextFollowUpSaysTomorrowForTomorrow() {
+    let plan = DayPlan(people: [person("Priti Sharma", followUp: day("2027-01-11"))], today: today)
+    #expect(plan.summary == "Nobody is waiting for you today. Next is Priti Sharma tomorrow.")
+}
+
+// MARK: Coming birthdays
+
+@Test func comingBirthdaysRunFromTomorrowToFourteenDays() {
+    let amina = person("Amina Okello", birthday: Birthday(day: 12, month: 1, year: 1986), organisation: "Baobab")
+    let james = person("James", family: [member(.child, "Leo", birthday: Birthday(day: 11, month: 1, year: 2025))])
+    let mei = person("Mei Chen", birthday: Birthday(day: 24, month: 1))
+    let piet = person("Piet Pieters", birthday: Birthday(day: 25, month: 1, year: 1980))
+    let plan = DayPlan(people: [amina, james, mei, piet], today: today)
+    #expect(plan.birthdays.map(\.day) == [day("2027-01-11"), day("2027-01-12"), day("2027-01-24")])
+    #expect(plan.birthdays.map(\.when) == ["Tomorrow", "Tuesday 12 January", "Sunday 24 January"])
+    #expect(plan.birthdays.map(\.text) == ["Leo turns 2", "Amina Okello turns 41", "Mei Chen has a birthday"])
+    #expect(plan.birthdays.map(\.detail) == ["James' child", "Baobab", ""])
+    #expect(plan.birthdays[0].id == james.family[0].id.uuidString)
+    #expect(plan.birthdays[1].id == amina.id.uuidString)
+    #expect(plan.week[1].birthdays.map(\.name) == ["Leo"])
+    #expect(plan.week[2].birthdays.map(\.name) == ["Amina Okello"])
+}
+
+@Test func twentyNinthOfFebruaryAndExpectedBabies() {
+    let leap = Birthday(day: 29, month: 2, year: 2000)!
+    // In a leap year, the day before the birthday it is tomorrow.
+    let beforeLeap = DayPlan(people: [person("Leap Lyn", birthday: leap)], today: day("2028-02-28"))
+    #expect(beforeLeap.waiting.isEmpty)
+    #expect(beforeLeap.birthdays.map(\.when) == ["Tomorrow"])
+    #expect(beforeLeap.birthdays.map(\.text) == ["Leap Lyn turns 28"])
+    // In a normal year it falls on 28 February, today.
+    let inNormalYear = DayPlan(people: [person("Leap Lyn", birthday: leap)], today: day("2027-02-28"))
+    #expect(inNormalYear.waiting.map(\.birthday) == ["Turns 27 today"])
+    #expect(inNormalYear.summary == "Leap Lyn turns 27 today.")
+    // An expected baby and the day of birth itself are no birthdays.
+    let amina = person("Amina Okello", family: [
+        member(.child, "Expected", birthday: Birthday(day: 9, month: 3, year: 2027)),
+        member(.child, "BornToday", birthday: Birthday(day: 10, month: 1, year: 2027)),
+    ])
+    let plan = DayPlan(people: [amina], today: today)
+    #expect(plan.waiting.isEmpty)
+    #expect(plan.birthdays.isEmpty)
+    #expect(plan.week.flatMap(\.birthdays).isEmpty)
+}
+
+@Test func theSameBabyOnTwoPartnersPagesCountsOnce() {
+    let amina = person("Amina Okello", family: [
+        member(.partner, "Jonas Lindqvist", personID: UUID(uuidString: "AAAAAAAA-0000-0000-0000-000000000002")!),
+        member(.child, "Leo", birthday: Birthday(day: 10, month: 1, year: 2025)),
+    ])
+    let jonas = person("Jonas Lindqvist", family: [
+        member(.partner, "Amina Okello", personID: amina.id),
+        member(.child, "leo", birthday: Birthday(day: 10, month: 1, year: 2025)),
+    ])
+    let plan = DayPlan(people: [amina, jonas], today: today)
+    #expect(plan.waiting.map(\.person.name) == ["Amina Okello"])
+    #expect(plan.waiting[0].birthday == "Leo turns 2 today")
+    #expect(plan.week[0].birthdays.count == 1)
+    #expect(plan.summary == "Leo turns 2 today.")
+}
+
+// MARK: Promises
+
+@Test func promisesAreThoseNotWaitingSoonestFollowUpFirstThenLatestContact() {
+    let plan = DayPlan(people: [
+        person("P One", followUp: day("2027-01-15"), promised: "Book"),
+        person("P Two", followUp: day("2027-01-12"), promised: "Ring"),
+        person("P Three", promised: "Walk", history: [entry("Met", on: "2027-01-05")]),
+        person("P Four", promised: "Call", history: [entry("Met", on: "2026-12-01")]),
+        person("P Five", followUp: today, promised: "In waiting"),
+        person("No Promise"),
+    ], today: today)
+    #expect(plan.promises.map(\.name) == ["P Two", "P One", "P Three", "P Four"])
+}
+
+// MARK: Hellos
+
+@Test func oneAndTwoYearsAgoComeFirstClosestDateThenLatestYear() {
+    let plan = DayPlan(people: [
+        person("Amy A", history: [entry("Coffee then", on: "2026-01-09")]),
+        person("Bob B", history: [entry("Two years", on: "2025-01-12"), entry("One year", on: "2026-01-11")]),
+        person("Cleo C", history: [entry("Exactly two years", on: "2025-01-10")]),
+        person("Got G", history: [entry("Got in touch.", on: "2026-01-10")]),
+        person("Recent R", history: [entry("Recent", on: "2026-12-20")]),
+        person("Due D", followUp: day("2027-02-01"), history: [entry("Year ago", on: "2026-01-10")]),
+        person("Empty E"),
+    ], today: today)
+    #expect(plan.hellos.map(\.person.name) == ["Cleo C", "Amy A", "Bob B", "Got G"])
+    #expect(plan.hellos.map(\.reason) == [
+        "2 years ago: Exactly two years",
+        "A year ago: Coffee then",
+        "A year ago: One year",
+        "Last time, 10 Jan 2026",
+    ])
+    #expect(plan.hellos.map(\.id) == plan.hellos.map(\.person.id))
+}
+
+@Test func threeWaitingKeepsHellosFourClearsThem() {
+    let silent = person("Silent Sam", history: [entry("Long ago", on: "2026-09-01")])
+    let three = DayPlan(people: [
+        person("One", followUp: today), person("Two", followUp: today),
+        person("Three", followUp: today), silent,
+    ], today: today)
+    #expect(three.waiting.count == 3)
+    #expect(three.hellos.map(\.reason) == ["Last time, 1 Sep: Long ago"])
+    let four = DayPlan(people: [
+        person("One", followUp: today), person("Two", followUp: today),
+        person("Three", followUp: today), person("Four", followUp: today), silent,
+    ], today: today)
+    #expect(four.waiting.count == 4)
+    #expect(four.hellos.isEmpty)
+}
+
+@Test func theSilentTwentyRotateWithTheDay() {
+    func silent(_ name: String) -> Person {
+        person(name, history: [entry("Hi", on: "2026-09-01")])
+    }
+    let people = (1...25).map { silent("Silent \(String(format: "%02d", $0))") }
+    let onTheTenth = DayPlan(people: people, today: day("2027-01-10"))
+    #expect(onTheTenth.hellos.count == 20)
+    #expect(onTheTenth.hellos.first?.person.name == "Silent 11") // 10 % 20 starts at the eleventh
+    #expect(onTheTenth.hellos.last?.person.name == "Silent 10")
+    #expect(!onTheTenth.hellos.contains { $0.person.name == "Silent 21" })
+    let onTheTwentyFifth = DayPlan(people: people, today: day("2027-01-25"))
+    #expect(onTheTwentyFifth.hellos.first?.person.name == "Silent 06") // 25 % 20
+}
+
+@Test func helloTextIsOneLineAndCutAtAWord() {
+    let longText = Array(repeating: "word", count: 40).joined(separator: " ")
+    let plan = DayPlan(people: [
+        person("Newlines N", history: [entry("Line one\r\nLine two\nLine three", on: "2027-03-03")]),
+        person("Long L", history: [entry(longText, on: "2027-03-03")]),
+    ], today: day("2027-06-14")) // the 14th, so 14 % 2 rotates nothing
+    #expect(plan.hellos.map(\.reason) == [
+        "Last time, 3 Mar: " + Array(repeating: "word", count: 24).joined(separator: " ") + "…",
+        "Last time, 3 Mar: Line one Line two Line three",
+    ])
+    // The entry text alone is at most 120 characters, the reason prefix comes on top.
+    #expect(plan.hellos[0].reason.hasPrefix("Last time, 3 Mar: "))
+    #expect(plan.hellos[0].reason.dropFirst("Last time, 3 Mar: ".count).count == 120)
+}
+
+// MARK: Done
+
+@Test func doneIsTheNewestEntryFirstWithTheNextFollowUp() {
+    let a = person("A A", followUp: day("2027-01-13"), history: [
+        entry("First", on: "2027-01-10", created: fixed),
+        entry("Newer", on: "2027-01-10", created: later),
+    ])
+    let b = person("B B", history: [entry("Only", on: "2027-01-10")])
+    let c = person("C C", history: [entry("Yesterday", on: "2027-01-09")])
+    let plan = DayPlan(people: [a, b, c], today: today)
+    #expect(plan.done.map(\.person.name) == ["A A", "B B"])
+    #expect(plan.done[0].entry.text == "Newer")
+    #expect(plan.done[0].next == "Next 13 Jan")
+    #expect(plan.done[1].next == nil)
+    #expect(plan.done.map(\.id) == plan.done.map(\.person.id))
+    #expect(plan.summary == "That is everyone for today. You were in touch with 2 people.")
+}
+
+// MARK: Summary
+
+@Test func summaryNumbersInWordsUpToTenThenDigits() {
+    func planWith(_ count: Int) -> DayPlan {
+        DayPlan(people: (1...count).map { person("Person \($0)", followUp: today) }, today: today)
+    }
+    #expect(planWith(1).summary == "One person to talk to.")
+    #expect(planWith(3).summary == "Three people to talk to.")
+    #expect(planWith(10).summary == "Ten people to talk to.")
+    #expect(planWith(11).summary == "11 people to talk to.")
+    #expect(planWith(23).summary == "23 people to talk to.")
+}
+
+@Test func summaryForOneBirthdayAndForNone() {
+    let mei = person("Mei Tanaka", birthday: Birthday(day: 10, month: 1, year: 1989), followUp: today)
+    #expect(DayPlan(people: [mei], today: today).summary == "One person to talk to, and Mei Tanaka turns 38.")
+    let noYear = person("Mei Tanaka", birthday: Birthday(day: 10, month: 1), followUp: today)
+    #expect(DayPlan(people: [noYear], today: today).summary == "One person to talk to, and Mei Tanaka has a birthday.")
+    let plain = person("Plain Pia")
+    let plan = DayPlan(people: [plain], today: today)
+    #expect(plan.summary == "Nobody is waiting for you today.")
+    #expect(DayPlan(people: [], today: today).summary == "")
+}
+
+// MARK: Deleted people and odd names
+
+@Test func aDeletedPersonAppearsNowhere() {
+    let deleted = person("Deleted Dan", birthday: Birthday(day: 10, month: 1, year: 1990),
+                         followUp: today, promised: "Something",
+                         history: [entry("Today", on: "2027-01-10"), entry("Year ago", on: "2026-01-11")],
+                         deleted: later)
+    let plan = DayPlan(people: [deleted], today: today)
+    #expect(plan.summary == "")
+    #expect(plan.waiting.isEmpty)
+    #expect(plan.week.count == 7)
+    #expect(plan.week.allSatisfy { $0.people.isEmpty && $0.birthdays.isEmpty })
+    #expect(plan.promises.isEmpty)
+    #expect(plan.birthdays.isEmpty)
+    #expect(plan.hellos.isEmpty)
+    #expect(plan.done.isEmpty)
+}
+
+@Test func namesWithEmojiAndEmptyNamesDoNotCrash() {
+    let plan = DayPlan(people: [
+        person("🎉 Party", followUp: today),
+        person("", followUp: day("2027-01-09")),
+        person("مريم", birthday: Birthday(day: 10, month: 1, year: 1990)),
+    ], today: today)
+    #expect(plan.waiting.map(\.person.name) == ["", "🎉 Party", "مريم"])
+    #expect(plan.summary == "Three people to talk to, and مريم turns 37.")
+}
+
+// MARK: Quick with a large library
+
+@Test func fiveThousandPeopleWithFortyEntriesEachStayQuick() {
+    var people: [Person] = []
+    for index in 0..<5_000 {
+        var history: [Interaction] = []
+        for j in 0..<40 {
+            history.append(Interaction(
+                // A step of 25 days keeps every entry clear of the three days around an anniversary.
+                day: today.adding(days: -(400 + j * 25)), text: "Note \(j)", kind: .note, created: fixed))
+        }
+        let followUp: CalendarDay? = index < 3 ? (index == 0 ? today.adding(days: -3) : today) : nil
+        let birthday = index % 10 == 0 ? Birthday(day: 20, month: 1, year: 1990) : nil
+        people.append(person(
+            "Person \(index)", birthday: birthday, followUp: followUp,
+            promised: index % 7 == 0 ? "Something" : "", history: history))
+    }
+    let plan = DayPlan(people: people, today: today)
+    #expect(plan.waiting.count == 3)
+    #expect(plan.week[0].people.count == 3)
+    #expect(plan.birthdays.count == 500)
+    #expect(plan.promises.count == 714)
+    #expect(plan.hellos.count == 20)
+    #expect(plan.done.isEmpty)
+}
