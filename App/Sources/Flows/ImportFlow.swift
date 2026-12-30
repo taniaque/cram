@@ -716,24 +716,79 @@ private struct ImportReview: View {
     }
 
     private func detailsDiffer(_ candidate: ImportCandidate, _ person: Person) -> Bool {
-        let role = candidate.role.trimmingCharacters(in: .whitespacesAndNewlines)
-        let organisation = candidate.organisation.trimmingCharacters(in: .whitespacesAndNewlines)
-        return (!role.isEmpty && role != person.role.trimmingCharacters(in: .whitespacesAndNewlines))
-            || (!organisation.isEmpty && organisation != person.organisation.trimmingCharacters(in: .whitespacesAndNewlines))
+        !ImportPlan.differences(candidate, person).isEmpty
     }
 
-    private func detailsText(role: String, organisation: String) -> String {
-        let role = role.trimmingCharacters(in: .whitespacesAndNewlines)
-        let organisation = organisation.trimmingCharacters(in: .whitespacesAndNewlines)
-        return [role.isEmpty ? "No role" : role, organisation.isEmpty ? "No organisation" : organisation]
-            .joined(separator: ", ")
+    /// One differing field as it is written on one side, a missing one named as absent.
+    private func fieldText(_ difference: ImportPlan.Difference, of person: Person) -> String {
+        switch difference {
+        case .role:
+            let role = person.role.trimmingCharacters(in: .whitespacesAndNewlines)
+            return role.isEmpty ? "No role" : role
+        case .organisation:
+            let organisation = person.organisation.trimmingCharacters(in: .whitespacesAndNewlines)
+            return organisation.isEmpty ? "No organisation" : organisation
+        case .linkedIn:
+            let profile = person.linkedIn.trimmingCharacters(in: .whitespacesAndNewlines)
+            return profile.isEmpty ? "No LinkedIn address" : linkedInText(profile)
+        case .birthday:
+            guard let birthday = person.birthday else { return "No birthday" }
+            return birthdayText(birthday)
+        }
+    }
+
+    private func fieldText(_ difference: ImportPlan.Difference, of candidate: ImportCandidate) -> String {
+        switch difference {
+        case .role:
+            let role = candidate.role.trimmingCharacters(in: .whitespacesAndNewlines)
+            return role.isEmpty ? "No role" : role
+        case .organisation:
+            let organisation = candidate.organisation.trimmingCharacters(in: .whitespacesAndNewlines)
+            return organisation.isEmpty ? "No organisation" : organisation
+        case .linkedIn:
+            let profile = candidate.linkedIn.trimmingCharacters(in: .whitespacesAndNewlines)
+            return profile.isEmpty ? "No LinkedIn address" : linkedInText(profile)
+        case .birthday:
+            guard let birthday = candidate.birthday else { return "No birthday" }
+            return birthdayText(birthday)
+        }
+    }
+
+    /// A LinkedIn address without its scheme and www.
+    private func linkedInText(_ profile: String) -> String {
+        var value = profile
+        if let scheme = value.range(of: "://") { value = String(value[scheme.upperBound...]) }
+        if value.hasPrefix("//") { value.removeFirst(2) }
+        while value.hasPrefix("www.") { value.removeFirst(4) }
+        return value
+    }
+
+    /// "3 May 1985", or "3 May" without a year.
+    private func birthdayText(_ birthday: Birthday) -> String {
+        let day = CalendarDay(year: birthday.year ?? 2000, month: birthday.month, day: birthday.day)
+        let utc = TimeZone(identifier: "UTC")!
+        let formatter = DateFormatter()
+        formatter.locale = DueText.english
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = utc
+        formatter.calendar = calendar
+        formatter.timeZone = utc
+        formatter.setLocalizedDateFormatFromTemplate(birthday.year == nil ? "d MMMM" : "d MMMM yyyy")
+        return formatter.string(from: day?.date(hour: 0, in: utc) ?? Date(timeIntervalSince1970: 0))
     }
 
     private func detailsConflict(
         _ candidate: ImportCandidate, person: Person, usesFile: Bool, action: @escaping () -> Void
     ) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Already here as \(detailsText(role: person.role, organisation: person.organisation)). The file says \(detailsText(role: candidate.role, organisation: candidate.organisation)).")
+        let differences = ImportPlan.differences(candidate, person)
+        let inCram = differences.map { fieldText($0, of: person) }.joined(separator: ", ")
+        let inFile = differences.map { fieldText($0, of: candidate) }.joined(separator: ", ")
+        return VStack(alignment: .leading, spacing: 6) {
+            Text("In Cram: \(inCram).")
+                .font(.small)
+                .foregroundStyle(Palette.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Text("In the file: \(inFile).")
                 .font(.small)
                 .foregroundStyle(Palette.secondary)
                 .fixedSize(horizontal: false, vertical: true)
