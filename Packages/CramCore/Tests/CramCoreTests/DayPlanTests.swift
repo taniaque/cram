@@ -400,6 +400,21 @@ private func firstTurn(of count: Int) -> CalendarDay {
     #expect(plan.hellos.count == 20)
 }
 
+@Test func quietPeopleAreInNoneOfTheThreeHelloSources() {
+    let plan = DayPlan(people: [
+        person("Memory Q", history: [entry("Coffee", on: "2026-01-10")]),
+        person("Silent Q", history: [entry("Hello", on: "2026-08-01")]),
+        newFace("New Q", createdDaysAgo: 30),
+    ].map { person in
+        var quiet = person
+        quiet.isQuiet = true
+        return quiet
+    } + [person("Memory M", history: [entry("Coffee", on: "2026-01-10")]),
+         person("Silent S", history: [entry("Hello", on: "2026-08-01")]),
+         newFace("New N", createdDaysAgo: 30)], today: today)
+    #expect(plan.hellos.map(\.person.name) == ["Memory M", "Silent S", "New N"])
+}
+
 // MARK: In touch
 
 @Test func inTouchIsTheNewestEntryFirstWithTheNextFollowUp() {

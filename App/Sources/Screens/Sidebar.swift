@@ -1,3 +1,4 @@
+import Accessibility
 import CramCore
 import SwiftUI
 import UniformTypeIdentifiers
@@ -108,6 +109,7 @@ struct SidebarView: View {
         var reordered = ids
         reordered.swapAt(index, index + amount)
         model.moveGroups(reordered)
+        AccessibilityNotification.Announcement("\(group.name), \(index + amount + 1) of \(groups.count)").post()
     }
 
     private var deleteGroupTitle: String {
@@ -181,13 +183,7 @@ struct SidebarView: View {
             .padding(.horizontal, 10)
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(height: 40)
-            .background(dropHighlight || selected ? Palette.selection : Color.clear,
-                        in: RoundedRectangle(cornerRadius: 9))
-            .overlay {
-                if selected && keyboardFocus {
-                    RoundedRectangle(cornerRadius: 9).strokeBorder(Palette.action, lineWidth: 2)
-                }
-            }
+            .modifier(Highlight(shown: selected || dropHighlight, radius: 9, hasKeyboard: selected && keyboardFocus))
             .contentShape(Rectangle())
         }
         .id(filter)

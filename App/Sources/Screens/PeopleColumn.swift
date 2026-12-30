@@ -169,6 +169,15 @@ struct PeopleColumnView: View {
         onChoose()
     }
 
+    /// VoiceOver does not follow our own selection, so a line chosen by a key is spoken.
+    private func chooseByKey(_ id: Person.ID) {
+        guard id != model.selection else { return }
+        choose(id)
+        for case .person(let person, let snippet) in rows where person.id == id {
+            AccessibilityNotification.Announcement(rowLabel(person, snippet: snippet)).post()
+        }
+    }
+
     private func writeNote() -> KeyPress.Result {
         guard focus == .list, let id = model.selection else { return .ignored }
         choose(id)
@@ -191,13 +200,13 @@ struct PeopleColumnView: View {
         } else {
             next = ids.first
         }
-        if let next { choose(next) }
+        if let next { chooseByKey(next) }
         focus = .list
     }
 
     private func selectEnd(of proxy: ScrollViewProxy, first: Bool) {
         guard let id = first ? ids.first : ids.last else { return }
-        choose(id)
+        chooseByKey(id)
         proxy.scrollTo(ListRow.scrollID(for: id), anchor: .center)
     }
 
@@ -206,7 +215,7 @@ struct PeopleColumnView: View {
         guard !ids.isEmpty else { return }
         let current = model.selection.flatMap { ids.firstIndex(of: $0) } ?? 0
         let page = max(1, Int(height / 56) - 1)
-        choose(ids[max(0, min(ids.count - 1, current + direction * page))])
+        chooseByKey(ids[max(0, min(ids.count - 1, current + direction * page))])
     }
 
     private func resetSearch() {
@@ -218,7 +227,7 @@ struct PeopleColumnView: View {
         // While the notes are still being searched, their last results may belong to fewer letters.
         let named = sections.first?.people.first?.id
         guard let id = named ?? (model.isSearchingNotes ? nil : noteResults.first?.id) else { return .handled }
-        choose(id)
+        chooseByKey(id)
         focus = .list
         return .handled
     }

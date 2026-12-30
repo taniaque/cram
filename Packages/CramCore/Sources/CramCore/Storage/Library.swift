@@ -141,8 +141,8 @@ public struct Library: Sendable, Equatable {
 
     public mutating func gotInTouch(_ id: Person.ID, today: CalendarDay, now: Date) {
         guard let person = person(id) else { return }
-        let next = person.rhythm.map { $0.next(after: today) } ?? today.adding(months: 1)
-        log("Got in touch.", for: id, today: today, followUp: next, kind: .note, now: now, kindIsChosen: false)
+        let planned = person.rhythm?.next(after: today) ?? today.adding(months: 1)
+        log("Got in touch.", for: id, today: today, followUp: person.isQuiet ? nil : planned, kind: .note, now: now, kindIsChosen: false)
     }
 
     public mutating func log(
@@ -176,11 +176,20 @@ public struct Library: Sendable, Equatable {
 
     /// What a note without a date in it leaves as the follow-up: a future one stays, a due or
     /// late one comes round again by the rhythm or a month ahead, and a rhythm starts one
-    /// where there is none.
+    /// where there is none. For a quiet person nothing is planned, and the day that is due has served.
     private static func nextFollowUp(_ person: Person, today: CalendarDay) -> CalendarDay? {
         if let current = person.followUp, current > today { return current }
+        if person.isQuiet { return nil }
         if let rhythm = person.rhythm { return rhythm.next(after: today) }
         return person.followUp == nil ? nil : today.adding(months: 1)
+    }
+
+    /// "Don’t suggest" and "Suggest again". The first also clears the follow-up and the rhythm.
+    public mutating func setQuiet(_ quiet: Bool, for id: Person.ID, now: Date) {
+        guard var person = peopleByID[id], person.deleted == nil, person.isQuiet != quiet else { return }
+        person.isQuiet = quiet
+        if quiet { person.followUp = nil; person.rhythm = nil }
+        put(person, now: now)
     }
 
     public mutating func setFollowUp(_ day: CalendarDay?, for id: Person.ID, now: Date) {
@@ -193,10 +202,12 @@ public struct Library: Sendable, Equatable {
 
     /// Sets the rhythm. Where there is no follow-up yet, one is planned: the last contact plus
     /// the rhythm, or today when that day has passed, and today plus the rhythm with no history.
-    /// An existing follow-up stays, and removing the rhythm leaves it as it is.
+    /// An existing follow-up stays, and removing the rhythm leaves it as it is. Choosing one for a
+    /// person who was not to be suggested takes that back: a rhythm asks Cram to plan.
     public mutating func setRhythm(_ rhythm: Rhythm?, for id: Person.ID, now: Date) {
         guard var person = peopleByID[id], person.deleted == nil, person.rhythm != rhythm else { return }
         person.rhythm = rhythm
+        if rhythm != nil { person.isQuiet = false }
         if let rhythm, person.followUp == nil {
             let today = CalendarDay(now)
             let planned = person.lastInteraction.map { rhythm.next(after: $0.day) } ?? rhythm.next(after: today)

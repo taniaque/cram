@@ -22,6 +22,9 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
     public var followUp: CalendarDay?
     /// How often to follow up, or nil when the owner has not chosen a rhythm.
     public var rhythm: Rhythm?
+    /// "Don’t suggest": Cram starts nothing by itself for this person. A follow-up the owner sets
+    /// still counts.
+    public var isQuiet: Bool
     public var caresAbout: String
     public var promised: String
     /// The family members on this person's record.
@@ -42,6 +45,7 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
         birthday: Birthday? = nil, photo: Data? = nil,
         groupID: PersonGroup.ID? = nil, tags: [String] = [], followUp: CalendarDay? = nil,
         rhythm: Rhythm? = nil,
+        isQuiet: Bool = false,
         caresAbout: String = "", promised: String = "", family: [FamilyMember] = [],
         metThrough: PersonLink? = nil,
         history: [Interaction] = [],
@@ -60,6 +64,7 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
         self.tags = tags
         self.followUp = followUp
         self.rhythm = rhythm
+        self.isQuiet = isQuiet
         self.caresAbout = caresAbout
         self.promised = promised
         self.family = family
@@ -87,6 +92,7 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
         followUp = try container.decodeIfPresent(CalendarDay.self, forKey: .followUp)
         // A rhythm in words we do not know means no rhythm, never an unreadable record.
         rhythm = (try? container.decodeIfPresent(Rhythm.self, forKey: .rhythm)) ?? nil
+        isQuiet = (try? container.decodeIfPresent(Bool.self, forKey: .isQuiet)) ?? false
         caresAbout = try container.decodeIfPresent(String.self, forKey: .caresAbout) ?? ""
         promised = try container.decodeIfPresent(String.self, forKey: .promised) ?? ""
         // A missing list reads as []; one damaged member is skipped, never fatal.
@@ -105,6 +111,7 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case id, name, role, organisation, emails, phones, linkedIn, birthday, photo, groupID, tags, followUp
+        case isQuiet = "quiet"
         case rhythm, caresAbout, promised, family, metThrough, history, created, modified, deleted
     }
 

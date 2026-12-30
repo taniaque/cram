@@ -9,6 +9,7 @@ struct FollowUpLine: View {
     @State private var pickingDate = false
 
     private var late: Bool { person.followUp.map { $0 < model.today } == true }
+    private var notSuggested: Bool { person.isQuiet && person.followUp == nil }
 
     var body: some View {
         Group {
@@ -29,13 +30,22 @@ struct FollowUpLine: View {
             DayCalendar(title: "Follow-up", day: person.followUp ?? model.today) {
                 model.setFollowUp($0, for: person.id)
             }
-            if person.followUp != nil {
-                Button("No follow-up") {
-                    model.setFollowUp(nil, for: person.id)
+            VStack(spacing: 8) {
+                if person.followUp != nil {
+                    Button("No follow-up") {
+                        model.setFollowUp(nil, for: person.id)
+                        pickingDate = false
+                    }
+                }
+                Button(person.isQuiet ? "Suggest again" : "Don’t suggest") {
+                    model.setQuiet(!person.isQuiet, for: person.id)
                     pickingDate = false
                 }
-                .padding(.bottom, 20)
+                .help(person.isQuiet
+                    ? "Lets Cram bring up \(person.firstName) again"
+                    : "Keeps \(person.firstName) and the whole history. No suggestions, birthday notices or reminders.")
             }
+            .padding(.bottom, 20)
         }
     }
 
@@ -43,9 +53,9 @@ struct FollowUpLine: View {
         Button { pickingDate = true } label: {
             HStack(spacing: 9) {
                 Image(systemName: "calendar").font(.system(size: 17, weight: .medium))
-                    .foregroundStyle(Palette.rose).accessibilityHidden(true)
-                Text(person.followUp.map { DueText.long($0, today: model.today) } ?? "Set a follow-up")
-                    .foregroundStyle(late ? Palette.late : Palette.ink)
+                    .foregroundStyle(notSuggested ? Palette.secondary : Palette.rose).accessibilityHidden(true)
+                Text(notSuggested ? "Not suggested" : person.followUp.map { DueText.long($0, today: model.today) } ?? "Set a follow-up")
+                    .foregroundStyle(late ? Palette.late : notSuggested ? Palette.secondary : Palette.ink)
                     .fixedSize(horizontal: false, vertical: true)
                     .multilineTextAlignment(.leading)
             }
@@ -58,11 +68,16 @@ struct FollowUpLine: View {
 
     private var pills: some View {
         FlowLayout(spacing: 8) {
-            pill("In a week", day: model.today.adding(days: 7))
-            pill("In a month", day: model.today.adding(months: 1))
-            pill("In 3 months", day: model.today.adding(months: 3))
-            if !showsDay {
-                Button("Another day") { pickingDate = true }.buttonStyle(PillButtonStyle())
+            if notSuggested {
+                Button("Suggest again") { model.setQuiet(false, for: person.id) }
+                    .buttonStyle(PillButtonStyle())
+            } else {
+                pill("In a week", day: model.today.adding(days: 7))
+                pill("In a month", day: model.today.adding(months: 1))
+                pill("In 3 months", day: model.today.adding(months: 3))
+                if !showsDay {
+                    Button("Another day") { pickingDate = true }.buttonStyle(PillButtonStyle())
+                }
             }
         }
     }

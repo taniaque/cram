@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 struct FlowField: View {
@@ -65,6 +66,15 @@ struct FlowEditor: View {
                 .padding(.horizontal, -5)
                 .focused($focused)
                 .accessibilityLabel(title)
+                // Tab leaves the text, as it leaves a single line. Shift Tab has a character of its own.
+                .onKeyPress(keys: [.tab, "\u{19}"]) { press in
+                    if press.key == .tab, !press.modifiers.contains(.shift) {
+                        NSApp.keyWindow?.selectNextKeyView(nil)
+                    } else {
+                        NSApp.keyWindow?.selectPreviousKeyView(nil)
+                    }
+                    return .handled
+                }
                 .background {
                     Text(placeholder)
                         .font(.bodyText)

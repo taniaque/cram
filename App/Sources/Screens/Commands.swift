@@ -179,6 +179,10 @@ struct ScreenCommands: Commands {
             .disabled(model.selection == nil || sheetOpen)
             Button("No follow-up") { setFollowUp(nil) }
                 .disabled(selectedPerson?.followUp == nil || sheetOpen)
+            Button(selectedPerson?.isQuiet == true ? "Suggest again" : "Don’t suggest") {
+                if let person = selectedPerson { model.setQuiet(!person.isQuiet, for: person.id) }
+            }
+            .disabled(selectedPerson == nil || sheetOpen)
             Button("Promise kept") {
                 if let person = selectedPerson { model.keepPromise(person.promised, for: person.id) }
             }

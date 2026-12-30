@@ -7,6 +7,8 @@ public enum Change: Sendable {
     case addEntry
     case changeFollowUp
     case changeRhythm
+    case stopSuggesting
+    case suggestAgain
     case changeEntryKind
     case editEntry
     case keepPromise
@@ -28,6 +30,8 @@ public enum Change: Sendable {
         case .addEntry: return "Add history entry"
         case .changeFollowUp: return "Change follow-up"
         case .changeRhythm: return "Rhythm"
+        case .stopSuggesting: return "Don’t suggest"
+        case .suggestAgain: return "Suggest again"
         case .changeEntryKind: return "Change history type"
         case .editEntry: return "Edit history entry"
         case .keepPromise: return "Keep promise"
@@ -64,6 +68,10 @@ public enum Change: Sendable {
             return "Saved. Next follow-up \(DueText.date(followUp, today: today, locale: locale))"
         case .changeRhythm:
             return rhythm.map { "\($0.title)." } ?? "No rhythm."
+        case .stopSuggesting:
+            return "Not suggested any more."
+        case .suggestAgain:
+            return "Suggested again."
         case .changeEntryKind, .editEntry:
             guard let kind else { return nil }
             return "Saved as \(kind == .email ? "an" : "a") \(kind.rawValue)."

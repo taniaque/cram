@@ -1,3 +1,4 @@
+import Accessibility
 import CramCore
 import SwiftUI
 
@@ -94,12 +95,16 @@ struct TodayView: View {
     private func move(by step: Int) {
         let ids = shownWaiting.map(\.id)
         guard hasKeyboard, !ids.isEmpty else { return }
+        let before = model.selection
         if let current = model.selection.flatMap({ ids.firstIndex(of: $0) }) {
             model.selection = ids[max(0, min(ids.count - 1, current + step))]
         } else if let place = model.placeInToday {
             model.selection = ids[max(0, min(ids.count - 1, step > 0 ? place : place - 1))]
         } else {
             model.selection = step > 0 ? ids.first : ids.last
+        }
+        if model.selection != before, let waiting = shownWaiting.first(where: { $0.id == model.selection }) {
+            AccessibilityNotification.Announcement(WaitingLine.label(for: waiting)).post()
         }
     }
 
@@ -226,7 +231,12 @@ struct TodayView: View {
             let shown = day.hellos.dropFirst(start).prefix(3)
             part("Worth a hello", trailing: {
                 if day.hellos.count > 3 {
-                    Button("Others") { skippedHellos = start + 3 }
+                    Button("Others") {
+                        skippedHellos = start + 3
+                        let next = day.hellos.dropFirst(start + 3).isEmpty ? 0 : start + 3
+                        let names = day.hellos.dropFirst(next).prefix(3).map(\.person.name)
+                        AccessibilityNotification.Announcement(names.joined(separator: ", ")).post()
+                    }
                         .buttonStyle(.plain).font(.small).foregroundStyle(Palette.action)
                         .accessibilityLabel("Show others worth a hello")
                 }
@@ -318,7 +328,11 @@ struct TodayView: View {
 
     @ViewBuilder private func showAll(_ count: Int, over limit: Int, _ all: Binding<Bool>) -> some View {
         if count > limit, !all.wrappedValue {
-            Button("Show all \(count)") { all.wrappedValue = true }
+            Button("Show all \(count)") {
+                all.wrappedValue = true
+                // The button goes away, and the keyboard with it.
+                window.focusRequest = .list
+            }
                 .buttonStyle(.plain).font(.small).foregroundStyle(Palette.action)
                 .padding(.top, 10)
         }
@@ -420,13 +434,8 @@ private struct WaitingLine: View {
             GotInTouchButton(person: person)
         }
         .padding(.vertical, 18)
-        .background {
-            // Reaches outside the line, so the names stay under the heading.
-            if selected && !open {
-                RoundedRectangle(cornerRadius: Metrics.rowRadius).fill(Palette.selection)
-                    .padding(.horizontal, -10).padding(.vertical, 4)
-            }
-        }
+        // Reaches outside the line, so the names stay under the heading.
+        .modifier(Highlight(shown: selected && !open, outside: 10, inset: 4))
         .modifier(HoverSurface(enabled: !open && !selected, inset: 4))
         .contentShape(Rectangle())
         .onTapGesture(perform: toggle)
@@ -443,8 +452,11 @@ private struct WaitingLine: View {
         return words
     }
 
-    private var label: String {
-        [person.name, person.organisation, waiting.late ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")
+    private var label: String { Self.label(for: waiting) }
+
+    static func label(for waiting: DayPlan.Waiting) -> String {
+        [waiting.person.name, waiting.person.organisation, waiting.late ?? ""]
+            .filter { !$0.isEmpty }.joined(separator: ", ")
     }
 }
 

@@ -300,20 +300,20 @@ private func person(
 
     let backup = Backup(created: later, people: loaded.people, groups: [])
     let backupText = String(decoding: try backup.data(), as: UTF8.self)
-    #expect(backupText.contains("\"version\":2"))
+    #expect(backupText.contains("\"version\":3"))
     let restored = try Backup(data: backup.data())
     #expect(restored.people.first { $0.id == amina.id }?.rhythm == amina.rhythm)
 
     let lines = CSVExport.people(loaded.people, groups: [])
         .dropFirst(1).components(separatedBy: "\r\n")
     let header = lines[0].components(separatedBy: ",")
-    #expect(header[10] == "Rhythm")
+    #expect(header[11] == "Rhythm")
     let aminaLine = try #require(lines.first { $0.hasPrefix("Amina Okello,") })
     let aminaFields = aminaLine.components(separatedBy: ",")
     #expect(aminaFields[9] == "2027-04-30")
-    #expect(aminaFields[10] == "Every 3 months")
+    #expect(aminaFields[11] == "Every 3 months")
     let jonasLine = try #require(lines.first { $0.hasPrefix("Jonas Lindqvist,") })
-    #expect(jonasLine.components(separatedBy: ",")[10] == "")
+    #expect(jonasLine.components(separatedBy: ",")[11] == "")
 }
 
 @Test func spreadOutAndADragMoveOnlyTheFollowUpAndLeaveTheRhythm() {
@@ -358,4 +358,18 @@ private func person(
     let followUp = day("2027-04-30")
     #expect(Change.gotInTouch.notice(today: day("2027-01-31"), followUp: followUp)
         == "Saved. Next follow-up 30 Apr")
+}
+
+@Test func aRhythmAndDontSuggestTakeEachOthersPlace() {
+    let start = Date(timeIntervalSince1970: 1_790_000_000)
+    let person = Person(name: "Daniel Mensah", isQuiet: true, created: start)
+    var library = Library(people: [person])
+    library.setRhythm(Rhythm(count: 6, unit: .weeks), for: person.id, now: start)
+    #expect(library.person(person.id)?.isQuiet == false)
+    #expect(library.person(person.id)?.followUp != nil)
+    library.setQuiet(true, for: person.id, now: start)
+    #expect(library.person(person.id)?.rhythm == nil)
+    #expect(library.person(person.id)?.followUp == nil)
+    library.gotInTouch(person.id, today: CalendarDay(start), now: start)
+    #expect(library.person(person.id)?.followUp == nil)
 }

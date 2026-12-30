@@ -40,7 +40,7 @@ Cram still shows every follow-up in the app when notifications are off.
 ### Today
 - **Talk to** lists follow-ups due today or late. It also lists someone with a birthday today until you log something with them. The first seven show; **Show all** lists the rest.
 - Click a line to unfold its follow-up buttons and note box. **Open full profile** opens the whole page.
-- The seven-day strip shows who is coming. Drag a person's circle onto a day to set that follow-up.
+- The seven-day strip shows who is coming. Drag a person's circle onto a day to set that follow-up. Click a circle for a small card, or **+3** for the others of that day.
 - When three or fewer people are waiting, **Worth a hello** suggests three people, each with a reason: something you wrote about them around this date in an earlier year, a silence of more than three months, or somebody you have not written about yet. People you just imported are suggested after a week. **Others** shows more.
 - **Birthdays** lists birthdays from tomorrow to 14 days ahead, including family birthdays.
 - **In touch today** lists people whose newest History entry is dated today.
@@ -125,9 +125,11 @@ When shown as links, email, phone and LinkedIn open the relevant app or website.
 | Escape with the Today list focused | Fold the open line |
 | Escape on a profile opened from Today | Go back to Today |
 | Escape while editing **Cares about**, a promise or History | Cancel the edit |
-| Escape in a family **Name** field | Close the family editor |
+| Escape in the import | Leave it; in **Find someone** clear the words first |
+| Tab or Shift-Tab in a text of the person editor | Next or previous field |
+| Escape in a family or **Met through** name | Close the small editor |
 | Up or Down in **Log a note > Person** | Move through name suggestions |
-| Up or Down in a family **Name** field | Move through linked-person suggestions |
+| Up or Down in a family or **Met through** name | Move through linked-person suggestions |
 | Left/Up or Right/Down on a focused group colour | Previous or next colour |
 | Down in **Find someone** | Open the first result |
 | Type a letter or number in the sidebar or list | Start a search |

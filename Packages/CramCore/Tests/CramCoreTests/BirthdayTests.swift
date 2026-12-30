@@ -538,7 +538,7 @@ private func member(
     let amina = person("Amina Okello", birthday: Birthday(day: 3, month: 11, year: 2025))
     let backup = Backup(created: fixed, people: [amina], groups: [])
     let data = try backup.data()
-    #expect(String(data: data, encoding: .utf8)!.contains("\"version\":2"))
+    #expect(String(data: data, encoding: .utf8)!.contains("\"version\":3"))
     let restored = try Backup(data: data)
     #expect(restored.people.first?.birthday == amina.birthday)
 
@@ -556,6 +556,56 @@ private func member(
     #expect(lines[1].contains(",2025-11-03,"))
     // A value that starts with a dash gets the spreadsheet apostrophe, as every field does.
     #expect(lines[2].contains(",'--11-03,"))
+}
+
+@Test func allLeavesOutQuietContactsTheirMembersAndMembersLinkedToThem() throws {
+    let birthday = try #require(Birthday(day: 10, month: 1, year: 1990))
+    let stored = try #require(Birthday(day: 9, month: 1, year: 2025))
+    var quiet = person("Quiet Q", birthday: birthday, family: [member(.child, "Quiet baby", birthday: stored)])
+    quiet.isQuiet = true
+    var linked = person("Linked Q", birthday: birthday)
+    linked.isQuiet = true
+    let other = person("Other O", family: [
+        member(.child, "Linked Q", personID: linked.id, birthday: birthday),
+        member(.child, "Other baby", birthday: stored),
+    ])
+    let entries = Birthdays.all([quiet, linked, other])
+    #expect(entries.map(\.name) == ["Other baby"])
+}
+
+@Test func aBabyOnAPartnersPagesStillCountsWhenOnePartnerIsQuiet() throws {
+    let stored = try #require(Birthday(day: 9, month: 1, year: 2025))
+    var quiet = person("Amina Okello", family: [
+        member(.child, "Leo", birthday: stored),
+    ])
+    quiet.isQuiet = true
+    let other = person("Jonas Lindqvist", family: [
+        member(.partner, "Amina Okello", personID: quiet.id),
+        member(.child, "leo", birthday: stored),
+    ])
+    let entries = Birthdays.all([quiet, other])
+    #expect(entries.map(\.name) == ["leo"])
+    #expect(entries.first?.person.id == other.id)
+}
+
+@Test func hasSomethingToRememberIgnoresOnlyAQuietBirthday() {
+    let birthday = Birthday(day: 9, month: 1, year: 1986)!
+    var quiet = person("Quiet Q", birthday: birthday)
+    quiet.isQuiet = true
+    #expect(!ReminderPlanner.hasSomethingToRemember([quiet]))
+    quiet.followUp = day("2027-01-13")
+    #expect(ReminderPlanner.hasSomethingToRemember([quiet]))
+}
+
+@Test func aBackupKeepsQuietAndAnOldBackupStillOpens() throws {
+    let quiet = Person(name: "Daniel Mensah", isQuiet: true, created: fixed)
+    let data = try Backup(created: fixed, people: [quiet], groups: []).data()
+    #expect(String(decoding: data, as: UTF8.self).contains("\"version\":3"))
+    #expect(try Backup(data: data).people.first?.isQuiet == true)
+    let old = Data("""
+        {"format":"cram-backup","version":1,"created":"2026-12-21T10:00:00Z","people":[{"id":"22222222-2222-2222-2222-222222222222","name":"Daniel Mensah","created":"2026-12-20T09:00:00Z","modified":"2026-12-21T10:00:00Z"}],"groups":[]}
+        """.utf8)
+    #expect(try Backup(data: old).people.first?.isQuiet == false)
 }
 
 @Test func aDeliveredFollowUpStaysWhenTheNumberOfLatePeopleChanges() {

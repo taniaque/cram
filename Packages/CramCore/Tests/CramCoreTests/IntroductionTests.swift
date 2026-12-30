@@ -293,7 +293,7 @@ private func temporaryFolder() -> LibraryFolder {
     let people = library.people
     let peopleCSV = CSVExport.people(people, groups: [])
     let lines = peopleCSV.dropFirst(1).components(separatedBy: "\r\n").dropLast()
-    #expect(lines[0].hasPrefix("Name,Role,Organisation,Emails,Phones,LinkedIn,Birthday,Group,Tags,Follow up,Rhythm,Cares about,You promised,Family,Met through,Last contact"))
+    #expect(lines[0].hasPrefix("Name,Role,Organisation,Emails,Phones,LinkedIn,Birthday,Group,Tags,Follow up,Not suggested,Rhythm,Cares about,You promised,Family,Met through,Last contact"))
     let jonasLine = try #require(lines.first { $0.hasPrefix("Jonas Lindqvist,") })
     #expect(jonasLine.contains(",Amina Okello,"))
     let historyRows = try CSV.parse(CSVExport.history(people))

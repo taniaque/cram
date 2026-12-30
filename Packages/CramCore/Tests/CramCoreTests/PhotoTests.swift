@@ -39,11 +39,11 @@ private let newPhoto = Data("newer picture".utf8)
     #expect(try RecordCoding.decoder.decode(Person.self, from: Data(json.utf8)).photo == nil)
 }
 
-@Test func aBackupKeepsThePhotoAndARestoreBringsItBackAtVersionTwo() throws {
+@Test func aBackupKeepsThePhotoAndARestoreBringsItBackAtTheCurrentVersion() throws {
     let person = Person(name: "Amina Okello", photo: oldPhoto, created: fixed, modified: fixed)
     let backup = Backup(created: fixed, people: [person], groups: [])
     let data = try backup.data()
-    #expect(String(decoding: data, as: UTF8.self).contains("\"version\":2"))
+    #expect(String(decoding: data, as: UTF8.self).contains("\"version\":3"))
     let restored = try Backup(data: data)
     #expect(restored.people.first?.photo == oldPhoto)
     var library = Library()
@@ -105,7 +105,7 @@ private let newPhoto = Data("newer picture".utf8)
     let before = Library(people: [Person(name: "Amina Okello", emails: ["amina@example.com"], created: fixed, modified: fixed)])
     var library = before
     let candidate = ImportCandidate(name: "Amina Okello", emails: ["amina@example.com"], photo: oldPhoto)
-    library.apply(ImportPlan(candidates: [candidate], existing: before.people), decisions: [:], now: fixed)
+    _ = library.apply(ImportPlan(candidates: [candidate], existing: before.people), decisions: [:], now: fixed)
     #expect(library.people.first?.photo == oldPhoto)
     library.change(to: before, now: fixed)
     #expect(library.people.first?.photo == nil)
