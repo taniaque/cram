@@ -10,6 +10,19 @@ struct AppAlert: Identifiable {
     var message: String
 }
 
+/// The words a change leaves behind. A fresh identity each time, so the same words again still show.
+struct Notice: Identifiable, Equatable {
+    let id = UUID()
+    let text: String
+    /// False when the change is confirmed where it was made, as a saved note is in the note box.
+    let showsInWindow: Bool
+
+    init(text: String, showsInWindow: Bool = true) {
+        self.text = text
+        self.showsInWindow = showsInWindow
+    }
+}
+
 @Observable
 @MainActor
 final class AppModel {
@@ -30,7 +43,7 @@ final class AppModel {
             replanReminders()
         }
     }
-    private(set) var notice: String?
+    private(set) var notice: Notice?
     var alert: AppAlert?
     private(set) var isReadOnly = false
     var remindersEnabled: Bool {
@@ -175,7 +188,8 @@ final class AppModel {
         guard change(.addEntry, { library in
             library.log(note: text, for: id, today: today, kind: kind, now: now)
         }) else { return }
-        say(.addEntry, followUp: library.person(id)?.followUp)
+        // The note box and the quick log confirm a saved note where it was written.
+        say(.addEntry, followUp: library.person(id)?.followUp, showsInWindow: false)
     }
 
     func setFollowUp(_ day: CalendarDay?, for id: Person.ID) {
@@ -265,9 +279,10 @@ final class AppModel {
     }
 
     /// The words a change leaves behind, when it has any.
-    private func say(_ action: Change, followUp: CalendarDay? = nil, kind: InteractionKind? = nil, imported: Int = 0) {
+    private func say(_ action: Change, followUp: CalendarDay? = nil, kind: InteractionKind? = nil,
+                     imported: Int = 0, showsInWindow: Bool = true) {
         if let text = action.notice(today: today, followUp: followUp, kind: kind, imported: imported) {
-            notice = text
+            notice = Notice(text: text, showsInWindow: showsInWindow)
         }
     }
 
