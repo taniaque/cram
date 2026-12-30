@@ -226,6 +226,15 @@ final class AppModel {
         say(.deleteEntry)
     }
 
+    func keepPromise(for id: Person.ID) {
+        guard !isReadOnly else { refuseChange(); return }
+        guard var updated = library.person(id), !updated.promised.isEmpty else { return }
+        updated.promised = ""
+        let now = Date()
+        guard change(.keepPromise, { $0.put(updated, now: now) }) else { return }
+        say(.keepPromise)
+    }
+
     func save(_ person: Person) {
         guard !isReadOnly else { refuseChange(); return }
         let now = Date()

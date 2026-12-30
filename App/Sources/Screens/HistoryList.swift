@@ -5,6 +5,10 @@ struct HistoryList: View {
     @Environment(AppModel.self) private var model
     let person: Person
 
+    private var sections: [HistorySection] {
+        HistoryGrouping.sections(person.history, today: model.today)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             Text("History").font(.sectionTitle).foregroundStyle(Palette.ink)
@@ -13,8 +17,16 @@ struct HistoryList: View {
                 Text("Your first note will appear here.").font(.bodyText).foregroundStyle(Palette.secondary)
             }
             LazyVStack(alignment: .leading, spacing: 0) {
-                ForEach(Array(person.history.enumerated()), id: \.element.id) { index, entry in
-                    HistoryRow(entry: entry, person: person, connectsToNext: index < person.history.count - 1)
+                ForEach(Array(sections.enumerated()), id: \.offset) { _, section in
+                    if let year = section.year {
+                        Text(String(year)).font(.listHeading).foregroundStyle(Palette.secondary)
+                            .padding(.top, 8).padding(.bottom, 10)
+                            .accessibilityAddTraits(.isHeader)
+                    }
+                    ForEach(Array(section.entries.enumerated()), id: \.element.id) { index, entry in
+                        HistoryRow(entry: entry, person: person,
+                                   connectsToNext: index < section.entries.count - 1)
+                    }
                 }
             }
         }
@@ -28,6 +40,7 @@ private struct HistoryRow: View {
     let connectsToNext: Bool
     @State private var editing = false
     @State private var draft = ""
+    @State private var pickingDate = false
     @FocusState private var textFocused: Bool
 
     var body: some View {
@@ -43,7 +56,7 @@ private struct HistoryRow: View {
             .buttonStyle(.plain)
             .menuIndicator(.hidden)
             .fixedSize()
-            .help("Correct history type")
+            .help("Change the type")
             .accessibilityLabel("\(entry.kind.title), change type")
 
             VStack(alignment: .leading, spacing: 4) {
@@ -53,16 +66,24 @@ private struct HistoryRow: View {
                         .focused($textFocused)
                         .onSubmit(save)
                         .onKeyPress(.escape) {
-                            editing = false
-                            textFocused = false
+                            cancel()
                             return .handled
                         }
                 } else {
-                    Text(entry.text).font(.bodyText).foregroundStyle(Palette.ink)
-                        .fixedSize(horizontal: false, vertical: true)
+                    EditableText(value: entry.text, empty: false, strong: false) { begin() }
                 }
-                Text("\(entry.kind.title), \(DueText.date(entry.day, today: model.today, locale: Locale(identifier: "en_GB")))")
-                    .font(.small).foregroundStyle(Palette.secondary)
+                HStack(spacing: 4) {
+                    Text("\(entry.kind.title),")
+                    Button {
+                        pickingDate = true
+                    } label: {
+                        Text(DueText.date(entry.day, today: model.today, locale: Locale(identifier: "en_GB")))
+                            .underline()
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("\(entry.kind.title), \(DueText.date(entry.day, today: model.today, locale: Locale(identifier: "en_GB"))), change date")
+                }
+                .font(.small).foregroundStyle(Palette.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -71,6 +92,17 @@ private struct HistoryRow: View {
                 // Runs from this icon's centre to the next one's, so the circles read as joined.
                 Rectangle().fill(Palette.line).frame(width: 2).offset(x: 16, y: 17)
             }
+        }
+        .popover(isPresented: $pickingDate, arrowEdge: .bottom) {
+            FollowUpCalendar(day: Binding(
+                get: { entry.day },
+                set: { newDay in
+                    guard var current = model.library.person(person.id)?.history.first(where: { $0.id == entry.id }),
+                          let newDay else { return }
+                    current.day = newDay
+                    model.save(current, person: person.id)
+                }
+            ), canClear: false, allowsFuture: false) { pickingDate = false }
         }
         .contextMenu {
             Button("Edit entry") { begin() }
@@ -98,6 +130,12 @@ private struct HistoryRow: View {
         draft = entry.text
         editing = true
         textFocused = true
+    }
+
+    private func cancel() {
+        draft = entry.text
+        editing = false
+        textFocused = false
     }
 
     private func save() {
