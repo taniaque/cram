@@ -143,6 +143,7 @@ final class CramUITests: XCTestCase {
         // She is gone from "Talk to" and stands under "In touch today".
         value(sidebar("Today"), "2 people")
         see(done("Amina Okello"))
+        see(app.buttons["Undo"].firstMatch, "The note box is gone, so the window confirms the note")
         app.typeKey("z", modifierFlags: .command)
         value(sidebar("Today"), "3 people")
         gone(done("Amina Okello"))
@@ -564,10 +565,6 @@ final class CramUITests: XCTestCase {
         note.click()
         app.typeText(words)
         see("Also on Rafael Costa’s page")
-        element("Keep the note off Rafael Costa’s page").click()
-        see("Not on Rafael Costa’s page")
-        element("Put the note on Rafael Costa’s page too").click()
-        see("Also on Rafael Costa’s page")
         app.typeKey(.return, modifierFlags: .command)
         gone(element("Also on Rafael Costa’s page"))
 
@@ -581,6 +578,30 @@ final class CramUITests: XCTestCase {
         see(linked("Amina Okello"))
 
         app.typeKey("z", modifierFlags: .command)
+        gone(element(words))
+        row("Amina Okello").click()
+        see("What happened with Amina?")
+        scrollToHistory()
+        see("Introduced by Jonas over email.")
+        gone(element(words))
+    }
+
+    func testAnIgnoredIntroductionStaysOnOnePage() {
+        let words = "Introduced her to Rafael over coffee"
+        app.typeKey("3", modifierFlags: .command)
+        title("Everyone")
+        row("Amina Okello").click()
+        note.click()
+        app.typeText(words)
+        element("Keep the note off Rafael Costa’s page").click()
+        see("Not on Rafael Costa’s page")
+        element("Save").click()
+        scrollToHistory()
+        see(words)
+        row("Rafael Costa").click()
+        see("What happened with Rafael?")
+        scrollToHistory()
+        see("Dinner with colleagues. Agreed to compare their credit checklist.")
         gone(element(words))
     }
 

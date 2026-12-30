@@ -21,8 +21,12 @@ extension WindowState {
     func introductions(in text: String, on page: Person, library: Library) -> [Introduction] {
         IntroductionFinder.find(in: text, on: page, people: library.people).map { match in
             let choice = introductionChoices[page.id]?[match.phrase]
-            let person = match.candidates.count == 1
-                ? match.candidates[0] : match.candidates.first { choice == .person($0.id) }
+            let person = if case .person(let chosen) = choice {
+                // Never somebody else, should the chosen one be deleted meanwhile.
+                match.candidates.first { $0.id == chosen }
+            } else {
+                match.candidates.count == 1 ? match.candidates[0] : nil
+            }
             return Introduction(match: match, person: person, ignored: choice == .ignored)
         }
     }
