@@ -277,3 +277,38 @@ private func person(
     #expect(library.allPeople.first?.name == name)
     #expect(library.allPeople.first?.history.isEmpty == true)
 }
+
+@Test func undoingAnAddSurvivesARestart() {
+    let earlier = Date(timeIntervalSince1970: 1_790_000_000), later = earlier.addingTimeInterval(60)
+    let friends = PersonGroup(name: "Friends", colour: .coral, modified: earlier)
+    let mei = Person(name: "Mei Tanaka", groupID: friends.id, created: earlier)
+    let before = Library(people: [mei], groups: [friends])
+    var library = before
+    let jonas = Person(name: "Jonas Lindqvist", organisation: "Norrsken Advisory", created: earlier)
+    library.put(jonas, now: earlier)
+    let added = library
+    _ = library.takeChanges()
+
+    library.change(to: before, now: later)
+    #expect(library.people.map(\.name) == ["Mei Tanaka"])
+    let saved = library.takeChanges().people
+    #expect(saved.map(\.id) == [jonas.id])
+    #expect(saved.first?.deleted == later)
+
+    library.change(to: added, now: later)
+    #expect(library.person(jonas.id)?.organisation == "Norrsken Advisory")
+    #expect(library.takeChanges().people.map(\.id) == [jonas.id])
+}
+
+@Test func undoingADeletedGroupGivesItsPeopleBack() {
+    let earlier = Date(timeIntervalSince1970: 1_790_000_000), later = earlier.addingTimeInterval(60)
+    let friends = PersonGroup(name: "Friends", colour: .coral, modified: earlier)
+    let mei = Person(name: "Mei Tanaka", groupID: friends.id, created: earlier)
+    let before = Library(people: [mei], groups: [friends])
+    var library = before
+    library.deleteGroup(friends.id, now: earlier)
+    library.deletePerson(mei.id, now: earlier)
+    library.change(to: before, now: later)
+    #expect(library.group(friends.id)?.name == "Friends")
+    #expect(library.person(mei.id)?.groupID == friends.id)
+}

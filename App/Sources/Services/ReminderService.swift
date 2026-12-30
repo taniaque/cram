@@ -101,28 +101,20 @@ final class ReminderService {
     }
 }
 
-private nonisolated final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate, @unchecked Sendable {
+private nonisolated final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate, Sendable {
     private let onOpen: @Sendable @MainActor (String) -> Void
 
     init(open: @escaping @Sendable @MainActor (String) -> Void) {
         self.onOpen = open
     }
 
-    nonisolated func userNotificationCenter(
-        _ center: UNUserNotificationCenter,
-        didReceive response: UNNotificationResponse,
-        withCompletionHandler completionHandler: @escaping () -> Void
-    ) async {
-        let id = response.notification.request.content.userInfo["reminder"] as? String
-        if let id { await onOpen(id) }
-        completionHandler()
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        guard let id = response.notification.request.content.userInfo["reminder"] as? String else { return }
+        await onOpen(id)
     }
 
-    nonisolated func userNotificationCenter(
-        _ center: UNUserNotificationCenter,
-        willPresent notification: UNNotification,
-        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
-    ) async {
-        completionHandler([.banner, .sound])
-    }
+    /// Without this a reminder stays silent while Cram is the active app.
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter, willPresent notification: UNNotification
+    ) async -> UNNotificationPresentationOptions { [.banner, .sound] }
 }

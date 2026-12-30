@@ -34,10 +34,11 @@ nonisolated final class ContactsService: @unchecked Sendable {
                 CNContactEmailAddressesKey as CNKeyDescriptor,
                 CNContactPhoneNumbersKey as CNKeyDescriptor,
                 CNContactSocialProfilesKey as CNKeyDescriptor,
+                CNContactUrlAddressesKey as CNKeyDescriptor,
             ]
             let request = CNContactFetchRequest(keysToFetch: keys)
             var candidates: [ImportCandidate] = []
-            try store.enumerateContacts(from: request) { contact, _ in
+            try store.enumerateContacts(with: request) { contact, _ in
                 if let candidate = Self.candidate(contact) { candidates.append(candidate) }
             }
             return candidates.sorted {
@@ -56,20 +57,22 @@ nonisolated final class ContactsService: @unchecked Sendable {
             name: name,
             role: contact.jobTitle,
             organisation: contact.organizationName,
-            emails: contact.emailAddresses.compactMap { $0.value as? String },
-            phones: contact.phoneNumbers.compactMap { $0.value.stringValue },
+            emails: contact.emailAddresses.map { $0.value as String },
+            phones: contact.phoneNumbers.map { $0.value.stringValue },
             linkedIn: linkedIn(in: contact)
         )
     }
 
     private static func linkedIn(in contact: CNContact) -> String {
-        for profile in contact.socialProfiles {
+        for entry in contact.socialProfiles {
+            let profile = entry.value
             guard profile.service.lowercased() == "linkedin" else { continue }
             let url = profile.urlString.trimmingCharacters(in: .whitespacesAndNewlines)
             if !url.isEmpty { return url }
             let username = profile.username.trimmingCharacters(in: .whitespacesAndNewlines)
             if !username.isEmpty { return "https://www.linkedin.com/in/\(username)" }
         }
-        return ""
+        let addresses = contact.urlAddresses.map { $0.value as String }
+        return addresses.first { $0.lowercased().contains("linkedin.") } ?? ""
     }
 }

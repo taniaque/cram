@@ -136,29 +136,14 @@ final class AppModel {
 
     func log(_ text: String, for id: Person.ID, kind: InteractionKind? = nil) {
         guard !isReadOnly else { refuseChange(); return }
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        let followUp = FollowUpParser.parse(trimmed, today: today)?.day
+        let followUp = FollowUpParser.parse(text, today: today)?.day
         let now = Date()
-        if change("Add history entry", { library in
+        guard change("Add history entry", { library in
             library.log(
-                trimmed, for: id, today: today, followUp: followUp,
-                kind: kind ?? KindDetector.detect(trimmed), now: now
-            )
-            if kind == nil,
-               var person = library.person(id),
-               let entry = person.history.first(where: {
-                   $0.created == now && $0.day == today && $0.text == trimmed
-               })
-            {
-                var updatedEntry = entry
-                updatedEntry.kindIsChosen = false
-                person.record(updatedEntry)
-                library.put(person, now: now)
-            }
-        }) {
-            confirmFollowUp(for: id)
-        }
+                text, for: id, today: today, followUp: followUp,
+                kind: kind ?? KindDetector.detect(text), now: now, kindIsChosen: kind != nil)
+        }) else { return }
+        confirmFollowUp(for: id)
     }
 
     func setFollowUp(_ day: CalendarDay?, for id: Person.ID) {
@@ -185,7 +170,7 @@ final class AppModel {
             updated.record(changed)
             library.put(updated, now: now)
         }) else { return }
-        notice = "Saved as a \(kind.rawValue)."
+        notice = "Saved as \(kind == .email ? "an" : "a") \(kind.rawValue)."
     }
 
     func save(_ interaction: Interaction, person: Person.ID) {
@@ -308,22 +293,8 @@ final class AppModel {
 
     private func apply(_ target: Library, action: String) {
         let before = library
-        let now = Date()
-        var updated = Library(people: before.allPeople, groups: before.allGroups)
-        let currentPeople = Dictionary(uniqueKeysWithValues: updated.allPeople.map { ($0.id, $0) })
-        let currentGroups = Dictionary(uniqueKeysWithValues: updated.allGroups.map { ($0.id, $0) })
-        for person in before.allPeople where currentPeople[person.id] == nil && person.deleted == nil {
-            updated.deletePerson(person.id, now: now)
-        }
-        for group in before.allGroups where currentGroups[group.id] == nil && group.deleted == nil {
-            updated.deleteGroup(group.id, now: now)
-        }
-        for person in target.allPeople where currentPeople[person.id] != person {
-            updated.put(person, now: now)
-        }
-        for group in target.allGroups where currentGroups[group.id] != group {
-            updated.put(group, now: now)
-        }
+        var updated = before
+        updated.change(to: target, now: Date())
         let changes = updated.takeChanges()
         library = updated
         if let saver {

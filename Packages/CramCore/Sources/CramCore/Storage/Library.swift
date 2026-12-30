@@ -144,6 +144,15 @@ public struct Library: Sendable, Equatable {
         changedPeople.insert(id)
     }
 
+    /// Makes this library look like `target`, for undo and redo. Whatever `target` does not know is
+    /// deleted, and every difference counts as a new change, so it is saved and can be synced.
+    public mutating func change(to target: Library, now: Date) {
+        for id in peopleByID.keys where target.peopleByID[id] == nil { deletePerson(id, now: now) }
+        for id in groupsByID.keys where target.groupsByID[id] == nil { deleteGroup(id, now: now) }
+        for group in target.allGroups { put(group, now: now) }
+        for person in target.allPeople { put(person, now: now) }
+    }
+
     public mutating func takeChanges() -> Changes {
         let changes = Changes(
             people: allPeople.filter { changedPeople.contains($0.id) },
