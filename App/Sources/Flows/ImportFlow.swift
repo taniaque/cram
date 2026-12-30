@@ -350,17 +350,24 @@ struct ImportFlow: View {
 
     private func filledDetails(person: Person, merged: Person) -> String {
         var filled: [String] = []
+        var changed: [String] = []
         if person.name != merged.name { filled.append("name") }
         if person.role != merged.role { filled.append("role") }
         if person.organisation != merged.organisation { filled.append("organisation") }
         if person.linkedIn != merged.linkedIn { filled.append("LinkedIn") }
         if person.birthday != merged.birthday { filled.append("birthday") }
-        if person.photo != merged.photo { filled.append("photo") }
+        if person.photo != nil, merged.photo != person.photo { changed.append("the photo") }
+        else if person.photo != merged.photo { filled.append("photo") }
         if person.emails != merged.emails { filled.append("email address") }
         if person.phones != merged.phones { filled.append("phone number") }
-        guard !filled.isEmpty else { return "Already up to date" }
-        if filled.count == 1 { return "Will fill in \(filled[0])" }
-        return "Will fill in \(filled.dropLast().joined(separator: ", ")) and \(filled.last ?? "")"
+        guard !filled.isEmpty || !changed.isEmpty else { return "Already up to date" }
+        if filled.isEmpty { return "Will change \(changed.joined(separator: " and "))" }
+        if changed.isEmpty {
+            if filled.count == 1 { return "Will fill in \(filled[0])" }
+            return "Will fill in \(filled.dropLast().joined(separator: ", ")) and \(filled.last ?? "")"
+        }
+        let joined = filled + changed
+        return "Will fill in \(joined.dropLast().joined(separator: ", ")) and change \(joined.last ?? "")"
     }
 
     private func chooseGroup(_ id: PersonGroup.ID?) {
