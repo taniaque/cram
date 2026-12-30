@@ -71,7 +71,7 @@ struct PersonRowView: View {
             .padding(.horizontal, 8)
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(minHeight: 50)
-            .background(selected ? Palette.selection : Color.clear, in: RoundedRectangle(cornerRadius: Metrics.rowRadius))
+            .modifier(RowHighlight(selected: selected))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -79,6 +79,40 @@ struct PersonRowView: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
         .onDrag { CramDrag.start(person.id, as: CramDrag.person) }
         .personContextMenu(person)
+    }
+}
+
+/// A pale selection, with an outline when colour alone cannot mark it.
+struct RowHighlight: ViewModifier {
+    let selected: Bool
+    var enabled = true
+    var highlighted = false
+    var cornerRadius = Metrics.rowRadius
+    var outside: CGFloat = 0
+    var inset: CGFloat = 0
+    var keyboard = false
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    private var outlined: Bool {
+        selected && enabled && (keyboard || differentiateWithoutColor || contrast == .increased)
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .background {
+                if enabled && (selected || highlighted) {
+                    RoundedRectangle(cornerRadius: cornerRadius).fill(Palette.selection)
+                        .padding(.horizontal, -outside).padding(.vertical, inset)
+                }
+            }
+            .overlay {
+                if outlined {
+                    RoundedRectangle(cornerRadius: cornerRadius)
+                        .strokeBorder(Palette.action, lineWidth: keyboard ? 2 : 1.5)
+                        .padding(.horizontal, -outside).padding(.vertical, inset)
+                }
+            }
     }
 }
 

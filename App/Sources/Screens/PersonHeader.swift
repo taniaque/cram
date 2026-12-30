@@ -143,7 +143,7 @@ struct AnimatedCheckMark: View {
         CheckMark()
             .trim(from: 0, to: reduceMotion || drawn ? 1 : 0)
             .stroke(.white, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
-            .opacity(reduceMotion ? (drawn ? 1 : 0) : 1)
+            .opacity(reduceMotion || drawn ? 1 : 0)
             .frame(width: 14, height: 12)
             .accessibilityHidden(true)
             .onAppear {

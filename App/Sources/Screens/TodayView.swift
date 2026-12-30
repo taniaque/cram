@@ -436,13 +436,7 @@ private struct WaitingLine: View {
             GotInTouchButton(person: person)
         }
         .padding(.vertical, 18)
-        .background {
-            // Reaches outside the line, so the names stay under the heading.
-            if selected && !open {
-                RoundedRectangle(cornerRadius: Metrics.rowRadius).fill(Palette.selection)
-                    .padding(.horizontal, -10).padding(.vertical, 4)
-            }
-        }
+        .modifier(RowHighlight(selected: selected, enabled: !open, outside: 10, inset: 4))
         .modifier(HoverSurface(enabled: !open && !selected, inset: 4))
         .contentShape(Rectangle())
         .onTapGesture(perform: toggle)

@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 struct FlowField: View {
@@ -65,6 +66,18 @@ struct FlowEditor: View {
                 .padding(.horizontal, -5)
                 .focused($focused)
                 .accessibilityLabel(title)
+                .onKeyPress(.tab) { press in
+                    if press.modifiers.contains(.shift) {
+                        NSApp.keyWindow?.selectPreviousKeyView(nil)
+                    } else {
+                        NSApp.keyWindow?.selectNextKeyView(nil)
+                    }
+                    return .handled
+                }
+                .onKeyPress(characters: "\u{19}") {
+                    NSApp.keyWindow?.selectPreviousKeyView(nil)
+                    return .handled
+                }
                 .background {
                     Text(placeholder)
                         .font(.bodyText)

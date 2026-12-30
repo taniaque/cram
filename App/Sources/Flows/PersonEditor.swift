@@ -1,3 +1,4 @@
+import Accessibility
 import CramCore
 import SwiftUI
 
@@ -182,6 +183,12 @@ struct PersonEditor: View {
             focused = .name
         }
         .onExitCommand { requestCancel() }
+        .onChange(of: duplicateWords) { _, words in
+            if let words { AccessibilityNotification.Announcement(words).post() }
+        }
+        .onChange(of: birthdayInvalid) { _, invalid in
+            if invalid { AccessibilityNotification.Announcement("That day does not exist").post() }
+        }
         .confirmationDialog(confirmationTitle, isPresented: $showingConfirmation, titleVisibility: .visible) {
             if confirmation != .delete {
                 Button("Discard changes", role: .destructive) {
@@ -293,13 +300,18 @@ struct PersonEditor: View {
         }
     }
 
+    private var duplicateWords: String? {
+        guard let duplicate else { return nil }
+        return duplicate.organisation.isEmpty
+            ? "\(duplicate.name) is already in Cram"
+            : "\(duplicate.name) at \(duplicate.organisation) is already in Cram"
+    }
+
     private var duplicateNotice: some View {
         Group {
-            if let duplicate {
+            if let words = duplicateWords {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(duplicate.organisation.isEmpty
-                         ? "\(duplicate.name) is already in Cram"
-                         : "\(duplicate.name) at \(duplicate.organisation) is already in Cram")
+                    Text(words)
                         .font(.small)
                         .foregroundStyle(Palette.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -341,6 +353,10 @@ struct PersonEditor: View {
 
     private var typedBirthday: (birthday: Birthday?, exists: Bool) {
         BirthdayField.read(day: birthdayDay, month: birthdayMonth, year: birthdayYear, today: model.today)
+    }
+
+    private var birthdayInvalid: Bool {
+        !birthdayDay.trimmingCharacters(in: .whitespaces).isEmpty && birthdayMonth > 0 && !typedBirthday.exists
     }
 
     private var birthdayChanged: Bool {

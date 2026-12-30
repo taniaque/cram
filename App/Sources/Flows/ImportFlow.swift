@@ -105,7 +105,11 @@ struct ImportFlow: View {
         }
         .frame(width: 640, height: 560)
         .background(Palette.background)
-        .onExitCommand { requestLeave() }
+        .background {
+            Button("Cancel") { requestLeave() }
+                .keyboardShortcut(.cancelAction)
+                .hidden()
+        }
         .onChange(of: decisions, initial: true) { old, _ in
             refreshSummary()
             refreshDetails(since: old)
@@ -644,8 +648,24 @@ private struct ImportReview: View {
                 Text("Same person?").font(.bodyStrong)
                 Spacer()
                 if let id {
-                    Button("Yes, combine") { decisions[item.id] = .merge(id) }
-                    Button("No, add as new") { decisions[item.id] = .add }
+                    let yes = decisions[item.id] == .merge(person.id)
+                    let no = decisions[item.id] == .add
+                    Button { decisions[item.id] = .merge(id) } label: {
+                        HStack(spacing: 4) {
+                            if yes { Image(systemName: "checkmark").font(.system(size: 11, weight: .semibold)) }
+                            Text("Yes, combine")
+                        }
+                    }
+                    .accessibilityLabel("Yes, combine with \(item.candidate.name)")
+                    .accessibilityAddTraits(yes ? .isSelected : [])
+                    Button { decisions[item.id] = .add } label: {
+                        HStack(spacing: 4) {
+                            if no { Image(systemName: "checkmark").font(.system(size: 11, weight: .semibold)) }
+                            Text("No, add as new")
+                        }
+                    }
+                    .accessibilityLabel("No, add \(item.candidate.name) as new")
+                    .accessibilityAddTraits(no ? .isSelected : [])
                 }
             }
             .font(.small)
@@ -800,7 +820,21 @@ private struct ImportReview: View {
                 .buttonStyle(.plain)
                 .font(.small)
                 .foregroundStyle(usesFile ? Palette.doneText : Palette.action)
+                .accessibilityLabel("\(usesFile ? "Uses" : "Use") the file’s \(differenceWords(differences)) for \(person.name)")
         }
+    }
+
+    private func differenceWords(_ differences: [ImportPlan.Difference]) -> String {
+        let words = differences.map { difference -> String in
+            switch difference {
+            case .role: "role"
+            case .organisation: "organisation"
+            case .linkedIn: "LinkedIn profile"
+            case .birthday: "birthday"
+            }
+        }
+        if words.count < 3 { return words.joined(separator: " and ") }
+        return "\(words.dropLast().joined(separator: ", ")) and \(words.last ?? "")"
     }
 
     private func candidateName(_ candidate: ImportCandidate) -> some View {

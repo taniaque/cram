@@ -183,13 +183,8 @@ struct SidebarView: View {
             .padding(.horizontal, 10)
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(height: 40)
-            .background(dropHighlight || selected ? Palette.selection : Color.clear,
-                        in: RoundedRectangle(cornerRadius: 9))
-            .overlay {
-                if selected && keyboardFocus {
-                    RoundedRectangle(cornerRadius: 9).strokeBorder(Palette.action, lineWidth: 2)
-                }
-            }
+            .modifier(RowHighlight(selected: selected, highlighted: dropHighlight,
+                                   cornerRadius: 9, keyboard: keyboardFocus))
             .contentShape(Rectangle())
         }
         .id(filter)
