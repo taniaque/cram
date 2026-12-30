@@ -96,3 +96,18 @@ private let today = CalendarDay("2027-01-10")!
     #expect(library.allPeople == [Person(id: person.id, name: "", created: fixed, modified: later, deleted: later)])
     #expect(try JSONDecoder().decode(Person.self, from: JSONEncoder().encode(library.allPeople[0])).isQuiet == false)
 }
+
+@Test func aFollowUpTheOwnerSetsCountsForAQuietPersonAsForAnybody() throws {
+    let birthday = try #require(Birthday(day: 11, month: 1, year: 1990))
+    let due = Person(name: "Daniel Mensah", birthday: birthday, followUp: today, isQuiet: true, created: fixed)
+    let coming = Person(name: "Amina Okello", followUp: today.adding(days: 2), isQuiet: true, created: fixed)
+    let plan = DayPlan(people: [due, coming], today: today)
+    #expect(plan.waiting.map(\.person.id) == [due.id])
+    #expect(plan.week[2].people.map(\.id) == [coming.id])
+    #expect(plan.birthdays.isEmpty)
+    let list = PeopleList(people: [due, coming], groups: [], today: today)
+    #expect(list.sections(.everyone).map(\.id) == [.today, .nextTwoWeeks])
+    #expect(list.count(.today) == 1 && list.count(.upcoming) == 1)
+    let reminders = ReminderPlanner.plan([due, coming], today: today, currentHour: 0)
+    #expect(reminders.map(\.id) == ["followup-2027-01-10", "followup-2027-01-12"])
+}

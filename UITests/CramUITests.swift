@@ -229,20 +229,31 @@ final class CramUITests: XCTestCase {
         value(sidebar("Upcoming"), "3 people")
     }
 
-    func testDontSuggestKeepsDanielOutOfWorthAHelloUntilUndone() {
+    func testDontSuggestKeepsSomebodyOutOfWorthAHello() {
+        let daniel = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Daniel Mensah")).firstMatch
+        // The heading in the list has the same words, but is no button.
+        let quietLine = app.buttons["Not suggested"].firstMatch
+        see(daniel)
         app.typeKey("3", modifierFlags: .command)
-        title("Everyone")
         row("Daniel Mensah").click()
         scrollTo("Set a follow-up")
         element("Set a follow-up").click()
-        see(inPopover("Don’t suggest"))
         inPopover("Don’t suggest").click()
-        see("Not suggested")
+        see(quietLine)
+        see("Not suggested any more.")
         app.typeKey("1", modifierFlags: .command)
         title("Wednesday 30 December")
-        gone(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Daniel Mensah")).firstMatch)
+        gone(daniel)
         app.typeKey("z", modifierFlags: .command)
-        see(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Daniel Mensah")).firstMatch)
+        see(daniel)
+        // The menu does the same, and the page turns it round.
+        app.typeKey("3", modifierFlags: .command)
+        row("Daniel Mensah").click()
+        app.menuBarItems["People"].firstMatch.click()
+        app.menuItems["Don’t suggest"].firstMatch.click()
+        see(quietLine)
+        element("Suggest again").click()
+        see(app.buttons["Set a follow-up"].firstMatch)
     }
 
     func testAnIgnoredDateIsNotUsed() {
