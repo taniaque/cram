@@ -1,15 +1,11 @@
-import AppKit
 import CramCore
 import SwiftUI
 
 struct GroupEditor: View {
     @Environment(AppModel.self) private var model
-    @Environment(WindowState.self) private var window
     @Environment(\.dismiss) private var dismiss
 
     @State private var draft: PersonGroup
-    @State private var editorID = UUID()
-    @State private var startingColour: GroupColour
     private let original: PersonGroup?
     @State private var needsColour = false
     @State private var showingDiscard = false
@@ -24,11 +20,9 @@ struct GroupEditor: View {
         isNew = group == nil
         if let group {
             _draft = State(initialValue: group)
-            _startingColour = State(initialValue: group.colour)
             original = group
         } else {
             _draft = State(initialValue: PersonGroup(name: "", colour: .violet))
-            _startingColour = State(initialValue: .violet)
             original = nil
             needsColour = true
         }
@@ -63,24 +57,14 @@ struct GroupEditor: View {
                 draft.colour = GroupColour.allCases.first { !used.contains($0) } ?? .violet
                 let highest = model.library.groups.map(\.order).max() ?? -1
                 draft.order = highest == Int.max ? highest : highest + 1
-                startingColour = draft.colour
                 needsColour = false
             }
             nameFocused = true
-            window.editorAppeared(editorID)
-            window.setUnsavedChanges(hasChanges, forEditor: editorID)
         }
-        .onChange(of: hasChanges) { _, changed in window.setUnsavedChanges(changed, forEditor: editorID) }
-        .onChange(of: window.discardRequest) {
-            if window.discardEditor == editorID { cancel() }
-        }
-        .onDisappear { window.editorDisappeared(editorID) }
         .onExitCommand { cancel() }
         .confirmationDialog("Discard your changes?", isPresented: $showingDiscard, titleVisibility: .visible) {
-            Button("Discard changes", role: .destructive) {
-                if window.quitsAfterDiscard { NSApp.terminate(nil) } else { dismiss() }
-            }
-            Button("Keep editing", role: .cancel) { window.quitsAfterDiscard = false }
+            Button("Discard changes", role: .destructive) { dismiss() }
+            Button("Keep editing", role: .cancel) {}
         }
     }
 
@@ -127,19 +111,16 @@ struct GroupEditor: View {
         guard !trimmedName.isEmpty else { return }
         draft.name = trimmedName
         guard model.save(draft) else { return }
-        window.setUnsavedChanges(false, forEditor: editorID)
         onSave(draft.id)
         dismiss()
     }
 
-    private var hasChanges: Bool {
-        if let original {
-            return trimmedName != original.name || draft.colour != original.colour
-        }
-        return !trimmedName.isEmpty || draft.colour != startingColour
-    }
-
     private func cancel() {
-        if hasChanges { showingDiscard = true } else { dismiss() }
+        let changed = if let original {
+            trimmedName != original.name || draft.colour != original.colour
+        } else {
+            !trimmedName.isEmpty
+        }
+        if changed { showingDiscard = true } else { dismiss() }
     }
 }

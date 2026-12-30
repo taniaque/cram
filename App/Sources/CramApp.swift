@@ -14,7 +14,6 @@ struct CramApp: App {
                 .frame(minWidth: 960, minHeight: 600)
                 // The columns reach up beside the window buttons; there is no separate title bar.
                 .ignoresSafeArea(.container, edges: .top)
-                .onAppear { appDelegate.window = window }
                 .task {
                     keepWindowOnScreen()
                     await Snapshots.takeIfRequested()
@@ -50,22 +49,14 @@ struct CramApp: App {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = AppModel.live()
-    weak var window: WindowState?
 
     func applicationDidBecomeActive(_ notification: Notification) {
         model.applicationDidBecomeActive()
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        if let window, window.sheetHasUnsavedChanges {
-            guard window.quitsAfterDiscard else {
-                window.requestDiscard()
-                return .terminateCancel
-            }
-            window.quitsAfterDiscard = false
-        }
         // Whatever is still being typed joins the last save.
-        NotificationCenter.default.post(name: .cramWillQuit, object: window)
+        NotificationCenter.default.post(name: .cramWillQuit, object: nil)
         Task { @MainActor in
             var failure = await model.finishSaving()
             while let message = failure {

@@ -7,6 +7,7 @@ struct PeopleColumnView: View {
     @Environment(AppModel.self) private var model
     @Environment(WindowState.self) private var window
     @FocusState.Binding var focus: WindowFocus?
+    var onChoose: () -> Void = {}
     /// The list as it was when the open person left it, so the arrow keys go on from there.
     @State private var beforeRemoval: [Person.ID] = []
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -135,6 +136,7 @@ struct PeopleColumnView: View {
 
     private func choose(_ id: Person.ID) {
         model.selection = id
+        onChoose()
     }
 
     private func writeNote() -> KeyPress.Result {

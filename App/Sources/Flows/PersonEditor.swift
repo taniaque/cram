@@ -1,14 +1,11 @@
-import AppKit
 import CramCore
 import SwiftUI
 
 struct PersonEditor: View {
     @Environment(AppModel.self) private var model
-    @Environment(WindowState.self) private var window
     @Environment(\.dismiss) private var dismiss
 
     @State private var draft: Person
-    @State private var editorID = UUID()
     private let original: Person?
     @State private var emailRows: [DetailRow]
     @State private var phoneRows: [DetailRow]
@@ -163,23 +160,14 @@ struct PersonEditor: View {
                 .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
             showingContacts = !draft.emails.isEmpty || !draft.phones.isEmpty || !draft.linkedIn.isEmpty
             focused = .name
-            window.editorAppeared(editorID)
-            window.setUnsavedChanges(hasChanges, forEditor: editorID)
         }
-        .onChange(of: hasChanges) { _, changed in window.setUnsavedChanges(changed, forEditor: editorID) }
-        .onChange(of: window.discardRequest) {
-            if window.discardEditor == editorID { requestCancel() }
-        }
-        .onDisappear { window.editorDisappeared(editorID) }
         .onExitCommand { requestCancel() }
         .confirmationDialog(confirmationTitle, isPresented: $showingConfirmation, titleVisibility: .visible) {
             if confirmation != .delete {
                 Button("Discard changes", role: .destructive) {
-                    if confirmation == .showDuplicate { showDuplicate() }
-                    else if window.quitsAfterDiscard { NSApp.terminate(nil) }
-                    else { dismiss() }
+                    if confirmation == .showDuplicate { showDuplicate() } else { dismiss() }
                 }
-                Button("Keep editing", role: .cancel) { window.quitsAfterDiscard = false }
+                Button("Keep editing", role: .cancel) {}
             } else if confirmation == .delete {
                 Button("Delete", role: .destructive) {
                     model.delete(person: draft.id)
@@ -341,7 +329,6 @@ struct PersonEditor: View {
         draft.tags = cleanedTags(draft.tags)
         addTag()
         guard model.save(draft) else { return }
-        window.setUnsavedChanges(false, forEditor: editorID)
         if isNew {
             // A search shows its results, not the library view the new person must appear in.
             model.search = ""

@@ -37,12 +37,12 @@ struct QuickLog: View {
     private var nameQuery: String { splitQuery?.name ?? trimmedQuery }
     private var personText: Binding<String> {
         Binding(get: {
-            window.quickLogPerson(in: model.library)?.name ?? window.quickLogDraft.personText
+            selected?.name ?? window.quickLogDraft.personText
         }, set: {
-            let current = window.quickLogPerson(in: model.library)?.name ?? window.quickLogDraft.personText
-            guard $0 != current else { return }
-            window.unsavedQuickPerson = nil
+            guard $0 != selected?.name ?? window.quickLogDraft.personText else { return }
+            closeTask?.cancel()
             window.quickLogDraft.personID = nil
+            window.quickLogDraft.isNew = false
             window.quickLogDraft.personText = $0
             refreshMatches()
             parseStartingText()
@@ -51,6 +51,8 @@ struct QuickLog: View {
     private var noteText: Binding<String> {
         Binding(get: { window.quickLogDraft.note }, set: {
             guard $0 != window.quickLogDraft.note else { return }
+            // Something new after saving keeps the sheet open.
+            closeTask?.cancel()
             window.quickLogDraft.note = $0
             savedMessage = nil
         })
@@ -215,7 +217,7 @@ struct QuickLog: View {
 
     private func choose(_ person: Person) {
         let split = splitQuery
-        window.chooseQuickLogPerson(person, in: model.library)
+        window.quickLogDraft.personID = person.id
         if let split { addToNote(split.note) }
         window.quickLogDraft.personText = person.name
         noteFocused = true
@@ -229,10 +231,11 @@ struct QuickLog: View {
         guard !nameQuery.isEmpty else { return }
         let split = splitQuery
         // Saved together with the note, so cancelling leaves no bare person behind.
-        let person = Person(name: nameQuery)
-        window.chooseQuickLogPerson(person, in: model.library)
+        let name = nameQuery
         if let split { addToNote(split.note) }
-        window.quickLogDraft.personText = person.name
+        window.quickLogDraft.personText = name
+        window.quickLogDraft.personID = UUID()
+        window.quickLogDraft.isNew = true
         noteFocused = true
     }
 
@@ -258,18 +261,13 @@ struct QuickLog: View {
         }
         savedMessage = message
         AccessibilityNotification.Announcement(message).post()
-        window.clearQuickLogDraft()
+        window.quickLogDraft = WindowState.Draft()
         focused = nil
         noteFocused = false
         closeTask?.cancel()
         closeTask = Task { @MainActor in
-            do {
-                try await Task.sleep(for: .milliseconds(900))
-                dismiss()
-            } catch {
-                // Closing and reopening the sheet cancelled this save's old delay.
-                saving = false
-            }
+            try? await Task.sleep(for: .milliseconds(900))
+            if Task.isCancelled { saving = false } else { dismiss() }
         }
     }
 }

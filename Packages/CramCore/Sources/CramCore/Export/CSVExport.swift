@@ -54,7 +54,10 @@ public enum CSVExport {
     }
 
     private static func csv(header: [String], rows: [[String]]) -> String {
-        let lines = ([header] + rows).map { $0.enumerated().map { field($0.element, isPhone: $0.offset == 4) }.joined(separator: ",") }
+        let phones = header.firstIndex(of: "Phones")
+        let lines = ([header] + rows).map { row in
+            row.enumerated().map { field($0.element, isPhone: $0.offset == phones) }.joined(separator: ",")
+        }
         return "\u{FEFF}" + lines.joined(separator: "\r\n") + "\r\n"
     }
 
