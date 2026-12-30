@@ -40,8 +40,8 @@ private func emailKeys(_ emails: [String]) -> [MatchKey] {
 private func phoneKeys(_ phones: [String], surname: String) -> [MatchKey] {
     guard !surname.isEmpty else { return [] }
     return phones.compactMap { phone in
-        let digits = ImportKeys.phoneDigits(phone)
-        return digits.count >= 9 ? .phone(surname: surname, lastNineDigits: String(digits.suffix(9))) : nil
+        let key = ImportKeys.phoneKey(phone)
+        return key.count >= 9 ? .phone(surname: surname, lastNineDigits: key) : nil
     }
 }
 
@@ -118,7 +118,8 @@ struct PersonIndex {
         if let winner = best(certain) {
             if certain.count > 1 { return .perhaps(winner.id) }
             let person = existing[winner.match.position]
-            return hasChanges(candidate, in: person) ? .same(person.id) : .unchanged(person.id)
+            var filled = person
+            return filled.fill(from: candidate) ? .same(person.id) : .unchanged(person.id)
         }
 
         if !parts.name.isEmpty { record(&possible, .name(parts.name), strength: 20) }
@@ -166,20 +167,6 @@ struct PersonIndex {
                 : first.value.position < second.value.position
         }.map { ($0.key, $0.value) }
     }
-}
-
-/// True when the candidate would add anything to the person.
-func hasChanges(_ candidate: ImportCandidate, in person: Person) -> Bool {
-    if ImportKeys.isBlank(person.name), !ImportKeys.isBlank(candidate.name) { return true }
-    if ImportKeys.isBlank(person.role), !ImportKeys.isBlank(candidate.role) { return true }
-    if ImportKeys.isBlank(person.organisation), !ImportKeys.isBlank(candidate.organisation) { return true }
-    if ImportKeys.isBlank(person.linkedIn), !ImportKeys.isBlank(candidate.linkedIn) { return true }
-    let emails = Set(person.emails.map(ImportKeys.emailKey))
-    if candidate.emails.contains(where: { !ImportKeys.emailKey($0).isEmpty && !emails.contains(ImportKeys.emailKey($0)) }) {
-        return true
-    }
-    let phones = Set(person.phones.map(ImportKeys.phoneKey))
-    return candidate.phones.contains(where: { !ImportKeys.phoneKey($0).isEmpty && !phones.contains(ImportKeys.phoneKey($0)) })
 }
 
 /// Groups candidates that are duplicates of each other within one file, keeping the first of each group merged with the rest.

@@ -1,26 +1,5 @@
 import Foundation
 
-public struct ImportCandidate: Hashable, Sendable {
-    public var name: String
-    public var role: String
-    public var organisation: String
-    public var emails: [String]
-    public var phones: [String]
-    public var linkedIn: String
-
-    public init(
-        name: String, role: String = "", organisation: String = "",
-        emails: [String] = [], phones: [String] = [], linkedIn: String = ""
-    ) {
-        self.name = name
-        self.role = role
-        self.organisation = organisation
-        self.emails = emails
-        self.phones = phones
-        self.linkedIn = linkedIn
-    }
-}
-
 public enum LinkedInExport {
     public enum Problem: Error, Equatable { case notText, noHeader, empty }
 
