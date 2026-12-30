@@ -6,12 +6,10 @@ Cram keeps your people, notes and follow-ups on your Mac. All names here are mad
 Cram needs macOS 14 or later. It runs on Apple silicon and Intel Macs.
 1. Sign in to GitHub; downloading artifacts needs a login. Open the Cram project's **Actions** tab.
 2. Open the newest successful **Build and test** run.
-3. Under **Artifacts**, download the Cram artifact from a **Mac app** job. It holds `Cram-macos-26.zip` or `Cram-macos-26-intel.zip`. Either works on both kinds of Mac. GitHub downloads a zip.
-4. Unpack the download, then unpack the Cram zip inside it. Drag `Cram.app` to **Applications** and open it.
-
-The first time, macOS may say: “Apple could not verify ‘Cram’ is free of malware that may harm your Mac or compromise your privacy.” The build has no signature from a paid Apple developer account.
-5. Open **System Settings > Privacy & Security**. Find the message about Cram.
-6. Click **Open Anyway**, then confirm.
+3. Under **Artifacts**, download the Cram artifact from a successful **Mac app** job. It holds `Cram-macos-26.zip` or `Cram-macos-26-intel.zip`. Either works on both kinds of Mac. GitHub downloads a zip.
+4. Unpack the download, then unpack the Cram zip inside it. Drag `Cram.app` to **Applications**.
+5. Open Cram. The first time, macOS may say: “Apple could not verify ‘Cram’ is free of malware that may harm your Mac or compromise your privacy.” This is expected; the build has no signature from a paid Apple developer account.
+6. Open **System Settings > Privacy & Security**. Find the message about Cram. Click **Open Anyway**, then confirm.
 
 ## 2. The first ten minutes
 If Cram is empty, click **Import** on Today. Otherwise choose **File > Import…**. Cram shows a review before adding anything.
@@ -42,9 +40,9 @@ Cram still shows every follow-up in the app when notifications are off.
 - **Talk to** lists follow-ups due today or late. It also lists someone with a birthday today until you log something with them. The first seven show; **Show all** lists the rest.
 - Click a line to unfold its follow-up buttons and note box. **Open full profile** opens the whole page.
 - The seven-day strip shows who is coming. Drag a person's circle onto a day to set that follow-up.
-- When three or fewer people are waiting, **Worth a hello** suggests up to three people you have not written to for a long time. **Others** shows more.
+- When three or fewer people are waiting, **Worth a hello** suggests up to three people whose last History entry was long ago. **Others** shows more.
 - **Birthdays** lists birthdays from tomorrow to 14 days ahead, including family birthdays.
-- **In touch today** lists people with a note or **Got in touch** entry saved today.
+- **In touch today** lists people whose newest History entry is dated today.
 
 ### Got in touch and notes
 Click **Got in touch** on a line or page. Cram adds “Got in touch.” to History today and sets the next follow-up one month from today. On Today, the person moves to **In touch today**.
@@ -52,7 +50,7 @@ To write more, type under **What happened with Amina?** and click **Save**. The 
 For a quick note, choose **File > Log a note**. Type a name and click a match. You can type `Amina Okello: Coffee, follow up in 2 weeks`. Cram puts the name in **Person** and the words after the colon in **Note**. Click **Save**.
 
 ### Dates in notes
-Use **follow up**, **remind me**, **check in**, **ping**, **call back** or **catch up**, followed by a future date. The date turns blue, and Cram shows the day it understood. Click **Ignore** if that phrase is not meant as a follow-up; saving then does not use it as a new date. **Use it** turns the date back on.
+Use **follow up**, **remind me**, **check in**, **ping**, **call back** or **catch up**, followed by a future date. The date turns blue, and Cram shows the day it understood. Click **Ignore** if that phrase is not meant as a follow-up. Cram then saves the note without using that phrase to choose a day. **Use it** turns the date back on.
 These examples use Wednesday 30 December 2026 as today.
 
 | Words in a note | Day Cram chooses |
@@ -65,7 +63,7 @@ These examples use Wednesday 30 December 2026 as today.
 | `catch up end of March` | 31 March 2027 |
 | `in a fortnight` | 13 January 2027, when this ends the note |
 
-Saving sets that follow-up. The date must be after today. Without a year, Cram chooses the next occurrence. Without a cue, only a relative date at the end works, as in `Coffee tomorrow`. Cram ignores ambiguous `03/04/2027`; use a month name or `2027-03-14`.
+Saving sets that follow-up. The date must be after today. Without a year, Cram chooses the next occurrence. Without a cue, only a relative date at the end works, as in `Coffee tomorrow`. After a cue, Cram ignores ambiguous `03/04/2027`; use a month name or `2027-03-14`.
 
 ### Types in notes
 | Example note | Type |
@@ -81,13 +79,13 @@ The first matching word usually decides. `Met Amina for lunch` is **Over a meal*
 ### Follow-ups, promises, birthdays and family
 - **Follow-ups:** On a page, click the date or **Set a follow-up** to choose a day. **In a week**, **In a month** and **In 3 months** are quicker. **No follow-up** clears it.
 - **Late people:** **Spread out** appears on Today with five or more late people. **People > Spread out late people…** works with two or more. Cram gives every late person a new day over the next two weeks, skipping weekends.
-- **Promises:** Under **Before you meet**, click **Add what you promised** beside **You promised**. Type, then press Return or click elsewhere. **Kept** or **People > Promise kept** clears it. Undo brings it back.
+- **Promises:** Under **Before you meet**, click **Add what you promised** beside **You promised**. Type, then click elsewhere to save. **Kept** or **People > Promise kept** clears it. Undo brings it back.
 - **Birthdays:** Choose **Edit person** and fill in **Birthday**. Day and month are needed; year is optional. Save. On the day, the person stays in **Talk to** until you log something with them.
 - **Family:** Under **Before you meet > Family**, click **Add family**. Enter a name and **Relation**, with a birthday or note if you wish. Click **Save**. Choose a suggestion to link someone already in Cram. The link shows on both pages and uses that person's birthday. Click a line to open or edit it; right-click for **Remove from family**.
 
 ### Groups, tags and search
 Click **New group** in the sidebar. Enter a name, choose a colour and click **Save**. A person can be in one group. Choose **Edit person** and use **Group**, or drag their row onto a group. Deleting a group leaves its people in **Everyone**.
-In the person editor's **Tags** field, type a tag and press Return or a comma. The small x removes a tag. Search looks in names, organisations, roles, groups and tags. With at least two characters, it also finds History, **Cares about**, **You promised** and family notes under **In your notes**.
+In the person editor's **Tags** field, type a tag and press Return or a comma. The small x removes a tag. Search looks in names, organisations, roles, groups and tags. With at least two characters, it also finds History, **Cares about**, **You promised**, and family names and notes under **In your notes**.
 
 ## 4. Before you meet someone
 Open a page from a list, or choose **Open full profile** on Today. It shows:
@@ -111,16 +109,19 @@ When shown as links, email, phone and LinkedIn open the relevant app or website.
 | Option-Command-1, Option-Command-2, Option-Command-3 | Follow up in a week, a month, 3 months |
 | Up or Down in the sidebar | Previous or next destination or group |
 | Right arrow or Return in the sidebar | Move to the main list or Today |
-| Left arrow in the list or Today | Move to the sidebar |
+| Left arrow in the list or Today list | Move to the sidebar |
 | Return or Right arrow in the list | Write a note for the selected person |
-| Return or Right arrow on Today | Unfold the line; add Command for the full profile |
+| Return or Right arrow in the Today list | Unfold the line; add Command for the full profile |
 | Home or End in the list | First or last person |
 | Page Up or Page Down in the list | Move one page |
 | Escape in a search | Clear the search |
-| Escape with the Today list focused | Fold the open line; on a profile opened from Today, go back |
-| Escape while editing | Cancel a **Cares about**, promise or History edit, or close the family editor |
-| Up or Down in **Log a note > Person** or a family **Name** field | Move through name suggestions |
-| Left/Up or Right/Down on a group colour | Previous or next colour |
+| Escape with the Today list focused | Fold the open line |
+| Escape on a profile opened from Today | Go back to Today |
+| Escape while editing **Cares about**, a promise or History | Cancel the edit |
+| Escape in a family **Name** field | Close the family editor |
+| Up or Down in **Log a note > Person** | Move through name suggestions |
+| Up or Down in a family **Name** field | Move through linked-person suggestions |
+| Left/Up or Right/Down on a focused group colour | Previous or next colour |
 | Down in **Find someone** | Open the first result |
 | Type a letter or number in the sidebar or list | Start a search |
 
@@ -132,7 +133,7 @@ Open **Cram > Settings…**. Under **Your data**, click **Show in Finder**. The 
 1. Click **Back up everything**. In **Save a Backup**, choose a safe place. The proposed name is `Cram backup YYYY-MM-DD.crambackup`.
 2. Click **Save**. The file holds people, groups, notes, history, photos and family.
 
-To restore, click **Restore a backup**, choose a `.crambackup` file, then confirm **Restore backup**. People and groups are added. People you deleted since that backup come back. Where someone is in both, the newer version stays. Restore does not erase your newer library.
+To restore, click **Restore a backup**, choose a `.crambackup` file, then confirm **Restore backup**. People and groups are added. People you deleted since that backup come back. Where someone is in both, the newer version stays. People only in your current library are not removed.
 
 ### CSV and a new Mac
 - **Export people** saves `People.csv`, one row per person. **Export history** saves `History.csv`, one row per note.
