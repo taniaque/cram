@@ -75,6 +75,22 @@ final class CramUITests: XCTestCase {
         see(row("Amina Okello"))
     }
 
+    func testTodayWorksWithTheKeyboardAlone() {
+        app.typeKey(.downArrow, modifierFlags: [])
+        selected(row("Amina Okello"))
+        app.typeKey(.return, modifierFlags: [])
+        see(note)
+        app.typeText(coffee)
+        value(note, coffee)
+        app.typeKey(.return, modifierFlags: .command)
+        value(sidebar("Today"), "2 people")
+        see(done("Amina Okello"))
+        gone(note)
+        // Saving gives the list the keyboard back, so the next arrow chooses Jonas.
+        app.typeKey(.downArrow, modifierFlags: [])
+        selected(row("Jonas Lindqvist"))
+    }
+
     func testTheGotInTouchButtonLogsAPerson() {
         app.buttons["Got in touch with Amina Okello"].firstMatch.click()
         value(sidebar("Today"), "2 people")
@@ -85,15 +101,25 @@ final class CramUITests: XCTestCase {
     func testACardOpensTheFullProfile() {
         let birthday = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Leo turns 2'")).firstMatch
         see(birthday)
-        if !app.windows["main"].frame.contains(birthday.frame) {
-            app.windows["main"].scrollViews.element(boundBy: 1).scroll(byDeltaX: 0, deltaY: -500)
-        }
+        scrollTo(birthday)
         birthday.click()
         inPopover("Open full profile").click()
         see("Back to Today")
         see("What happened with Amina?")
         app.typeKey(.escape, modifierFlags: [])
         title("Wednesday 30 December")
+    }
+
+    func testAHelloCardSetsAFollowUpAndLeavesWorthAHello() {
+        // A card's label also holds when you last spoke and what was said.
+        let grace = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Grace Nakato")).firstMatch
+        scrollTo(grace)
+        grace.click()
+        see(inPopover("Open full profile"))
+        inPopover("In a week").click()
+        // With a follow-up she is no longer a candidate, so her card and its popover go away.
+        gone(grace)
+        value(sidebar("Upcoming"), "3 people")
     }
 
     func testAnIgnoredDateIsNotUsed() {
@@ -145,6 +171,42 @@ final class CramUITests: XCTestCase {
         element("Discard changes").click()
         gone(element("Edit person"))
         see("Principal investor, Baobab Growth Fund")
+    }
+
+    func testABirthdayAddedInTheEditorAppearsAndUndoRemovesIt() {
+        app.typeKey("3", modifierFlags: .command)
+        title("Everyone")
+        row("Rafael Costa").click()
+        app.typeKey("e", modifierFlags: .command)
+        see("Edit person")
+        let day = app.textFields["Day"].firstMatch
+        see(day)
+        if !day.isHittable {
+            app.sheets.firstMatch.scrollViews.firstMatch.scroll(byDeltaX: 0, deltaY: -300)
+        }
+        replaceText(day, with: "15")
+        let month = app.buttons["Month, Month"].firstMatch
+        see(month)
+        month.click()
+        app.menuItems["January"].firstMatch.click()
+        replaceText(app.textFields["Year"], with: "1990")
+        app.typeKey(.return, modifierFlags: .command)
+        gone(element("Edit person"))
+        see("Friday 15 January, turns 37")
+        app.buttons["Undo"].firstMatch.click()
+        gone(element("Friday 15 January, turns 37"))
+    }
+
+    func testABirthdayTodayLeavesTalkToAfterGotInTouch() {
+        see("Turns 38 today")
+        // Only the waiting line has the organisation in its label; the line in touch does not.
+        let waiting = app.buttons["Mei Tanaka, Harbour Textiles"].firstMatch
+        see(waiting)
+        app.buttons["Got in touch with Mei Tanaka"].firstMatch.click()
+        value(sidebar("Today"), "2 people")
+        gone(waiting)
+        see(done("Mei Tanaka"))
+        see("In touch today")
     }
 
     func testANewPersonIsShown() {
@@ -224,12 +286,38 @@ final class CramUITests: XCTestCase {
         app.typeKey(.leftArrow, modifierFlags: [])
         app.typeKey(.downArrow, modifierFlags: [])
         title("Upcoming")
+        value(sidebar("Upcoming"), "2 people")
+        see(row("Rafael Costa"))
+        see(row("Sofie Maas"))
+        gone(row("Daniel Mensah"))
+        gone(row("Priti Sharma"))
         app.typeKey(.rightArrow, modifierFlags: [])
         app.typeKey(.downArrow, modifierFlags: [])
         selected(row("Sofie Maas"))
         app.typeKey(.return, modifierFlags: [])
         app.typeText("Hello")
         value(note, "Hello")
+    }
+
+    func testEverybodyReachedChangesTheSentenceAndPutsInTouchFirst() {
+        for (name, remaining) in [("Amina Okello", "2 people"), ("Jonas Lindqvist", "1 person"), ("Mei Tanaka", "")] {
+            app.buttons["Got in touch with \(name)"].firstMatch.click()
+            // Each button logs after its short fill animation; wait before the next click moves the list.
+            value(sidebar("Today"), remaining)
+        }
+        // Rafael's sample history already holds an entry from today.
+        see("You were in touch with four people today.")
+        let inTouch = element("In touch today")
+        let hello = element("Worth a hello")
+        see(inTouch)
+        see(hello)
+        // The move is animated; compare once both headings have settled in their new places.
+        let expectation = expectation(description: "In touch today moves above Worth a hello")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+            XCTAssertLessThan(inTouch.frame.minY, hello.frame.minY)
+            expectation.fulfill()
+        }
+        wait(for: [expectation], timeout: 5)
     }
 
     func testAnEntryIsCorrected() {
@@ -381,6 +469,15 @@ final class CramUITests: XCTestCase {
         if !add.isHittable {
             app.windows["main"].scrollViews.element(boundBy: 2).scroll(byDeltaX: 0, deltaY: -400)
         }
+    }
+
+    /// Today has one scrolling view; bring a line near the bottom into reach before clicking it.
+    private func scrollTo(_ found: XCUIElement) {
+        let window = app.windows["main"]
+        if !found.exists || !window.frame.contains(found.frame) {
+            window.scrollViews.element(boundBy: 1).scroll(byDeltaX: 0, deltaY: -500)
+        }
+        see(found)
     }
 
     /// A family line's combined label holds its name, relation and note. A contact's line is a link.
