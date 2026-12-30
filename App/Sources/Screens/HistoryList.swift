@@ -47,9 +47,14 @@ private struct HistoryRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
             Menu {
-                ForEach(InteractionKind.allCases, id: \.self) { kind in
-                    Button(kind.title) { model.setKind(kind, interaction: entry.id, person: person.id) }
+                Picker("Type", selection: Binding(
+                    get: { entry.kind },
+                    set: { model.setKind($0, interaction: entry.id, person: person.id) }
+                )) {
+                    ForEach(InteractionKind.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
+                .pickerStyle(.inline)
+                .labelsHidden()
             } label: {
                 KindIcon(kind: entry.kind)
             }

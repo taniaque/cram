@@ -3,12 +3,13 @@ import Foundation
 extension Interaction {
     /// The entry to store after an edit: the text trimmed, empty text refused, and the type
     /// detected from the new words unless the owner has chosen one, so a corrected type
-    /// survives later edits.
-    public func preparedForSave() -> Interaction? {
+    /// survives later edits. The type also stays when the words are the same as in `stored`, as
+    /// after a change of the date.
+    public func preparedForSave(replacing stored: Interaction? = nil) -> Interaction? {
         var updated = self
         updated.text = updated.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !updated.text.isEmpty else { return nil }
-        if !updated.kindIsChosen {
+        if !updated.kindIsChosen, updated.text != stored?.text {
             updated.kind = KindDetector.detect(updated.text)
         }
         return updated

@@ -156,7 +156,7 @@ final class AppModel {
             if !loaded.unreadable.isEmpty {
                 model.alert = AppAlert(
                     title: "Some records could not be read",
-                    message: "Cram has kept \(loaded.unreadable.count) unreadable \(loaded.unreadable.count == 1 ? "file" : "files") in the Unreadable folder without changing them: \(loaded.unreadable.sorted().joined(separator: ", ")). You can restore them from a backup."
+                    message: "Cram could not read \(loaded.unreadable.count) \(loaded.unreadable.count == 1 ? "file" : "files") in your library and has not changed what is in them: \(loaded.unreadable.sorted().joined(separator: ", ")). You can restore them from a backup."
                 )
             }
             return model
@@ -219,7 +219,8 @@ final class AppModel {
 
     func save(_ interaction: Interaction, person: Person.ID) {
         guard !isReadOnly else { refuseChange(); return }
-        guard let prepared = interaction.preparedForSave() else { return }
+        let stored = library.person(person)?.history.first { $0.id == interaction.id }
+        guard let prepared = interaction.preparedForSave(replacing: stored) else { return }
         let now = Date()
         guard change(.editEntry, { $0.save(prepared, for: person, now: now) }) else { return }
         say(.editEntry, kind: prepared.kind)
@@ -232,9 +233,10 @@ final class AppModel {
         say(.deleteEntry)
     }
 
-    func keepPromise(for id: Person.ID) {
+    /// Clears `promise`, unless it was replaced by another one in the meantime.
+    func keepPromise(_ promise: String, for id: Person.ID) {
         guard !isReadOnly else { refuseChange(); return }
-        guard var updated = library.person(id), !updated.promised.isEmpty else { return }
+        guard var updated = library.person(id), !promise.isEmpty, updated.promised == promise else { return }
         updated.promised = ""
         let now = Date()
         guard change(.keepPromise, { $0.put(updated, now: now) }) else { return }
