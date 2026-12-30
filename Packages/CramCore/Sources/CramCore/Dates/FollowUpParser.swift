@@ -8,50 +8,72 @@ public struct FollowUpMatch: Equatable, Sendable {
 public enum FollowUpParser {
     public static func parse(_ text: String, today: CalendarDay) -> FollowUpMatch? {
         guard (1...9999).contains(today.year) else { return nil }
-        if let cue = cues(in: text).last {
-            let sentenceEnd = text.sentenceEnd(after: cue.range.upperBound)
-            guard let candidate = candidates(in: text).first(where: {
-                $0.range.lowerBound >= cue.range.upperBound && $0.range.upperBound <= sentenceEnd
-            }), let day = candidate.day(today), day > today else { return nil }
+        if let (_, candidate) = cuedCandidate(in: text) {
+            guard let candidate, let day = candidate.day(today), day > today else { return nil }
             return FollowUpMatch(day: day, range: candidate.range)
         }
+        guard let candidate = uncuedCandidate(in: text),
+              let day = candidate.day(today), day > today else { return nil }
+        return FollowUpMatch(day: day, range: candidate.range)
+    }
 
+    internal static func withoutFollowUp(_ text: String) -> String {
+        guard let (cue, candidate) = cuedCandidate(in: text) else { return text }
+        var result = text
+        result.removeSubrange(cue.lowerBound..<(candidate?.range.upperBound ?? cue.upperBound))
+        return result
+    }
+
+    /// The last cue in the text and the first date phrase after it in the same sentence.
+    private static func cuedCandidate(in text: String) -> (cue: Range<String.Index>, candidate: Candidate?)? {
+        guard let cue = cues(in: text).last else { return nil }
+        let sentenceEnd = text.sentenceEnd(after: cue.upperBound)
+        let candidate = candidates(in: text).first(where: {
+            $0.range.lowerBound >= cue.upperBound && $0.range.upperBound <= sentenceEnd
+        })
+        return (cue, candidate)
+    }
+
+    /// Uncued text only sets a date when it ends in a relative phrase, such as "in 2 weeks".
+    private static func uncuedCandidate(in text: String) -> Candidate? {
         guard let last = text.indices.reversed().first(where: {
             let character = text[$0]
             return !character.isWhitespace && !character.isPunctuation
         }) else { return nil }
         let end = text.index(after: last)
         guard let candidate = candidates(in: text).last,
-              candidate.range.upperBound == end,
-              candidate.relative,
-              let day = candidate.day(today), day > today else { return nil }
-        return FollowUpMatch(day: day, range: candidate.range)
+              candidate.range.upperBound == end, candidate.relative else { return nil }
+        return candidate
     }
 
-    internal static func withoutFollowUp(_ text: String) -> String {
-        guard let cue = cues(in: text).last else { return text }
-        let sentenceEnd = text.sentenceEnd(after: cue.range.upperBound)
-        let end: String.Index
-        if let candidate = candidates(in: text).first(where: {
-            $0.range.lowerBound >= cue.range.upperBound && $0.range.upperBound <= sentenceEnd
-        }) {
-            end = candidate.range.upperBound
-        } else {
-            end = cue.range.upperBound
-        }
-        var result = text
-        result.removeSubrange(cue.range.lowerBound..<end)
-        return result
-    }
-
-    private struct Cue {
-        let range: Range<String.Index>
-    }
-
+    /// A date phrase found in the text, and the rule that turns it into a day.
     private struct Candidate {
         let range: Range<String.Index>
-        let relative: Bool
-        let day: (CalendarDay) -> CalendarDay?
+        let phrase: Phrase
+
+        var relative: Bool {
+            switch phrase {
+            case .relative: true
+            case .weekday(_, let relative): relative
+            case .absolute, .marker: false
+            }
+        }
+
+        func day(_ today: CalendarDay) -> CalendarDay? {
+            switch phrase {
+            case .relative(let text): return relativeDay(text, today: today)
+            case .weekday(let number, _): return weekdayDay(number, today: today)
+            case .absolute(let text): return absoluteDay(text, today: today)
+            case .marker(let marker, let target): return markerDay(marker, target: target, today: today)
+            }
+        }
+    }
+
+    private enum Phrase {
+        case relative(String)
+        case weekday(number: Int, relative: Bool)
+        case absolute(String)
+        case marker(String, target: String)
     }
 
     private static let month = #"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)"#
@@ -76,180 +98,162 @@ public enum FollowUpParser {
     private static let monthNumbers = ["jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6,
                                       "jul": 7, "aug": 8, "sep": 9, "oct": 10, "nov": 11, "dec": 12]
 
-    private static func cues(in text: String) -> [Cue] {
-        matches(cueRegex, in: text).compactMap { match in
-            guard let range = range(match.range, in: text) else { return nil }
-            return Cue(range: range)
-        }
+    private static func cues(in text: String) -> [Range<String.Index>] {
+        matches(cueRegex, in: text).compactMap { Range($0.range, in: text) }
     }
 
     private static func candidates(in text: String) -> [Candidate] {
         var result: [Candidate] = []
         for match in matches(relativeRegex, in: text) {
-            if let candidate = relative(match.range, in: text) {
-                result.append(candidate)
-            }
+            guard let range = Range(match.range, in: text) else { continue }
+            result.append(Candidate(range: range, phrase: .relative(String(text[range]))))
         }
         for match in matches(weekdayRegex, in: text) {
-            guard let range = range(match.range, in: text),
+            guard let range = Range(match.range, in: text),
                   let last = text[range].lowercased().split(whereSeparator: \.isWhitespace).last,
-                  let weekday = weekdayNumbers[String(last)] else { continue }
+                  let number = weekdayNumbers[String(last)] else { continue }
             let relative = text[range].lowercased().hasPrefix("next")
-            result.append(Candidate(range: range, relative: relative) { today in
-                let days = (weekday - today.weekday + 7) % 7
-                return today.adding(days: days == 0 ? 7 : days)
-            })
+            result.append(Candidate(range: range, phrase: .weekday(number: number, relative: relative)))
         }
         for match in matches(absoluteRegex, in: text) {
-            if let candidate = absolute(match.range, in: text) {
-                result.append(candidate)
-            }
+            guard let range = Range(match.range, in: text) else { continue }
+            result.append(Candidate(range: range, phrase: .absolute(String(text[range]))))
         }
         for match in matches(markerRegex, in: text) {
-            if let candidate = marker(match, in: text) {
-                result.append(candidate)
-            }
+            guard let range = Range(match.range, in: text),
+                  let markerRange = Range(match.range(at: 1), in: text),
+                  let targetRange = Range(match.range(at: 2), in: text) else { continue }
+            let marker = text[markerRange].lowercased()
+            let target = text[targetRange].lowercased().split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            result.append(Candidate(range: range, phrase: .marker(marker, target: target)))
         }
         return result.sorted { $0.range.lowerBound < $1.range.lowerBound }
     }
 
-    private static func relative(_ nsRange: NSRange, in text: String) -> Candidate? {
-        guard let range = range(nsRange, in: text) else { return nil }
-        return Candidate(range: range, relative: true) { today in
-            var words = text[range].lowercased().split(whereSeparator: \.isWhitespace).map(String.init)
-            guard var first = words.first else { return nil }
-            if first == "in" { words.removeFirst(); first = words.first ?? "" }
-            switch first {
-            case "tomorrow": return today.adding(days: 1)
-            case "next":
-                guard words.count > 1 else { return nil }
-                switch words[1] {
-                case "week": return today.adding(days: 7)
-                case "month": return today.adding(months: 1)
-                default: return today.adding(months: 12)
-                }
-            case "the": return today.adding(days: 14)
-            default: break
+    /// "tomorrow", "next week", "in 2 weeks", "in a couple of days" and the like.
+    private static func relativeDay(_ phrase: String, today: CalendarDay) -> CalendarDay? {
+        var words = phrase.lowercased().split(whereSeparator: \.isWhitespace).map(String.init)
+        guard var first = words.first else { return nil }
+        if first == "in" { words.removeFirst(); first = words.first ?? "" }
+        switch first {
+        case "tomorrow": return today.adding(days: 1)
+        case "next":
+            guard words.count > 1 else { return nil }
+            switch words[1] {
+            case "week": return today.adding(days: 7)
+            case "month": return today.adding(months: 1)
+            default: return today.adding(months: 12)
             }
-            if words == ["a", "fortnight"] { return today.adding(days: 14) }
-            if words == ["half", "a", "year"] { return today.adding(months: 6) }
-            if words.count >= 2, words.suffix(2) == ["from", "now"] { words.removeLast(2) }
-            if words.last == "time" { words.removeLast() }
-            var body = words.joined(separator: " ")
-            if body.hasSuffix("'s") { body = String(body.dropLast(2)) }
-            else if body.hasSuffix("'") { body = String(body.dropLast()) }
-            let bodyRange = NSRange(body.startIndex..., in: body)
-            guard let unitMatch = unitAtEndRegex.matches(in: body, range: bodyRange).first,
-                  let unitRange = Range(unitMatch.range, in: body) else { return nil }
-            let unit = String(body[unitRange])
-            let amount = body[..<unitRange.lowerBound].split(whereSeparator: \.isWhitespace).joined(separator: " ")
-            let number: Int
-            if let value = numberWords[amount] {
-                number = value
-            } else if let value = Int(amount.split(separator: "-").first.map(String.init) ?? "") {
-                number = value
-            } else {
-                return nil
-            }
-            switch unit {
-            case "d": return today.adding(days: number)
-            case "w", "wk", "wks": return today.adding(days: number * 7)
-            case "m", "mth", "mths": return today.adding(months: number)
-            case "y": return today.adding(months: number * 12)
-            default:
-                switch unit.hasSuffix("s") ? unit.dropLast() : Substring(unit) {
-                case "day": return today.adding(days: number)
-                case "week": return today.adding(days: number * 7)
-                case "month": return today.adding(months: number)
-                default: return today.adding(months: number * 12)
-                }
-            }
+        case "the": return today.adding(days: 14)
+        default: break
+        }
+        if words == ["a", "fortnight"] { return today.adding(days: 14) }
+        if words == ["half", "a", "year"] { return today.adding(months: 6) }
+        if words.count >= 2, words.suffix(2) == ["from", "now"] { words.removeLast(2) }
+        if words.last == "time" { words.removeLast() }
+        var body = words.joined(separator: " ")
+        if body.hasSuffix("'s") { body = String(body.dropLast(2)) }
+        else if body.hasSuffix("'") { body = String(body.dropLast()) }
+        let bodyRange = NSRange(body.startIndex..., in: body)
+        guard let unitMatch = unitAtEndRegex.matches(in: body, range: bodyRange).first,
+              let unitRange = Range(unitMatch.range, in: body) else { return nil }
+        let unit = String(body[unitRange])
+        let amount = body[..<unitRange.lowerBound].split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        let number: Int
+        if let value = numberWords[amount] {
+            number = value
+        } else if let value = Int(amount.split(separator: "-").first.map(String.init) ?? "") {
+            number = value
+        } else {
+            return nil
+        }
+        switch unit.hasSuffix("s") ? unit.dropLast() : Substring(unit) {
+        case "d", "day": return today.adding(days: number)
+        case "w", "wk", "week": return today.adding(days: number * 7)
+        case "m", "mth", "month": return today.adding(months: number)
+        default: return today.adding(months: number * 12)
         }
     }
 
-    private static func absolute(_ nsRange: NSRange, in text: String) -> Candidate? {
-        guard let range = range(nsRange, in: text) else { return nil }
-        return Candidate(range: range, relative: false) { today in
-            let phrase = text[range].lowercased()
-            if let day = CalendarDay(phrase.split(whereSeparator: \.isWhitespace).last.map(String.init) ?? "") {
-                return day
-            }
-            let words = phrase.split(whereSeparator: \.isWhitespace).map(String.init)
-            let iso = words.last?.split(separator: "-") ?? []
-            if iso.count == 3, iso[0].count == 4,
-               let year = Int(iso[0]), let month = Int(iso[1]), let day = Int(iso[2]) {
-                return CalendarDay(year: year, month: month, day: day)
-            }
-            var month = 0, day = 0, year: Int?
-            for word in words {
-                let numberWord = word.replacingOccurrences(of: #"(?:st|nd|rd|th)$"#, with: "", options: .regularExpression)
-                    .trimmingCharacters(in: CharacterSet(charactersIn: ","))
-                if let value = Int(numberWord), value > 0, value < 32 {
-                    day = value
-                } else if let value = monthNumbers[String(word.prefix(3))] {
-                    month = value
-                } else if word.count == 4, let value = Int(word) {
-                    year = value
-                }
-            }
-            guard let year else {
-                for year in today.year...(today.year + 8) {
-                    if let result = CalendarDay(year: year, month: month, day: day), result > today {
-                        return result
-                    }
-                }
-                return nil
-            }
-            return CalendarDay(year: year, month: month, day: day)
+    /// The next such weekday after today, never today itself. 1 is Sunday, as in Foundation.
+    private static func weekdayDay(_ number: Int, today: CalendarDay) -> CalendarDay {
+        let days = (number - today.weekday + 7) % 7
+        return today.adding(days: days == 0 ? 7 : days)
+    }
+
+    /// "14 March", "March 14, 2027", "2027-03-14". Without a year, the next occurrence after today.
+    private static func absoluteDay(_ phrase: String, today: CalendarDay) -> CalendarDay? {
+        let phrase = phrase.lowercased()
+        if let day = CalendarDay(phrase.split(whereSeparator: \.isWhitespace).last.map(String.init) ?? "") {
+            return day
         }
+        let words = phrase.split(whereSeparator: \.isWhitespace).map(String.init)
+        var month = 0, day = 0, year: Int?
+        for word in words {
+            let numberWord = word.replacingOccurrences(of: #"(?:st|nd|rd|th)$"#, with: "", options: .regularExpression)
+                .trimmingCharacters(in: CharacterSet(charactersIn: ","))
+            if let value = Int(numberWord), value > 0, value < 32 {
+                day = value
+            } else if let value = monthNumbers[String(word.prefix(3))] {
+                month = value
+            } else if word.count == 4, let value = Int(word) {
+                year = value
+            }
+        }
+        guard let year else { return next(month: month, day: day, after: today) }
+        return CalendarDay(year: year, month: month, day: day)
     }
 
     /// "end of March" is the last day of it, "start of March" and "early March" the first, "mid March" the 15th.
-    private static func marker(_ match: NSTextCheckingResult, in text: String) -> Candidate? {
-        guard let range = range(match.range, in: text),
-              let markerRange = group(1, of: match, in: text),
-              let targetRange = group(2, of: match, in: text) else { return nil }
-        let marker = text[markerRange].lowercased()
-        let target = text[targetRange].lowercased().split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        return Candidate(range: range, relative: false) { today in
-            let part: Int
-            switch marker {
-            case "end": part = -1
-            case "mid", "middle": part = 15
-            default: part = 1
-            }
-            if target == "the year" {
-                if part == 15 { return nil }
-                let month = part == 1 ? 1 : 12
-                let day = part == 1 ? 1 : 31
-                return Self.next(month: month, day: day, after: today)
-            }
-            let offset: Int
-            if target == "the month" { offset = 0 }
-            else if target == "next month" { offset = 1 }
-            else if let month = monthNumbers[String(target.prefix(3))] {
-                return Self.next(month: month, day: part == -1 ? 31 : part, after: today, lastDay: part == -1)
-            } else { return nil }
-            var total = today.year * 12 + (today.month - 1) + offset
-            var year = total / 12, month = total % 12 + 1
-            if part == -1, let last = Self.lastDay(year: year, month: month) {
-                if last > today { return last }
-                total += 1
-                year = total / 12
-                month = total % 12 + 1
-                return Self.lastDay(year: year, month: month)
-            }
-            if let day = CalendarDay(year: year, month: month, day: part), day > today { return day }
-            let nextTotal = total + 1
-            return CalendarDay(year: nextTotal / 12, month: nextTotal % 12 + 1, day: part)
+    private static func markerDay(_ marker: String, target: String, today: CalendarDay) -> CalendarDay? {
+        let part: Int
+        switch marker {
+        case "end": part = -1
+        case "mid", "middle": part = 15
+        default: part = 1
         }
+        if target == "the year" {
+            if part == 15 { return nil }
+            let month = part == 1 ? 1 : 12
+            let day = part == 1 ? 1 : 31
+            return next(month: month, day: day, after: today)
+        }
+        let offset: Int
+        if target == "the month" { offset = 0 }
+        else if target == "next month" { offset = 1 }
+        else if let month = monthNumbers[String(target.prefix(3))] {
+            return part == -1
+                ? nextLastDay(ofMonth: month, after: today)
+                : next(month: month, day: part, after: today)
+        } else { return nil }
+        var total = today.year * 12 + (today.month - 1) + offset
+        var year = total / 12, month = total % 12 + 1
+        if part == -1, let last = lastDay(year: year, month: month) {
+            if last > today { return last }
+            total += 1
+            year = total / 12
+            month = total % 12 + 1
+            return lastDay(year: year, month: month)
+        }
+        if let day = CalendarDay(year: year, month: month, day: part), day > today { return day }
+        let nextTotal = total + 1
+        return CalendarDay(year: nextTotal / 12, month: nextTotal % 12 + 1, day: part)
     }
 
-    /// The first day of `month`/`day` (or its last, when `lastDay`) that is after `today`.
-    private static func next(month: Int, day: Int, after today: CalendarDay, lastDay: Bool = false) -> CalendarDay? {
+    /// The first `month`/`day` after today, in this year or a later one.
+    private static func next(month: Int, day: Int, after today: CalendarDay) -> CalendarDay? {
         for year in today.year...(today.year + 8) {
-            let candidate = lastDay ? Self.lastDay(year: year, month: month) : CalendarDay(year: year, month: month, day: day)
-            if let candidate, candidate > today { return candidate }
+            if let candidate = CalendarDay(year: year, month: month, day: day), candidate > today {
+                return candidate
+            }
+        }
+        return nil
+    }
+
+    /// The first last day of `month` after today, in this year or a later one.
+    private static func nextLastDay(ofMonth month: Int, after today: CalendarDay) -> CalendarDay? {
+        for year in today.year...(today.year + 8) {
+            if let candidate = lastDay(year: year, month: month), candidate > today { return candidate }
         }
         return nil
     }
@@ -263,14 +267,6 @@ public enum FollowUpParser {
 
     private static func matches(_ regex: NSRegularExpression, in text: String) -> [NSTextCheckingResult] {
         return regex.matches(in: text, range: NSRange(text.startIndex..., in: text))
-    }
-
-    private static func range(_ nsRange: NSRange, in text: String) -> Range<String.Index>? {
-        Range(nsRange, in: text)
-    }
-
-    private static func group(_ index: Int, of match: NSTextCheckingResult, in text: String) -> Range<String.Index>? {
-        Range(match.range(at: index), in: text)
     }
 }
 
