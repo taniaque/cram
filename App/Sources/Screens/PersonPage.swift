@@ -1,3 +1,4 @@
+import CramCore
 import SwiftUI
 
 struct PersonPageView: View {
@@ -27,6 +28,8 @@ struct PersonPageView: View {
                 }
             }
             .background(Palette.background)
+            .focusable()
+            .focusEffectDisabled()
             .focused($focus, equals: .person)
         }
         .frame(minWidth: 380, maxWidth: .infinity, maxHeight: .infinity)

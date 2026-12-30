@@ -8,7 +8,6 @@ struct Brief: View {
     @State private var promised = ""
     @State private var editing: Field?
     @State private var editingPersonID: Person.ID?
-    @State private var cancelling = false
     @FocusState private var focused: Field?
 
     private enum Field: Hashable { case caresAbout, promised }
@@ -53,15 +52,10 @@ struct Brief: View {
             if editing != .promised { promised = new }
         }
         .onAppear { load() }
-        .onChange(of: focused) { _, new in
-            guard new == nil, editing != nil else { return }
-            if cancelling {
-                cancelling = false
-                editing = nil
-                editingPersonID = nil
-            } else {
-                commit()
-            }
+        .onDisappear { if editing != nil { commit() } }
+        .onChange(of: focused) { old, new in
+            guard let old, old != new, editing == old else { return }
+            commit()
         }
     }
 
@@ -92,7 +86,6 @@ struct Brief: View {
             .focused($focused, equals: field)
             .onSubmit(commit)
             .onKeyPress(.escape) {
-                cancelling = true
                 editing = nil
                 editingPersonID = nil
                 focused = nil
@@ -101,9 +94,10 @@ struct Brief: View {
     }
 
     private func begin(_ field: Field) {
-        caresAbout = person.caresAbout
-        promised = person.promised
-        cancelling = false
+        if editing != nil { commit() }
+        let current = model.library.person(person.id) ?? person
+        caresAbout = current.caresAbout
+        promised = current.promised
         editingPersonID = person.id
         editing = field
         focused = field

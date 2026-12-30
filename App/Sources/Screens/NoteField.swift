@@ -6,6 +6,7 @@ struct NoteField: View {
     @Binding var text: String
     var placeholder: String
     var isFocused: Binding<Bool> = .constant(false)
+    var label = "Note"
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -13,7 +14,7 @@ struct NoteField: View {
                 .frame(minHeight: 56, maxHeight: 190)
                 .font(.note)
                 .foregroundStyle(Palette.ink)
-                .accessibilityLabel(placeholder)
+                .accessibilityLabel(label)
             if text.isEmpty {
                 Text(placeholder)
                     .font(.note)
@@ -41,7 +42,7 @@ private struct GrowingTextView: NSViewRepresentable {
         scrollView.drawsBackground = false
         scrollView.borderType = .noBorder
 
-        let editor = NSTextView(frame: .zero)
+        let editor = FocusReportingTextView(frame: .zero)
         editor.isRichText = false
         editor.drawsBackground = false
         editor.font = .systemFont(ofSize: 16)
@@ -57,6 +58,9 @@ private struct GrowingTextView: NSViewRepresentable {
         editor.autoresizingMask = [.width]
         editor.minSize = NSSize(width: 0, height: 56)
         editor.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
+        editor.onFocusChange = { [weak coordinator = context.coordinator] focused in
+            coordinator?.parent.isFocused = focused
+        }
 
         scrollView.documentView = editor
         container.scrollView = scrollView
@@ -76,13 +80,14 @@ private struct GrowingTextView: NSViewRepresentable {
         container.needsLayout = true
     }
 
-    func sizeThatFits(_ proposal: ProposedSize, nsView: EditorContainer, context: Context) -> CGSize? {
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: EditorContainer, context: Context) -> CGSize? {
         let width = proposal.width ?? nsView.bounds.width
         return CGSize(width: width, height: min(190, nsView.measuredHeight(for: width)))
     }
 
     static func dismantleNSView(_ container: EditorContainer, coordinator: Coordinator) {
         container.textView?.delegate = nil
+        container.textView?.onFocusChange = nil
     }
 
     final class Coordinator: NSObject, NSTextViewDelegate {
@@ -99,15 +104,30 @@ private struct GrowingTextView: NSViewRepresentable {
             container?.needsLayout = true
         }
 
-        func textDidBeginEditing(_ notification: Notification) {
-            parent.isFocused = true
-        }
-
-        func textDidEndEditing(_ notification: Notification) {
-            parent.isFocused = false
-        }
-
         func undoManager(for view: NSTextView) -> UndoManager? { undoManager }
+    }
+}
+
+private final class FocusReportingTextView: NSTextView {
+    var onFocusChange: ((Bool) -> Void)?
+
+    override func becomeFirstResponder() -> Bool {
+        guard super.becomeFirstResponder() else { return false }
+        reportFocus()
+        return true
+    }
+
+    override func resignFirstResponder() -> Bool {
+        guard super.resignFirstResponder() else { return false }
+        reportFocus()
+        return true
+    }
+
+    private func reportFocus() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            onFocusChange?(window?.firstResponder === self)
+        }
     }
 }
 
@@ -145,38 +165,44 @@ private final class EditorContainer: NSView {
 
     func setFocus(_ value: Bool) {
         focusRequested = value
-        guard let window else { return }
+        guard let window, value != (window.firstResponder === textView) else { return }
         if value {
             window.makeFirstResponder(textView)
-        } else if window.firstResponder === textView {
+        } else {
             window.makeFirstResponder(nil)
         }
     }
 }
 
 struct FollowUpHint: View {
+    @Environment(AppModel.self) private var model
     let text: String
     var notice: String?
 
+    private var match: FollowUpMatch? { FollowUpParser.parse(text, today: model.today) }
+    private var message: String {
+        if let notice { return notice }
+        if let day = match?.day {
+            return "Follow up on \(DueText.date(day, today: model.today, locale: Locale(identifier: "en_GB")))"
+        }
+        return "Add “in 2 weeks” to set a follow-up"
+    }
+
     var body: some View {
-        Text(notice ?? text)
+        Text(message)
             .font(.small)
-            .foregroundStyle(notice == nil && text.hasPrefix("Follow up on ") ? Palette.action : Palette.secondary)
+            .foregroundStyle(notice == nil && match != nil ? Palette.action : Palette.secondary)
             .fixedSize(horizontal: false, vertical: true)
-            .modifier(LiveAnnouncement(message: notice ?? text))
+            .modifier(LiveAnnouncement(message: message))
     }
 }
 
 private struct LiveAnnouncement: ViewModifier {
     let message: String
-    @State private var previous: String?
 
     func body(content: Content) -> some View {
         content.onChange(of: message, initial: true) { _, new in
-            if let previous, previous != new {
-                AccessibilityNotification.Announcement(new).perform()
-            }
-            previous = new
+            AccessibilityNotification.Announcement(new).perform()
         }
     }
 }

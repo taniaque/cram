@@ -47,15 +47,15 @@ private struct AnimatedCheckMark: View {
 
     var body: some View {
         CheckMark()
-            .trim(from: 0, to: drawn ? 1 : 0)
+            .trim(from: 0, to: reduceMotion || drawn ? 1 : 0)
+            .opacity(reduceMotion ? (drawn ? 1 : 0) : 1)
             .stroke(Palette.background, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
             .frame(width: 14, height: 12)
             .accessibilityHidden(true)
             .onAppear {
-                if reduceMotion {
+                withAnimation(reduceMotion ? .easeOut(duration: 0.12)
+                             : .spring(response: 0.35, dampingFraction: 0.7)) {
                     drawn = true
-                } else {
-                    withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) { drawn = true }
                 }
             }
     }

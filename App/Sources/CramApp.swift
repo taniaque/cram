@@ -15,6 +15,7 @@ struct CramApp: App {
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1180, height: 760)
+        .defaultMinimumSize(width: 960, height: 600)
         .commands {
             ScreenCommands(model: appDelegate.model, window: window)
         }

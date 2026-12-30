@@ -1,4 +1,5 @@
 import CramCore
+import Observation
 import SwiftUI
 
 enum WindowFocus: Hashable {
@@ -10,7 +11,6 @@ struct MainWindowView: View {
     @Environment(WindowState.self) private var window
     @Environment(\.undoManager) private var undoManager
     @FocusState private var focus: WindowFocus?
-    @State private var searchFocused = false
 
     private var person: Person? {
         guard let id = model.selection else { return nil }
@@ -18,9 +18,10 @@ struct MainWindowView: View {
     }
 
     var body: some View {
+        @Bindable var window = window
         HStack(spacing: 0) {
             SidebarView(focus: $focus)
-            PeopleColumnView(focus: $focus, searchFocused: $searchFocused)
+            PeopleColumnView(focus: $focus)
             PersonPageView(person: person, focus: $focus)
         }
         .frame(minWidth: 960, minHeight: 600)
@@ -32,6 +33,13 @@ struct MainWindowView: View {
             case .importPeople: ImportFlow()
             case .quickLog: QuickLog()
             }
+        }
+        .alert(Text(model.alert?.title ?? "Cram"), isPresented: Binding(
+            get: { model.alert != nil }, set: { if !$0 { model.alert = nil } }
+        )) {
+            Button("OK") { model.alert = nil }
+        } message: {
+            if let alert = model.alert { Text(alert.message) }
         }
         .onAppear {
             model.undoManager = undoManager
@@ -51,13 +59,10 @@ struct MainWindowView: View {
             guard let request else { return }
             switch request {
             case .search:
-                focus = nil
-                searchFocused = true
+                focus = .search
             case .note:
-                searchFocused = false
                 focus = .note
             case .sidebar, .list, .person:
-                searchFocused = false
                 focus = request
             }
             window.focusRequest = nil

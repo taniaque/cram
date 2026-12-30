@@ -6,13 +6,9 @@ struct PeopleColumnView: View {
     @Environment(AppModel.self) private var model
     @Environment(WindowState.self) private var window
     @FocusState.Binding var focus: WindowFocus?
-    @Binding var searchFocused: Bool
-    @State private var layout = ListLayout()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private static let scrollSpace = "people-list"
-
-    private var searching: Bool { !model.search.trimmingCharacters(in: .whitespaces).isEmpty }
+    private var searching: Bool { !model.search.isEmpty }
     private var sections: [PeopleSection] { model.list.sections(model.filter, search: model.search) }
     private var rows: [ListRow] {
         sections.flatMap { section in
@@ -51,7 +47,6 @@ struct PeopleColumnView: View {
                                     .padding(.top, 16)
                             case .person(let person):
                                 PersonRowView(person: person, late: person.followUp.map { $0 < model.today } == true, focus: $focus)
-                                    .background(rowLayout(person.id))
                                     .accessibilityElement(children: .ignore)
                                     .accessibilityAddTraits(.isButton)
                                     .accessibilityAddTraits(model.selection == person.id ? .isSelected : [])
@@ -70,25 +65,16 @@ struct PeopleColumnView: View {
                         }
                     }
                     .padding(.horizontal, 10).padding(.bottom, 24)
-                    .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.85),
+                    .animation(reduceMotion ? .easeOut(duration: 0.15)
+                               : .spring(response: 0.35, dampingFraction: 0.85),
                                value: rows.map(\.id))
                     if rows.isEmpty { emptyContent }
                 }
-                .coordinateSpace(name: Self.scrollSpace)
-                .background {
-                    GeometryReader { geometry in
-                        Color.clear.preference(key: ListLayoutKey.self, value: ListLayout(viewport: geometry.size.height))
-                    }
-                }
-                .onPreferenceChange(ListLayoutKey.self) { layout = $0 }
                 .focusable()
                 .focusEffectDisabled()
                 .focused($focus, equals: .list)
-                .onAppear {
-                    if let id = model.selection { scrollSelectionIfNeeded(id, using: proxy) }
-                }
                 .onChange(of: model.selection) { _, id in
-                    if let id { scrollSelectionIfNeeded(id, using: proxy) }
+                    if let id { proxy.scrollTo(id) }
                 }
                 .onMoveCommand { direction in
                     let ids = sections.flatMap(\.people).map(\.id)
@@ -110,23 +96,6 @@ struct PeopleColumnView: View {
         .background(Palette.background)
         .overlay(alignment: .trailing) { Rectangle().fill(Palette.line).frame(width: 1) }
         .focusSection()
-        .onChange(of: model.filter) { _, _ in searchFocused = false }
-    }
-
-    private func rowLayout(_ id: Person.ID) -> some View {
-        GeometryReader { geometry in
-            Color.clear.preference(key: ListLayoutKey.self, value: ListLayout(
-                frames: [id: geometry.frame(in: .named(Self.scrollSpace))]
-            ))
-        }
-    }
-
-    private func scrollSelectionIfNeeded(_ id: Person.ID, using proxy: ScrollViewProxy) {
-        if layout.viewport > 0, let frame = layout.frames[id],
-           frame.intersects(CGRect(x: 0, y: 0, width: frame.width, height: layout.viewport)) { return }
-        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) {
-            proxy.scrollTo(id)
-        }
     }
 
     private var emptyContent: some View {
@@ -165,18 +134,16 @@ struct PeopleColumnView: View {
             TextField("Find someone", text: text)
                 .textFieldStyle(.plain)
                 .font(.bodyText)
-                .focused($searchFocused)
+                .focused($focus, equals: .search)
                 .accessibilityLabel("Find someone")
                 .onKeyPress(.escape) {
                     model.search = ""
-                    searchFocused = false
                     focus = .list
                     return .handled
                 }
             if !model.search.isEmpty {
                 Button {
                     model.search = ""
-                    searchFocused = false
                     focus = .list
                 } label: {
                     Image(systemName: "xmark.circle.fill").foregroundStyle(Palette.secondary)
@@ -226,21 +193,6 @@ private enum ListRow: Identifiable {
         case .heading(let section): return "heading-\(section.rawValue)"
         case .person(let person): return person.id.uuidString
         }
-    }
-}
-
-private struct ListLayout: Equatable {
-    var viewport: CGFloat = 0
-    var frames: [Person.ID: CGRect] = [:]
-}
-
-private struct ListLayoutKey: PreferenceKey {
-    static var defaultValue: ListLayout { ListLayout() }
-
-    static func reduce(value: inout ListLayout, nextValue: () -> ListLayout) {
-        let next = nextValue()
-        if next.viewport > 0 { value.viewport = next.viewport }
-        value.frames.merge(next.frames) { _, new in new }
     }
 }
 
