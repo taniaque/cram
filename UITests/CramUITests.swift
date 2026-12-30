@@ -85,7 +85,7 @@ final class CramUITests: XCTestCase {
     func testACardOpensTheFullProfile() {
         let birthday = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Leo turns 2'")).firstMatch
         see(birthday)
-        if !birthday.isHittable {
+        if !app.windows["main"].frame.contains(birthday.frame) {
             app.windows["main"].scrollViews.element(boundBy: 1).scroll(byDeltaX: 0, deltaY: -500)
         }
         birthday.click()
