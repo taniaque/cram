@@ -362,7 +362,22 @@ struct PersonEditor: View {
         draft.phones = cleanValues(phoneRows.map(\.text))
         draft.tags = cleanedTags(draft.tags)
         addTag()
-        guard model.save(draft) else { return }
+        // Only what this sheet edits, so a note saved meanwhile stays.
+        var record = isNew ? draft : model.library.person(draft.id) ?? draft
+        record.name = draft.name
+        record.role = draft.role
+        record.organisation = draft.organisation
+        record.emails = draft.emails
+        record.phones = draft.phones
+        record.linkedIn = draft.linkedIn
+        record.birthday = draft.birthday
+        record.photo = draft.photo
+        record.groupID = draft.groupID
+        record.tags = draft.tags
+        record.followUp = draft.followUp
+        record.caresAbout = draft.caresAbout
+        record.promised = draft.promised
+        guard model.save(record) else { return }
         if isNew {
             // A search shows its results, not the library view the new person must appear in.
             model.search = ""

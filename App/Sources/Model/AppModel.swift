@@ -29,6 +29,7 @@ final class AppModel {
     var filter: PeopleFilter {
         didSet {
             guard filter != oldValue else { return }
+            placeInToday = nil
             openInToday = nil
             pageInToday = nil
             // On Today nobody is selected until the keyboard or a click chooses someone.
@@ -41,7 +42,11 @@ final class AppModel {
             searchChanged()
         }
     }
-    var selection: Person.ID?
+    var selection: Person.ID? {
+        didSet { if selection != nil { placeInToday = nil } }
+    }
+    /// Where the chosen line of Today stood before it left, so the arrows go on from there.
+    private(set) var placeInToday: Int?
     /// The person whose line is unfolded on the Today screen.
     var openInToday: Person.ID? {
         didSet { if let openInToday { selection = openInToday } }
@@ -127,6 +132,9 @@ final class AppModel {
     private let todayProvider: () -> CalendarDay
     @ObservationIgnored
     private let defaults: UserDefaults?
+    /// Opens the main window again after it was closed.
+    @ObservationIgnored
+    var showWindow: (() -> Void)?
     @ObservationIgnored
     private var saver: LibrarySaver?
     @ObservationIgnored
@@ -141,6 +149,8 @@ final class AppModel {
     private var dayTimer: Timer?
     @ObservationIgnored
     private var wakeObserver: (any NSObjectProtocol)?
+    @ObservationIgnored
+    private var timeObservers: [any NSObjectProtocol] = []
 
     init(library: Library, saver: LibrarySaver?, today: @escaping () -> CalendarDay, defaults: UserDefaults? = nil) {
         let currentDay = today()
@@ -393,6 +403,7 @@ final class AppModel {
     }
 
     private func apply(_ target: Library, action: Change) {
+        notice = nil
         let before = library
         var updated = before
         updated.change(to: target, now: Date())
@@ -446,14 +457,15 @@ final class AppModel {
     }
 
     private func rebuildList() {
+        let previous = day.waiting.map(\.id)
         cachedList = PeopleList(people: library.people, groups: library.groups, today: today)
         day = DayPlan(people: library.people, today: today)
         family = FamilyIndex(people: library.people)
-        settleToday()
+        settleToday(before: previous)
     }
 
     /// Nobody stays open or selected on Today who is not on it any more.
-    private func settleToday() {
+    private func settleToday(before previous: [Person.ID] = []) {
         guard filter == .today else { return }
         if let page = pageInToday {
             if library.person(page) == nil { pageInToday = nil }
@@ -461,7 +473,10 @@ final class AppModel {
         }
         let waiting = Set(day.waiting.map(\.id))
         if let open = openInToday, !waiting.contains(open) { openInToday = nil }
-        if let chosen = selection, !waiting.contains(chosen) { selection = nil }
+        if let chosen = selection, !waiting.contains(chosen) {
+            selection = nil
+            placeInToday = previous.firstIndex(of: chosen)
+        }
     }
 
     private func searchChanged() {
@@ -516,10 +531,17 @@ final class AppModel {
 
     private func startWatchingDay() {
         scheduleDayCheck()
+        let center = NotificationCenter.default
         wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
         ) { [weak self] _ in
             Task { @MainActor in self?.refreshDay() }
+        }
+        for name in [Notification.Name.NSSystemTimeZoneDidChange,
+                     Notification.Name(rawValue: "NSSystemClockDidChange")] {
+            timeObservers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor in self?.refreshDay() }
+            })
         }
     }
 
@@ -534,6 +556,7 @@ final class AppModel {
     }
 
     private func refreshDay() {
+        NSTimeZone.resetSystemTimeZone()
         let current = todayProvider()
         let dayChanged = current != today
         if dayChanged { today = current }
@@ -544,6 +567,7 @@ final class AppModel {
     }
 
     func applicationDidBecomeActive() {
+        refreshDay()
         Task { [weak self] in
             guard let self, await self.reminderService?.refreshPermission() == true else { return }
             self.replanReminders()
@@ -560,6 +584,7 @@ final class AppModel {
         if let person = ReminderPlanner.person(toShowFor: id, in: library.people) {
             if day.waiting.contains(where: { $0.id == person }) { openInToday = person } else { pageInToday = person }
         }
+        showWindow?()
         NSRunningApplication.current.activate(options: [])
     }
 

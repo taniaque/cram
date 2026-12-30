@@ -49,7 +49,9 @@ private func day(_ text: String) -> CalendarDay { CalendarDay(text)! }
 @Test func agoCountsWholeYearsAfterTwelveCalendarMonths() {
     #expect(DueText.ago(day("2026-01-10"), today: today) == "A year ago")
     #expect(DueText.ago(day("2026-01-09"), today: today) == "A year ago")
+    #expect(DueText.ago(day("2025-01-11"), today: today) == "A year ago")
     #expect(DueText.ago(day("2025-01-10"), today: today) == "2 years ago")
+    #expect(DueText.ago(day("2024-01-11"), today: today) == "2 years ago")
     #expect(DueText.ago(day("2024-01-10"), today: today) == "3 years ago")
 }
 

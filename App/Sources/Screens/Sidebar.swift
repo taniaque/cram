@@ -81,8 +81,8 @@ struct SidebarView: View {
         .typeToSearch(focus: $focus)
         .onKeyPress(.upArrow) { moveFilter(-1); return .handled }
         .onKeyPress(.downArrow) { moveFilter(1); return .handled }
-        .onKeyPress(.rightArrow) { focus = .list; return .handled }
-        .onKeyPress(.return) { focus = .list; return .handled }
+        .onKeyPress(.rightArrow) { moveToPage(); return .handled }
+        .onKeyPress(.return) { moveToPage(); return .handled }
         .accessibilityElement(children: .contain)
         .confirmationDialog(deleteGroupTitle, isPresented: Binding(
             get: { window.groupToDelete != nil },
@@ -96,6 +96,11 @@ struct SidebarView: View {
         } message: {
             Text("The people stay in Everyone. You can undo this until you quit.")
         }
+    }
+
+    private func moveToPage() {
+        let pageOpen = model.filter == .today && model.pageInToday.flatMap({ model.library.person($0) }) != nil
+        focus = pageOpen ? .person : .list
     }
 
     private func moveGroup(_ group: PersonGroup, by amount: Int) {
@@ -112,6 +117,8 @@ struct SidebarView: View {
 
     /// Up and down walk the rows; the list follows the new filter at once.
     private func moveFilter(_ amount: Int) {
+        window.beforeSearch = nil
+        window.picked = nil
         model.search = ""
         let all = filters
         guard let current = all.firstIndex(where: isShown) else { return }
@@ -133,6 +140,8 @@ struct SidebarView: View {
     }
 
     private func show(_ filter: PeopleFilter) {
+        window.beforeSearch = nil
+        window.picked = nil
         model.search = ""
         model.filter = filter
         model.pageInToday = nil

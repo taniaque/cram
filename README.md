@@ -1,8 +1,8 @@
 # Cram
 
-A calm, private address book for the people you want to stay in touch with. Mac only. Everything stays on your Mac: no account, no server, no tracking.
+A private address book for the people you want to stay in touch with. Mac only. Everything stays on your Mac: no account, no server, no tracking.
 
-In development. All people in this repository are made up.
+In development. All people in this repository are made up. Read [the Cram guide](docs/GUIDE.md) for installation and everyday use.
 
 ## Build
 

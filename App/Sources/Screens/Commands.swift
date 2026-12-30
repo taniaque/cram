@@ -29,8 +29,17 @@ struct EditorRoute: Identifiable, Hashable {
 @Observable
 @MainActor
 final class WindowState {
+    struct SearchMemory: Equatable {
+        var filter: PeopleFilter
+        var selection: Person.ID?
+    }
+
     var sheet: EditorRoute?
     var focusRequest: WindowFocus?
+    /// Who was open, and where, when the search began. Nil once someone was chosen from its results.
+    var beforeSearch: SearchMemory?
+    /// The first result, opened by the search itself.
+    var picked: Person.ID?
     /// Whether the cursor stands in the note. The note is an AppKit text view, which SwiftUI's own
     /// focus does not know, so asking SwiftUI to focus it would leave the cursor nowhere.
     var noteFocused = false
@@ -129,16 +138,13 @@ struct ScreenCommands: Commands {
                 .disabled(sheetOpen)
         }
         CommandGroup(before: .toolbar) {
-            Button("Today") {
-                model.filter = .today
-                model.pageInToday = nil
-            }
+            Button("Today") { show(.today) }
                 .keyboardShortcut("1", modifiers: .command)
                 .disabled(sheetOpen)
-            Button("Upcoming") { model.filter = .upcoming }
+            Button("Upcoming") { show(.upcoming) }
                 .keyboardShortcut("2", modifiers: .command)
                 .disabled(sheetOpen)
-            Button("Everyone") { model.filter = .everyone }
+            Button("Everyone") { show(.everyone) }
                 .keyboardShortcut("3", modifiers: .command)
                 .disabled(sheetOpen)
         }
@@ -176,9 +182,7 @@ struct ScreenCommands: Commands {
             .disabled(selectedPerson?.promised.isEmpty ?? true || sheetOpen)
             Divider()
             Button("Spread out late people…") {
-                model.filter = .today
-                model.pageInToday = nil
-                model.search = ""
+                show(.today)
                 window.catchUpOpen = true
             }
             .disabled(lateCount < 2 || sheetOpen)
@@ -198,6 +202,14 @@ struct ScreenCommands: Commands {
             Button("Delete group", role: .destructive) { deleteSelectedGroup() }
                 .disabled(selectedGroup == nil || sheetOpen)
         }
+    }
+
+    private func show(_ filter: PeopleFilter) {
+        window.beforeSearch = nil
+        window.picked = nil
+        model.search = ""
+        model.filter = filter
+        model.pageInToday = nil
     }
 
     private var selectedPerson: Person? {

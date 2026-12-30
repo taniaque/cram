@@ -247,8 +247,8 @@ struct PeopleColumnView: View {
                 EmptyStateView(symbol: "circle", title: "No one in this group yet",
                                message: "Drag someone here from the list, or edit them and choose this group.")
             } else if model.filter == .due {
-                EmptyStateView(symbol: "checkmark", title: "Nobody is due",
-                               message: "Everyone with a follow-up still has time.")
+                EmptyStateView(symbol: "calendar", title: "Nobody for today",
+                               message: "Open someone to choose when to talk next.")
             } else {
                 EmptyStateView(symbol: "calendar", title: "Nothing coming up",
                                message: "Open someone and choose when to talk next.")
