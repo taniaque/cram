@@ -15,7 +15,7 @@ struct NoteBox: View {
     private var text: Binding<String> {
         Binding(get: { window.noteDrafts[person.id] ?? "" },
                 set: { newValue in
-                    guard newValue != text.wrappedValue else { return }
+                    guard newValue != window.noteDrafts[person.id] ?? "" else { return }
                     window.noteDrafts[person.id] = newValue.isEmpty ? nil : newValue
                     ignoredRange = nil
                     savedEntry = nil
@@ -34,7 +34,7 @@ struct NoteBox: View {
                 .fixedSize(horizontal: false, vertical: true)
             NoteField(text: text, placeholder: "Coffee, wants the term sheet. Follow up in 2 weeks",
                       isFocused: $focus, label: "What happened with \(person.firstName)?",
-                      undoKey: person.id, ignoredRange: ignoredRange)
+                      undoKey: person.id, ignoredRange: ignoredRange, onEscape: { focus = false })
             HStack(alignment: .top, spacing: 16) {
                 FollowUpHint(text: text.wrappedValue,
                              notice: savedMessage.flatMap { savedEntry == nil ? nil : $0 },
@@ -51,22 +51,19 @@ struct NoteBox: View {
         .overlay(RoundedRectangle(cornerRadius: Metrics.cardRadius)
             .strokeBorder(focus ? Palette.action : Palette.line, lineWidth: 1))
         .shadow(color: Palette.ink.opacity(0.08), radius: 12, x: 0, y: 4)
-        .onAppear { window.dropDrafts(notIn: model.library.people) }
+        .onAppear { window.dropDrafts(of: model.library.allPeople) }
         .onChange(of: person.id) { _, _ in
             ignoredRange = nil
             savedEntry = nil
             savedMessage = nil
         }
-        .onChange(of: model.library.people) { _, people in
-            window.dropDrafts(notIn: people)
-        }
+        .onChange(of: model.library.people) { _, _ in window.dropDrafts(of: model.library.allPeople) }
         .onChange(of: model.library.person(person.id)?.history.map(\.id)) { _, ids in
             if let savedEntry, ids?.contains(savedEntry) != true {
                 self.savedEntry = nil
                 savedMessage = nil
             }
         }
-        .onExitCommand { focus = false }
     }
 
     private func save() {

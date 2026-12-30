@@ -52,22 +52,25 @@ final class WindowState {
     init(keepsDrafts: Bool = true) {
         self.keepsDrafts = keepsDrafts
         guard keepsDrafts else { return }
+        // Both are read before either is set, because setting one writes both.
         let stored = UserDefaults.standard.dictionary(forKey: Self.draftsKey) ?? [:]
+        let quick = UserDefaults.standard.data(forKey: Self.quickLogKey)
         noteDrafts = stored.reduce(into: [Person.ID: String]()) { drafts, entry in
             guard let id = UUID(uuidString: entry.key), let text = entry.value as? String, !text.isEmpty
             else { return }
             drafts[id] = text
         }
-        if let data = UserDefaults.standard.data(forKey: Self.quickLogKey),
-           let draft = try? JSONDecoder().decode(Draft.self, from: data) {
-            quickLogDraft = draft
-        }
+        if let quick, let draft = try? JSONDecoder().decode(Draft.self, from: quick) { quickLogDraft = draft }
     }
 
-    func dropDrafts(notIn people: [Person]) {
-        let ids = Set(people.filter { $0.deleted == nil }.map(\.id))
-        noteDrafts = noteDrafts.filter { ids.contains($0.key) }
-        if let id = quickLogDraft.person?.id, !ids.contains(id) { quickLogDraft = Draft() }
+    /// Forgets the drafts of people who were deleted. The quick note may be for someone who is not saved yet.
+    func dropDrafts(of people: [Person]) {
+        let deleted = Set(people.filter { $0.deleted != nil }.map(\.id))
+        guard !deleted.isEmpty else { return }
+        if noteDrafts.keys.contains(where: deleted.contains) {
+            noteDrafts = noteDrafts.filter { !deleted.contains($0.key) }
+        }
+        if let id = quickLogDraft.person?.id, deleted.contains(id) { quickLogDraft = Draft() }
     }
 
     /// Every change is written at once, so quitting never depends on a window still being open.

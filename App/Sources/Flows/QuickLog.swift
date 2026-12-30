@@ -64,7 +64,6 @@ struct QuickLog: View {
     }
 
     var body: some View {
-        @Bindable var window = window
         VStack(spacing: 0) {
             HStack {
                 Button("Cancel") { dismiss() }
@@ -113,7 +112,7 @@ struct QuickLog: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Note").font(.small).foregroundStyle(Palette.secondary)
                         NoteField(text: noteText, placeholder: "What happened?", isFocused: $noteFocused,
-                                  ignoredRange: ignoredRange)
+                                  ignoredRange: ignoredRange, onEscape: { dismiss() })
                             .frame(minHeight: 140)
                         FollowUpHint(text: window.quickLogDraft.note, notice: nil, ignoredRange: $ignoredRange)
                     }
@@ -137,11 +136,9 @@ struct QuickLog: View {
         .frame(minHeight: 420, maxHeight: 540)
         .background(Palette.background)
         .onAppear {
-            window.dropDrafts(notIn: model.library.people)
+            window.dropDrafts(of: model.library.allPeople)
             refreshMatches()
-            parseStartingText()
-            focused = .person
-            DispatchQueue.main.async { noteFocused = true }
+            if selected == nil { focused = .person } else { noteFocused = true }
         }
         .onChange(of: model.library.people) { _, _ in refreshMatches() }
         .onChange(of: followUpRange) { _, new in
