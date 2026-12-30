@@ -8,6 +8,7 @@ struct GroupEditor: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var draft: PersonGroup
+    @State private var editorID = UUID()
     @State private var startingColour: GroupColour
     private let original: PersonGroup?
     @State private var needsColour = false
@@ -66,10 +67,14 @@ struct GroupEditor: View {
                 needsColour = false
             }
             nameFocused = true
-            window.sheetHasUnsavedChanges = hasChanges
+            window.editorAppeared(editorID)
+            window.setUnsavedChanges(hasChanges, forEditor: editorID)
         }
-        .onChange(of: hasChanges) { _, changed in window.sheetHasUnsavedChanges = changed }
-        .onChange(of: window.discardRequest) { cancel() }
+        .onChange(of: hasChanges) { _, changed in window.setUnsavedChanges(changed, forEditor: editorID) }
+        .onChange(of: window.discardRequest) {
+            if window.discardEditor == editorID { cancel() }
+        }
+        .onDisappear { window.editorDisappeared(editorID) }
         .onExitCommand { cancel() }
         .confirmationDialog("Discard your changes?", isPresented: $showingDiscard, titleVisibility: .visible) {
             Button("Discard changes", role: .destructive) {
@@ -122,7 +127,7 @@ struct GroupEditor: View {
         guard !trimmedName.isEmpty else { return }
         draft.name = trimmedName
         guard model.save(draft) else { return }
-        window.sheetHasUnsavedChanges = false
+        window.setUnsavedChanges(false, forEditor: editorID)
         onSave(draft.id)
         dismiss()
     }

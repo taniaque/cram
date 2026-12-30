@@ -62,7 +62,7 @@ struct MainWindowView: View {
             window.dropDrafts(of: model.library.allPeople)
         }
         .onChange(of: window.sheet) { _, sheet in
-            if sheet == nil { window.sheetHasUnsavedChanges = false }
+            if sheet == nil { window.clearEditors() }
         }
         .onChange(of: window.focusRequest) { _, request in
             guard let request else { return }

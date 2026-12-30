@@ -8,6 +8,7 @@ struct PersonEditor: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var draft: Person
+    @State private var editorID = UUID()
     private let original: Person?
     @State private var emailRows: [DetailRow]
     @State private var phoneRows: [DetailRow]
@@ -162,10 +163,14 @@ struct PersonEditor: View {
                 .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
             showingContacts = !draft.emails.isEmpty || !draft.phones.isEmpty || !draft.linkedIn.isEmpty
             focused = .name
-            window.sheetHasUnsavedChanges = hasChanges
+            window.editorAppeared(editorID)
+            window.setUnsavedChanges(hasChanges, forEditor: editorID)
         }
-        .onChange(of: hasChanges) { _, changed in window.sheetHasUnsavedChanges = changed }
-        .onChange(of: window.discardRequest) { requestCancel() }
+        .onChange(of: hasChanges) { _, changed in window.setUnsavedChanges(changed, forEditor: editorID) }
+        .onChange(of: window.discardRequest) {
+            if window.discardEditor == editorID { requestCancel() }
+        }
+        .onDisappear { window.editorDisappeared(editorID) }
         .onExitCommand { requestCancel() }
         .confirmationDialog(confirmationTitle, isPresented: $showingConfirmation, titleVisibility: .visible) {
             if confirmation != .delete {
@@ -336,7 +341,7 @@ struct PersonEditor: View {
         draft.tags = cleanedTags(draft.tags)
         addTag()
         guard model.save(draft) else { return }
-        window.sheetHasUnsavedChanges = false
+        window.setUnsavedChanges(false, forEditor: editorID)
         if isNew {
             // A search shows its results, not the library view the new person must appear in.
             model.search = ""

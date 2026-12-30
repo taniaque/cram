@@ -29,13 +29,30 @@ struct EditorRoute: Identifiable, Hashable {
 @MainActor
 final class WindowState {
     var sheet: EditorRoute?
-    /// Editors report their unsaved changes here, so Command-Q can ask before discarding them.
-    var sheetHasUnsavedChanges = false
+    /// Editors report their changes separately, including an editor opened from another sheet.
+    private var openEditors: [UUID] = []
+    private var unsavedEditors: Set<UUID> = []
+    var sheetHasUnsavedChanges: Bool { !unsavedEditors.isEmpty }
     /// Set only for the quit that follows choosing "Discard changes".
     var quitsAfterDiscard = false
     private(set) var discardRequest = 0
+    private(set) var discardEditor: UUID?
+    func editorAppeared(_ id: UUID) { openEditors.append(id) }
+    func editorDisappeared(_ id: UUID) {
+        openEditors.removeAll { $0 == id }
+        unsavedEditors.remove(id)
+    }
+    func setUnsavedChanges(_ changed: Bool, forEditor id: UUID) {
+        if changed { unsavedEditors.insert(id) } else { unsavedEditors.remove(id) }
+    }
+    func clearEditors() {
+        openEditors.removeAll()
+        unsavedEditors.removeAll()
+    }
     func requestDiscard() {
+        guard let id = openEditors.last(where: { unsavedEditors.contains($0) }) else { return }
         quitsAfterDiscard = true
+        discardEditor = id
         discardRequest += 1
     }
     var focusRequest: WindowFocus?
