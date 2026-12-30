@@ -26,7 +26,13 @@ struct Notice: Identifiable, Equatable {
 @Observable
 @MainActor
 final class AppModel {
-    var filter: PeopleFilter
+    var filter: PeopleFilter {
+        didSet {
+            guard filter != oldValue else { return }
+            openInToday = nil
+            pageInToday = nil
+        }
+    }
     var search: String {
         didSet {
             guard search != oldValue else { return }
@@ -34,6 +40,10 @@ final class AppModel {
         }
     }
     var selection: Person.ID?
+    /// The person whose line is unfolded on the Today screen.
+    var openInToday: Person.ID?
+    /// The person whose whole page is shown instead of the Today screen.
+    var pageInToday: Person.ID?
     private(set) var noteResults: [NoteSearchResult] = []
     private(set) var isSearchingNotes = false
     private(set) var library: Library {
@@ -91,6 +101,9 @@ final class AppModel {
         return cachedList
     }
 
+    /// The plan for the day, rebuilt where the list is rebuilt.
+    private(set) var day: DayPlan
+
     /// Every person's family, rebuilt beside the list so that no page draws a stale one.
     private(set) var family = FamilyIndex(people: [])
 
@@ -136,6 +149,7 @@ final class AppModel {
         self.alert = nil
         self.today = currentDay
         self.cachedList = PeopleList(people: library.people, groups: library.groups, today: currentDay)
+        self.day = DayPlan(people: library.people, today: currentDay)
         self.family = FamilyIndex(people: library.people)
         startWatchingDay()
     }
@@ -417,7 +431,11 @@ final class AppModel {
 
     private func rebuildList() {
         cachedList = PeopleList(people: library.people, groups: library.groups, today: today)
+        day = DayPlan(people: library.people, today: today)
         family = FamilyIndex(people: library.people)
+        // A person who left the day's talk-to list folds up; a deleted one loses their page.
+        if let open = openInToday, !day.waiting.contains(where: { $0.person.id == open }) { openInToday = nil }
+        if let page = pageInToday, library.person(page) == nil { pageInToday = nil }
     }
 
     private func searchChanged() {
@@ -512,7 +530,13 @@ final class AppModel {
         search = ""
         guard ReminderPlanner.day(named: id) != nil else { return }
         // Select after clearing the search, so the search's earlier selection cannot replace it.
-        if let person = ReminderPlanner.person(toShowFor: id, in: library.people) { selection = person }
+        guard let person = ReminderPlanner.person(toShowFor: id, in: library.people) else { return }
+        selection = person
+        if day.waiting.contains(where: { $0.person.id == person }) {
+            openInToday = person
+        } else {
+            pageInToday = person
+        }
         NSRunningApplication.current.activate(options: [])
     }
 

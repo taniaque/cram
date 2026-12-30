@@ -7,7 +7,7 @@ struct CatchUpView: View {
     @Environment(WindowState.self) private var window
 
     private var lateCount: Int {
-        model.list.sections(.today).first { $0.id == .late }?.people.count ?? 0
+        model.day.waiting.filter { $0.late != nil }.count
     }
 
     var body: some View {

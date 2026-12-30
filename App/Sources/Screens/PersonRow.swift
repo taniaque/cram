@@ -25,7 +25,6 @@ enum CramDrag {
 
 struct PersonRowView: View {
     @Environment(AppModel.self) private var model
-    @Environment(WindowState.self) private var window
     @FocusState.Binding var focus: WindowFocus?
     let person: Person
     var snippet: NoteSnippet? = nil
@@ -34,16 +33,8 @@ struct PersonRowView: View {
 
     private var selected: Bool { model.selection == person.id }
 
-    /// The birthday words for the Today filter, nil otherwise; a hit from the notes keeps its own line.
-    private var birthdayLine: String? {
-        guard model.filter == .today else { return nil }
-        return model.list.birthday(for: person.id)
-    }
-
-    /// Someone who is in Today only for a birthday says so instead of a future date.
     private var dueText: String? {
-        if model.filter == .today, model.list.isHereForBirthday(person.id) { return "Today" }
-        return person.followUp.map { DueText.short($0, today: model.today) }
+        person.followUp.map { DueText.short($0, today: model.today) }
     }
 
     var body: some View {
@@ -57,8 +48,6 @@ struct PersonRowView: View {
                             + Text(snippet.hit).foregroundStyle(Palette.ink)
                             + Text(snippet.after).foregroundStyle(Palette.secondary))
                             .font(.small).lineLimit(1).truncationMode(.tail)
-                    } else if let birthday = birthdayLine {
-                        Text(birthday).font(.small).foregroundStyle(Palette.ink).lineLimit(1)
                     } else if !person.organisation.isEmpty {
                         Text(person.organisation).font(.small).foregroundStyle(Palette.secondary).lineLimit(1)
                     }
@@ -82,7 +71,18 @@ struct PersonRowView: View {
         .focusable(false)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .onDrag { CramDrag.start(person.id, as: CramDrag.person) }
-        .contextMenu {
+        .personContextMenu(person)
+    }
+}
+
+/// The menu a person's row offers everywhere: in the list and on the Today screen.
+struct PersonContextMenu: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @Environment(WindowState.self) private var window
+    let person: Person
+
+    func body(content: Content) -> some View {
+        content.contextMenu {
             Button("Edit person") { window.sheet = .person(person) }
             Divider()
             Button("Got in touch") { model.gotInTouch(person.id) }
@@ -101,5 +101,32 @@ struct PersonRowView: View {
             }
             .pickerStyle(.menu)
         }
+    }
+}
+
+/// The VoiceOver actions of a person's row, the same in the list and on the Today screen.
+struct PersonRowActions: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @Environment(WindowState.self) private var window
+    let person: Person
+
+    func body(content: Content) -> some View {
+        content.accessibilityActions {
+            Button("Got in touch") { model.gotInTouch(person.id) }
+            Button("In a week") { model.setFollowUp(model.today.adding(days: 7), for: person.id) }
+            Button("In a month") { model.setFollowUp(model.today.adding(months: 1), for: person.id) }
+            Button("In 3 months") { model.setFollowUp(model.today.adding(months: 3), for: person.id) }
+            Button("Edit person") { window.sheet = .person(person) }
+        }
+    }
+}
+
+extension View {
+    func personContextMenu(_ person: Person) -> some View {
+        modifier(PersonContextMenu(person: person))
+    }
+
+    func personRowActions(_ person: Person) -> some View {
+        modifier(PersonRowActions(person: person))
     }
 }

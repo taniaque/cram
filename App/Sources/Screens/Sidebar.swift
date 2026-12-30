@@ -120,8 +120,16 @@ struct SidebarView: View {
     }
 
     /// Nothing is marked while a search runs, because the results come from everywhere.
+    /// The Due pill of Everyone counts as Everyone here.
     private func isShown(_ filter: PeopleFilter) -> Bool {
-        model.filter == filter && model.search.trimmingCharacters(in: .whitespaces).isEmpty
+        guard model.search.trimmingCharacters(in: .whitespaces).isEmpty else { return false }
+        if filter == .everyone { return model.filter == .everyone || model.filter == .due }
+        return model.filter == filter
+    }
+
+    /// The number beside a destination: the day's talk-to count for Today, the list's for the rest.
+    private func count(_ filter: PeopleFilter) -> Int {
+        filter == .today ? model.day.waiting.count : model.list.count(filter)
     }
 
     private func show(_ filter: PeopleFilter) {
@@ -142,7 +150,7 @@ struct SidebarView: View {
     private func destination(_ title: String, icon: AppIcon?, colour: Color,
                              filter: PeopleFilter, dropHighlight: Bool = false) -> some View {
         let selected = isShown(filter)
-        let count = model.list.count(filter)
+        let count = count(filter)
         return Button { show(filter) } label: {
             HStack(spacing: 10) {
                 Group {

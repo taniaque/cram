@@ -6,6 +6,8 @@ struct PersonPageView: View {
     @Environment(WindowState.self) private var window
     let person: Person?
     @FocusState.Binding var focus: WindowFocus?
+    /// A way back shown above the name, as "‹ Today" when the page is shown from the Today screen.
+    var onBack: (() -> Void)? = nil
 
     var body: some View {
         GeometryReader { geometry in
@@ -34,6 +36,11 @@ struct PersonPageView: View {
         return ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 30) {
+                    if let onBack {
+                        Button("‹ Today", action: onBack)
+                            .buttonStyle(.plain)
+                            .font(.bodyText).foregroundStyle(Palette.action)
+                    }
                     PersonHeader(person: person)
                     // A calendar left open must never change the next person.
                     FollowUpLine(person: person).id(person.id)

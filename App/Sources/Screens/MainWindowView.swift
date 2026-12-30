@@ -26,8 +26,12 @@ struct MainWindowView: View {
         @Bindable var window = window
         HStack(spacing: 0) {
             SidebarView(focus: $focus, keyboardFocus: focus == .sidebar)
-            PeopleColumnView(focus: $focus, onChoose: { beforeSearch = nil })
-            PersonPageView(person: person, focus: $focus)
+            if model.filter == .today {
+                TodayView(focus: $focus)
+            } else {
+                PeopleColumnView(focus: $focus, onChoose: { beforeSearch = nil })
+                PersonPageView(person: person, focus: $focus)
+            }
         }
         .frame(minWidth: 960, minHeight: 600)
         .background(Palette.background)
@@ -55,7 +59,11 @@ struct MainWindowView: View {
         }
         .onChange(of: model.filter) { _, _ in ensureSelection(selectingPlace: true) }
         .onChange(of: model.search) { old, new in
-            if old.isEmpty, !new.isEmpty { beforeSearch = (model.filter, model.selection) }
+            if old.isEmpty, !new.isEmpty {
+                beforeSearch = (model.filter, model.selection)
+                // A search that begins on Today continues in Everyone, so the list and page appear.
+                if model.filter == .today { model.filter = .everyone }
+            }
             if new.isEmpty { endSearch() } else { ensureSelection(selectingPlace: true) }
         }
         .onChange(of: model.today) { _, _ in ensureSelection(selectingPlace: true) }
@@ -84,14 +92,19 @@ struct MainWindowView: View {
     }
 
     /// Goes back to whoever was open before the search. Someone chosen since then stays open, even
-    /// when they are not in the list behind the search.
+    /// when they are not in the list behind the search. A search that began on Today ends there
+    /// again when nobody was chosen; a chosen person stays open in Everyone.
     private func endSearch() {
         defer { beforeSearch = nil }
         guard let before = beforeSearch, model.selection == picked else {
             ensureSelection(selectingPlace: false)
             return
         }
-        if before.filter == model.filter { model.selection = before.selection }
+        if before.filter == .today, model.filter == .everyone {
+            model.filter = .today
+        } else if before.filter == model.filter {
+            model.selection = before.selection
+        }
         ensureSelection(selectingPlace: before.filter != model.filter)
     }
 

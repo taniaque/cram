@@ -224,8 +224,8 @@ struct ScreenCommands: Commands {
         model.setFollowUp(day, for: id)
     }
 
-    /// Everyone the Late section of the Today list has.
+    /// The late people of the day's talk-to list.
     private var lateCount: Int {
-        model.list.sections(.today).first { $0.id == .late }?.people.count ?? 0
+        model.day.waiting.filter { $0.late != nil }.count
     }
 }
