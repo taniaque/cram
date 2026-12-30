@@ -124,27 +124,27 @@ func csvAndLinkedInReadSurviveRandomDamage(seed: Int) {
     let sample = Array(linkedInSample.utf8)
     for iteration in 0..<1_200 {
         let damaged = damagedBytes(sample, using: &rng)
-        _ = CSV.parse(String(decoding: damaged, as: UTF8.self)) // must not crash, whatever the bytes
+        _ = try? CSV.parse(String(decoding: damaged, as: UTF8.self)) // must not crash, whatever the bytes
         do {
             let candidates = try LinkedInExport.read(Data(damaged))
             #expect(candidates.allSatisfy { !$0.name.isEmpty }, "seed \(seed), iteration \(iteration)")
         } catch is LinkedInExport.Problem {
-            // a clear error is fine
+            // a clear error is fine, including a file cut off at the end
         } catch {
             Issue.record("LinkedInExport.read threw \(error), seed \(seed), iteration \(iteration)")
         }
     }
 }
 
-@Test func csvSurvivesNamedOddShapes() {
-    #expect(CSV.parse("a,\"b,c") == [["a", "b,c"]]) // unclosed quote keeps the remainder
-    #expect(CSV.parse("a\"b,c") == [["a\"b", "c"]]) // quote in the middle of a field is literal
-    #expect(CSV.parse(",,,") == [["", "", "", ""]]) // only separators
-    #expect(CSV.parse("a,b\nc") == [["a", "b"], ["c"]]) // rows of uneven length
-    #expect(CSV.parse("a\r\nb\rc\nd") == [["a"], ["b"], ["c"], ["d"]]) // Windows, old Mac, Unix
-    #expect(CSV.parse("a\u{0}b,c\u{0}") == [["a\u{0}b", "c\u{0}"]]) // null bytes
+@Test func csvSurvivesNamedOddShapes() throws {
+    #expect(throws: CSV.Error.cutOff) { try CSV.parse("a,\"b,c") } // unclosed quote at the end is cut off
+    #expect(try CSV.parse("a\"b,c") == [["a\"b", "c"]]) // quote in the middle of a field is literal
+    #expect(try CSV.parse(",,,") == [["", "", "", ""]]) // only separators
+    #expect(try CSV.parse("a,b\nc") == [["a", "b"], ["c"]]) // rows of uneven length
+    #expect(try CSV.parse("a\r\nb\rc\nd") == [["a"], ["b"], ["c"], ["d"]]) // Windows, old Mac, Unix
+    #expect(try CSV.parse("a\u{0}b,c\u{0}") == [["a\u{0}b", "c\u{0}"]]) // null bytes
     let cell = String(repeating: "x,y\"z\n🧑🏽‍💻\r", count: 15_000) // over 100,000 characters in one cell
-    #expect(CSV.parse("\"" + cell.replacingOccurrences(of: "\"", with: "\"\"") + "\"") == [[cell]])
+    #expect(try CSV.parse("\"" + cell.replacingOccurrences(of: "\"", with: "\"\"") + "\"") == [[cell]])
 }
 
 @Test func linkedInReadSurvivesEncodingsAndOddColumns() throws {

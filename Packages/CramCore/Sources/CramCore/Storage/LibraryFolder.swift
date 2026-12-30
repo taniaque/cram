@@ -59,6 +59,13 @@ public struct LibraryFolder: Sendable {
         try write(group, to: groupURL(group.id))
     }
 
+    /// One batch shares the folder preparation and the metadata read; every record is still written atomically.
+    public func save(_ changes: Library.Changes) throws {
+        try prepare()
+        for person in changes.people { try write(person, to: personURL(person.id)) }
+        for group in changes.groups { try write(group, to: groupURL(group.id)) }
+    }
+
     public struct LoadResult: Sendable {
         public var people: [Person]
         public var groups: [PersonGroup]

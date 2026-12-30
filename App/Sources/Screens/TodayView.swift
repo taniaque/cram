@@ -18,13 +18,8 @@ struct TodayView: View {
     private var day: DayPlan { model.day }
 
     var body: some View {
-        if let id = model.pageInToday, let person = model.library.person(id) {
+        if let person = model.todayPage {
             PersonPageView(person: person, focus: $focus, onBack: { model.pageInToday = nil })
-                .onAppear { focus = .person }
-                .onKeyPress(.escape) {
-                    model.pageInToday = nil
-                    return .handled
-                }
         } else {
             screen
         }
@@ -63,12 +58,12 @@ struct TodayView: View {
             }
             .onKeyPress(keys: [.return, .rightArrow], phases: .down, action: openSelection)
             .onKeyPress(.leftArrow) {
-                guard focus == .list else { return .ignored }
+                guard hasKeyboard else { return .ignored }
                 focus = .sidebar
                 return .handled
             }
             .onKeyPress(.escape) {
-                guard focus == .list, model.openInToday != nil else { return .ignored }
+                guard hasKeyboard, model.openInToday != nil else { return .ignored }
                 fold()
                 return .handled
             }
@@ -79,10 +74,9 @@ struct TodayView: View {
                 // The open line can leave while the cursor stands in its note.
                 guard id == nil, window.noteFocused else { return }
                 window.noteFocused = false
-                focus = .list
+                window.focusRequest = .list
             }
             .onAppear {
-                if focus != .sidebar { focus = .list }
                 if let lastLine { proxy.scrollTo(lastLine, anchor: .center) }
                 lastLine = nil
             }
@@ -95,9 +89,11 @@ struct TodayView: View {
 
     // MARK: What the keyboard and the lines do
 
+    private var hasKeyboard: Bool { focus == .list && !Keyboard.isWriting }
+
     private func move(by step: Int) {
         let ids = shownWaiting.map(\.id)
-        guard focus == .list, !ids.isEmpty else { return }
+        guard hasKeyboard, !ids.isEmpty else { return }
         if let current = model.selection.flatMap({ ids.firstIndex(of: $0) }) {
             model.selection = ids[max(0, min(ids.count - 1, current + step))]
         } else if let place = model.placeInToday {
@@ -108,7 +104,7 @@ struct TodayView: View {
     }
 
     private func openSelection(_ press: KeyPress) -> KeyPress.Result {
-        guard focus == .list, let id = model.selection else { return .ignored }
+        guard hasKeyboard, let id = model.selection else { return .ignored }
         if press.modifiers.contains(.command) { openPage(id, from: waitingLine(id)) } else { unfold(id) }
         return .handled
     }
@@ -191,7 +187,7 @@ struct TodayView: View {
                     WaitingLine(waiting: waiting, last: waiting.id == shownWaiting.last?.id,
                                 toggle: { model.openInToday == waiting.id ? close() : unfold(waiting.id) },
                                 openPage: { openPage(waiting.id, from: waitingLine(waiting.id)) },
-                                onLeaveNote: { focus = .list })
+                                onLeaveNote: { window.focusRequest = .list })
                         .id(waitingLine(waiting.id))
                 }
                 showAll(day.waiting.count, over: 7, $allWaiting)
@@ -245,7 +241,7 @@ struct TodayView: View {
                                     .foregroundStyle(Palette.ink)
                                 Text(hello.when).font(.small).foregroundStyle(Palette.secondary)
                                 if !hello.text.isEmpty {
-                                    Text("“\(hello.text)”").font(.bodyText).foregroundStyle(Palette.ink)
+                                    Text(hello.isNew ? hello.text : "“\(hello.text)”").font(.bodyText).foregroundStyle(Palette.ink)
                                         .multilineTextAlignment(.leading).lineLimit(4)
                                 }
                             }

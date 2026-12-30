@@ -153,6 +153,17 @@ private func person(
     #expect(reminder.body == "Ana Zulu, Ben Zulu, Cleo Zulu, Dov Zulu, Esme Zulu and 2 more")
 }
 
+@Test func latePeopleAreSeparatedFromAShortenedListOfNames() {
+    var people: [Person] = []
+    for name in ["Ana", "Ben", "Cleo", "Dov", "Esme", "Fynn", "Gita"] {
+        people.append(person("\(name) Zulu", followUp: day("2027-01-13")))
+    }
+    people.append(person("Late Lina", followUp: day("2027-01-10")))
+    people.append(person("Late Omar", followUp: day("2027-01-11")))
+    let reminder = ReminderPlanner.plan(people, today: day("2027-01-12"), currentHour: 8)[0]
+    #expect(reminder.body == "Ana Zulu, Ben Zulu, Cleo Zulu, Dov Zulu, Esme Zulu and 2 more. 2 others are late.")
+}
+
 @Test func latePeopleAreMentionedOnTheEarliestReminderOnly() {
     let people = [
         person("Late Lina", followUp: day("2027-01-10")),

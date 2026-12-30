@@ -179,6 +179,21 @@ private func entry(_ text: String, day: CalendarDay = day, created: Date = creat
     #expect(NoteSearch.find("tobias", in: [amina, tobias], excluding: [tobias.id]).isEmpty)
 }
 
+@Test func noteSearchFindsAMemberWhoseContactWasDeleted() throws {
+    let deletedID = try #require(UUID(uuidString: "AAAAAAAA-0000-0000-0000-000000000009"))
+    let deleted = Person(id: deletedID, name: "", deleted: created)
+    let amina = Person(
+        name: "Amina",
+        family: [FamilyMember(
+            relation: .child, personID: deletedID, name: "Leo", note: "Loves trains"
+        )]
+    )
+    let byName = NoteSearch.find("leo", in: [amina, deleted])
+    #expect(byName.map(\.person.name) == ["Amina"])
+    #expect(byName.first?.snippet.text == "Leo, Loves trains")
+    #expect(NoteSearch.find("trains", in: [amina, deleted]).map(\.person.name) == ["Amina"])
+}
+
 @Test func noteSearchPerformance() {
     let people = (0..<500).map { personIndex in
         Person(

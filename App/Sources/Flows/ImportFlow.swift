@@ -21,6 +21,7 @@ struct ImportFlow: View {
     @State private var result = ""
     @State private var showingLeaveConfirmation = false
     @State private var summary: ImportSummary?
+    @State private var unnamedCards = 0
     @State private var filledDetails: [Int: String] = [:]
     @State private var hasReviewChanges = false
     @FocusState private var searchFocused: Bool
@@ -36,7 +37,9 @@ struct ImportFlow: View {
 
     private enum Step: Equatable { case choose, review, done }
     enum Source: Equatable { case contacts, linkedIn }
-    private enum Problem: Equatable { case contactsDenied, contactsRestricted, contactsUnreadable, notLinkedIn, emptyFile, unreadable }
+    private enum Problem: Equatable {
+        case contactsDenied, contactsRestricted, contactsUnreadable, notLinkedIn, emptyFile, cutOff, unreadable
+    }
 
     init() {
         _step = State(initialValue: .choose)
@@ -276,7 +279,7 @@ struct ImportFlow: View {
                 if let plan {
                     ImportReview(
                         plan: plan, existing: existing, decisions: decisionsBinding, source: source,
-                        search: search, filledDetails: filledDetails
+                        search: search, filledDetails: filledDetails, unnamedCards: unnamedCards
                     )
                         .padding(24)
                 }
@@ -337,6 +340,10 @@ struct ImportFlow: View {
             guard let id, let person = peopleByID[id] else { continue }
             var decision = decisions[item.id] ?? .skip
             if decisions[item.id] == nil, case .same = item.outcome { decision = .merge(person.id) }
+            if case .skip = decision {
+                details[item.id] = filledDetails(person: person, merged: person)
+                continue
+            }
             let rowPlan = ImportPlan(candidates: [item.candidate], existing: [person])
             let merged = rowPlan.apply([0: decision], existing: [person], now: now).first ?? person
             details[item.id] = filledDetails(person: person, merged: merged)
@@ -346,17 +353,24 @@ struct ImportFlow: View {
 
     private func filledDetails(person: Person, merged: Person) -> String {
         var filled: [String] = []
+        var changed: [String] = []
         if person.name != merged.name { filled.append("name") }
         if person.role != merged.role { filled.append("role") }
         if person.organisation != merged.organisation { filled.append("organisation") }
         if person.linkedIn != merged.linkedIn { filled.append("LinkedIn") }
         if person.birthday != merged.birthday { filled.append("birthday") }
-        if person.photo != merged.photo { filled.append("photo") }
+        if person.photo != nil, merged.photo != person.photo { changed.append("the photo") }
+        else if person.photo != merged.photo { filled.append("photo") }
         if person.emails != merged.emails { filled.append("email address") }
         if person.phones != merged.phones { filled.append("phone number") }
-        guard !filled.isEmpty else { return "Already up to date" }
-        if filled.count == 1 { return "Will fill in \(filled[0])" }
-        return "Will fill in \(filled.dropLast().joined(separator: ", ")) and \(filled.last ?? "")"
+        guard !filled.isEmpty || !changed.isEmpty else { return "Already up to date" }
+        if filled.isEmpty { return "Will change \(changed.joined(separator: " and "))" }
+        if changed.isEmpty {
+            if filled.count == 1 { return "Will fill in \(filled[0])" }
+            return "Will fill in \(filled.dropLast().joined(separator: ", ")) and \(filled.last ?? "")"
+        }
+        let joined = filled + changed
+        return "Will fill in \(joined.dropLast().joined(separator: ", ")) and change \(joined.last ?? "")"
     }
 
     private func chooseGroup(_ id: PersonGroup.ID?) {
@@ -396,9 +410,9 @@ struct ImportFlow: View {
     private func importContacts(_ id: UUID) async {
         defer { finishReading(id) }
         do {
-            let candidates = try await ContactsService().importCandidates()
+            let imported = try await ContactsService().importCandidates()
             guard readID == id else { return }
-            await finishReading(candidates, source: .contacts, id: id)
+            await finishReading(imported.candidates, source: .contacts, id: id, unnamedCards: imported.unnamedCards)
         } catch ContactsService.ContactsError.denied {
             if readID == id { problem = .contactsDenied }
         } catch ContactsService.ContactsError.restricted {
@@ -442,6 +456,8 @@ struct ImportFlow: View {
                 await finishReading(candidates, source: .linkedIn, id: id)
             } catch LinkedInExport.Problem.empty {
                 if readID == id { problem = .emptyFile }
+            } catch LinkedInExport.Problem.cutOff {
+                if readID == id { problem = .cutOff }
             } catch LinkedInExport.Problem.notText, LinkedInExport.Problem.noHeader {
                 if readID == id { problem = .notLinkedIn }
             } catch {
@@ -451,7 +467,7 @@ struct ImportFlow: View {
     }
 
     private func finishReading(
-        _ candidates: [ImportCandidate], source: Source, id: UUID
+        _ candidates: [ImportCandidate], source: Source, id: UUID, unnamedCards: Int = 0
     ) async {
         // Match against the library as it is when the file has been read.
         let people = model.library.people
@@ -467,6 +483,7 @@ struct ImportFlow: View {
             return false
         }.map { ($0.id, ImportPlan.Decision.skip) }) : [:]
         search = ""
+        self.unnamedCards = unnamedCards
         hasReviewChanges = false
         step = .review
         refreshSummary()
@@ -494,6 +511,8 @@ struct ImportFlow: View {
             "This is not a LinkedIn Connections file. On LinkedIn, choose Settings › Data privacy › Get a copy of your data › Connections."
         case .emptyFile:
             "This file has no people in it. Choose a Connections file with at least one person."
+        case .cutOff:
+            "This file is cut off at the end. Download it from LinkedIn again."
         case .unreadable:
             "Cram could not read this file. Try choosing it again."
         }
@@ -522,6 +541,7 @@ private struct ImportReview: View {
     let source: ImportFlow.Source
     let search: String
     let filledDetails: [Int: String]
+    let unnamedCards: Int
 
     var body: some View {
         let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -568,6 +588,13 @@ private struct ImportReview: View {
                 Text(query.isEmpty ? "There is nobody in this file." : "No one matches “\(query)”.")
                     .font(.bodyText).foregroundStyle(Palette.secondary)
             }
+            if source == .contacts, unnamedCards > 0 {
+                Text(unnamedCards == 1
+                     ? "1 card without a person's name was left out."
+                     : "\(unnamedCards) cards without a person's name were left out.")
+                    .font(.small)
+                    .foregroundStyle(Palette.secondary)
+            }
         }
     }
 
@@ -584,16 +611,25 @@ private struct ImportReview: View {
 
     private func newRow(_ item: ImportPlan.Item) -> some View {
         let chosen = isChosen(item.id)
-        return HStack(spacing: 10) {
-            candidateName(item.candidate)
-            Spacer()
-            Toggle("Add \(item.candidate.name)", isOn: Binding {
-                chosen
-            } set: { decisions[item.id] = $0 ? .add : .skip })
-                .toggleStyle(.checkbox)
-                .labelsHidden()
+        return VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 10) {
+                candidateName(item.candidate)
+                Spacer()
+                Toggle("Add \(item.candidate.name)", isOn: Binding {
+                    chosen
+                } set: { decisions[item.id] = $0 ? .add : .skip })
+                    .toggleStyle(.checkbox)
+                    .labelsHidden()
+            }
+            if item.entries > 1 { joinedLine(item.entries) }
         }
         .padding(.vertical, 5)
+    }
+
+    private func joinedLine(_ count: Int) -> some View {
+        Text("\(count) entries joined")
+            .font(.small)
+            .foregroundStyle(Palette.secondary)
     }
 
     private func perhapsRow(_ item: ImportPlan.Item, peopleByID: [Person.ID: Person]) -> some View {
@@ -620,6 +656,7 @@ private struct ImportReview: View {
                     decisions[item.id] = .merge(person.id, useFileDetails: !usesFile(item.id))
                 }
             }
+            if item.entries > 1 { joinedLine(item.entries) }
         }
         .padding(.vertical, 10)
         .overlay(alignment: .top) { Divider() }
@@ -652,18 +689,45 @@ private struct ImportReview: View {
     }
 
     private func alreadyRow(_ item: ImportPlan.Item, peopleByID: [Person.ID: Person]) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(item.candidate.name).font(.bodyStrong)
-            if let person = existingID(item).flatMap({ peopleByID[$0] }), detailsDiffer(item.candidate, person) {
-                detailsConflict(item.candidate, person: person, usesFile: usesFile(item.id)) {
-                    decisions[item.id] = .merge(person.id, useFileDetails: !usesFile(item.id))
+        let person = existingID(item).flatMap { peopleByID[$0] }
+        let addedAsNew = decisions[item.id] == .add
+        return HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(item.candidate.name).font(.bodyStrong)
+                if item.entries > 1 { joinedLine(item.entries) }
+                if let person,
+                   item.candidate.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                       != person.name.trimmingCharacters(in: .whitespacesAndNewlines) {
+                    Text("In Cram as \(person.name)")
+                        .font(.small)
+                        .foregroundStyle(Palette.secondary)
                 }
-            } else {
-                Text(filledDetails[item.id] ?? "No longer in Cram")
-                    .font(.small)
-                    .foregroundStyle(Palette.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                if addedAsNew {
+                    Text("Will be added as someone new")
+                        .font(.small)
+                        .foregroundStyle(Palette.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if let person, detailsDiffer(item.candidate, person) {
+                    detailsConflict(item.candidate, person: person, usesFile: usesFile(item.id)) {
+                        decisions[item.id] = .merge(person.id, useFileDetails: !usesFile(item.id))
+                    }
+                } else {
+                    Text(filledDetails[item.id] ?? "No longer in Cram")
+                        .font(.small)
+                        .foregroundStyle(Palette.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
+            Spacer()
+            Button {
+                decisions[item.id] = addedAsNew ? nil : .add
+            } label: {
+                Text(addedAsNew ? "Same person" : "Not the same person")
+            }
+            .buttonStyle(.plain)
+            .font(.small)
+            .foregroundStyle(Palette.action)
+            .accessibilityLabel("\(addedAsNew ? "Same person" : "Not the same person"), \(person?.name ?? item.candidate.name)")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 5)
@@ -675,24 +739,60 @@ private struct ImportReview: View {
     }
 
     private func detailsDiffer(_ candidate: ImportCandidate, _ person: Person) -> Bool {
-        let role = candidate.role.trimmingCharacters(in: .whitespacesAndNewlines)
-        let organisation = candidate.organisation.trimmingCharacters(in: .whitespacesAndNewlines)
-        return (!role.isEmpty && role != person.role.trimmingCharacters(in: .whitespacesAndNewlines))
-            || (!organisation.isEmpty && organisation != person.organisation.trimmingCharacters(in: .whitespacesAndNewlines))
+        !ImportPlan.differences(candidate, person).isEmpty
     }
 
-    private func detailsText(role: String, organisation: String) -> String {
-        let role = role.trimmingCharacters(in: .whitespacesAndNewlines)
-        let organisation = organisation.trimmingCharacters(in: .whitespacesAndNewlines)
-        return [role.isEmpty ? "No role" : role, organisation.isEmpty ? "No organisation" : organisation]
-            .joined(separator: ", ")
+    /// The differing fields as one side writes them: "Director, OldCo, 3 May 1985".
+    private func written(
+        _ differences: [ImportPlan.Difference], role: String, organisation: String, linkedIn: String, birthday: Birthday?
+    ) -> String {
+        differences.map { difference in
+            switch difference {
+            case .role: role.trimmingCharacters(in: .whitespacesAndNewlines)
+            case .organisation: organisation.trimmingCharacters(in: .whitespacesAndNewlines)
+            case .linkedIn: linkedInText(linkedIn.trimmingCharacters(in: .whitespacesAndNewlines))
+            case .birthday: birthday.map(birthdayText) ?? ""
+            }
+        }.joined(separator: ", ")
+    }
+
+    /// A LinkedIn address without its scheme and www.
+    private func linkedInText(_ profile: String) -> String {
+        var value = profile
+        if let scheme = value.range(of: "://") { value = String(value[scheme.upperBound...]) }
+        if value.hasPrefix("//") { value.removeFirst(2) }
+        while value.hasPrefix("www.") { value.removeFirst(4) }
+        return value
+    }
+
+    /// "3 May 1985", or "3 May" without a year.
+    private func birthdayText(_ birthday: Birthday) -> String {
+        let day = CalendarDay(year: birthday.year ?? 2000, month: birthday.month, day: birthday.day)
+        let utc = TimeZone(identifier: "UTC")!
+        let formatter = DateFormatter()
+        formatter.locale = DueText.english
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = utc
+        formatter.calendar = calendar
+        formatter.timeZone = utc
+        formatter.setLocalizedDateFormatFromTemplate(birthday.year == nil ? "d MMMM" : "d MMMM yyyy")
+        return formatter.string(from: day?.date(hour: 0, in: utc) ?? Date(timeIntervalSince1970: 0))
     }
 
     private func detailsConflict(
         _ candidate: ImportCandidate, person: Person, usesFile: Bool, action: @escaping () -> Void
     ) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Already here as \(detailsText(role: person.role, organisation: person.organisation)). The file says \(detailsText(role: candidate.role, organisation: candidate.organisation)).")
+        let differences = ImportPlan.differences(candidate, person)
+        let inCram = written(differences, role: person.role, organisation: person.organisation,
+                             linkedIn: person.linkedIn, birthday: person.birthday)
+        let inFile = written(differences, role: candidate.role, organisation: candidate.organisation,
+                             linkedIn: candidate.linkedIn, birthday: candidate.birthday)
+        return VStack(alignment: .leading, spacing: 6) {
+            Text("In Cram: \(inCram).")
+                .font(.small)
+                .foregroundStyle(Palette.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Text("In the file: \(inFile).")
                 .font(.small)
                 .foregroundStyle(Palette.secondary)
                 .fixedSize(horizontal: false, vertical: true)

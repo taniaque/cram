@@ -28,7 +28,7 @@ private func csvPeopleFixture() -> ([Person], [PersonGroup]) {
 @Test func peopleExportHasHeaderBomAndCrlf() {
     let (people, groups) = csvPeopleFixture()
     let csv = CSVExport.people(people, groups: groups)
-    #expect(csv.hasPrefix(bom + "Name,Role,Organisation,Emails,Phones,LinkedIn,Birthday,Group,Tags,Follow up,Rhythm,Cares about,You promised,Family,Last contact\r\n"))
+    #expect(csv.hasPrefix(bom + "Name,Role,Organisation,Emails,Phones,LinkedIn,Birthday,Group,Tags,Follow up,Rhythm,Cares about,You promised,Family,Met through,Last contact\r\n"))
     #expect(csv.hasSuffix("\r\n"))
     let withoutCrlf = csv.replacingOccurrences(of: "\r\n", with: "")
     #expect(!withoutCrlf.contains("\n") && !withoutCrlf.contains("\r"))
@@ -47,7 +47,7 @@ private func csvPeopleFixture() -> ([Person], [PersonGroup]) {
     #expect(lines[1].contains("energy; board"))
     #expect(lines[1].contains(",2027-01-13,"))
     #expect(lines[1].hasSuffix(",2026-12-06"))
-    #expect(lines[2] == "Jonas Lindqvist" + String(repeating: ",", count: 14))
+    #expect(lines[2] == "Jonas Lindqvist" + String(repeating: ",", count: 15))
 }
 
 @Test func fieldsWithCommasOrQuotesAreQuotedPerRfc4180() {
@@ -90,10 +90,10 @@ private func csvPeopleFixture() -> ([Person], [PersonGroup]) {
         created: Date(timeIntervalSince1970: 1), deleted: Date(timeIntervalSince1970: 1_790_000_000))
     let csv = CSVExport.history([mei, jonas, deleted])
     let lines = csv.dropFirst(bom.count).components(separatedBy: "\r\n").dropLast()
-    #expect(lines[0] == "Date,Name,Organisation,Type,Note")
-    #expect(lines[1] == "2027-01-02,Mei Chen,Paper Mill,Email,Email")
-    #expect(lines[2] == "2026-12-06,Jonas Lindqvist,,Call,Call.")
-    #expect(lines[3] == "2026-11-29,Mei Chen,Paper Mill,Meal,Lunch")
+    #expect(lines[0] == "Date,Name,Organisation,Type,Note,Introduced to")
+    #expect(lines[1] == "2027-01-02,Mei Chen,Paper Mill,Email,Email,")
+    #expect(lines[2] == "2026-12-06,Jonas Lindqvist,,Call,Call.,")
+    #expect(lines[3] == "2026-11-29,Mei Chen,Paper Mill,Meal,Lunch,")
     #expect(lines.count == 4)
 }
 
@@ -127,7 +127,7 @@ private func csvPeopleFixture() -> ([Person], [PersonGroup]) {
                         created: Date(timeIntervalSince1970: Double(index)))
         }, created: Date(timeIntervalSince1970: 1))
     let lines = CSVExport.history([person]).dropFirst(bom.count).components(separatedBy: "\r\n").dropLast()
-    #expect(lines[1] == "2027-01-17,Amina Okello,,Note,note")
+    #expect(lines[1] == "2027-01-17,Amina Okello,,Note,note,")
     let types = lines.dropFirst().map { $0.components(separatedBy: ",")[3] }
     #expect(types == ["Note", "Meeting", "Email", "Meal", "Call"])
 }
@@ -143,8 +143,8 @@ private func csvPeopleFixture() -> ([Person], [PersonGroup]) {
 }
 
 @Test func csvHandlesEmptyAndOddInput() {
-    #expect(CSVExport.people([], groups: []) == bom + "Name,Role,Organisation,Emails,Phones,LinkedIn,Birthday,Group,Tags,Follow up,Rhythm,Cares about,You promised,Family,Last contact\r\n")
-    #expect(CSVExport.history([]) == bom + "Date,Name,Organisation,Type,Note\r\n")
+    #expect(CSVExport.people([], groups: []) == bom + "Name,Role,Organisation,Emails,Phones,LinkedIn,Birthday,Group,Tags,Follow up,Rhythm,Cares about,You promised,Family,Met through,Last contact\r\n")
+    #expect(CSVExport.history([]) == bom + "Date,Name,Organisation,Type,Note,Introduced to\r\n")
     let emoji = Person(name: "🙂🙃", caresAbout: String(repeating: "و", count: 1000), created: Date(timeIntervalSince1970: 1))
     let csv = CSVExport.people([emoji], groups: [])
     #expect(csv.contains("🙂🙃"))

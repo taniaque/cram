@@ -85,7 +85,7 @@ struct BirthdayWords: View {
             Image(systemName: "gift.fill").font(.system(size: 13)).accessibilityHidden(true)
             Text(words).font(.bodyStrong)
         }
-        .foregroundStyle(Palette.rose)
+        .foregroundStyle(Palette.roseText)
     }
 }
 

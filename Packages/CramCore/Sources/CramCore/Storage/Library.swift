@@ -147,18 +147,40 @@ public struct Library: Sendable, Equatable {
 
     public mutating func log(
         _ text: String, for id: Person.ID, today: CalendarDay,
-        followUp: CalendarDay?, kind: InteractionKind, now: Date, kindIsChosen: Bool = false
+        followUp: CalendarDay?, kind: InteractionKind, now: Date, kindIsChosen: Bool = false,
+        introduced: [Person.ID] = []
     ) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, var person = peopleByID[id], person.deleted == nil else { return }
-        person.record(Interaction(
-            day: today, text: text, kind: kind, kindIsChosen: kindIsChosen, created: now
-        ))
-        let next = followUp ?? Self.nextFollowUp(today: today, person: person)
-        person.followUp = next
-        person.modified = max(person.modified, now)
-        peopleByID[id] = person
-        changedPeople.insert(id)
+        var others: [Person] = []
+        for other in introduced.compactMap({ self.person($0) }) where other.id != id && !others.contains(where: { $0.id == other.id }) {
+            others.append(other)
+        }
+        // One introduction is one entry: the same id in each history. The page where it was written
+        // links to everybody, each of the others only to that page.
+        var entry = Interaction(
+            day: today, text: text, kind: kind, kindIsChosen: kindIsChosen, created: now,
+            introduced: others.map { PersonLink(personID: $0.id, name: $0.name) }
+        )
+        person.record(entry)
+        person.followUp = followUp ?? Self.nextFollowUp(person, today: today)
+        put(person, now: now)
+        entry.introduced = [PersonLink(personID: id, name: person.name)]
+        for var other in others {
+            other.record(entry)
+            // A date in the note is meant for the person of the page.
+            other.followUp = Self.nextFollowUp(other, today: today)
+            put(other, now: now)
+        }
+    }
+
+    /// What a note without a date in it leaves as the follow-up: a future one stays, a due or
+    /// late one comes round again by the rhythm or a month ahead, and a rhythm starts one
+    /// where there is none.
+    private static func nextFollowUp(_ person: Person, today: CalendarDay) -> CalendarDay? {
+        if let current = person.followUp, current > today { return current }
+        if let rhythm = person.rhythm { return rhythm.next(after: today) }
+        return person.followUp == nil ? nil : today.adding(months: 1)
     }
 
     public mutating func setFollowUp(_ day: CalendarDay?, for id: Person.ID, now: Date) {
@@ -183,6 +205,23 @@ public struct Library: Sendable, Equatable {
         person.modified = max(person.modified, now)
         peopleByID[id] = person
         changedPeople.insert(id)
+    }
+
+    /// Every entry that introduces these two to each other, newest first.
+    public func introductions(between first: Person.ID, and second: Person.ID) -> [Interaction] {
+        person(first)?.history.filter { $0.introduced.contains { $0.personID == second } } ?? []
+    }
+
+    /// Everyone living whose `metThrough` points to that person, sorted by name.
+    public func metThrough(_ id: Person.ID) -> [Person] {
+        people.filter { $0.metThrough?.personID == id }
+            .sorted { Text.compare($0.name, $1.name) == .orderedAscending }
+    }
+
+    /// The name a link shows: the living person's name when the id is known, else the stored one.
+    public func name(of link: PersonLink) -> String {
+        guard let personID = link.personID else { return link.name }
+        return person(personID)?.name ?? link.name
     }
 
     /// Makes this library look like `target`, for undo and redo. Whatever `target` does not know is
@@ -219,15 +258,11 @@ public struct Library: Sendable, Equatable {
         }
     }
 
-    /// What a note without a date in it leaves as the follow-up: a future one stays, a due or
-    /// late one comes round again by the rhythm or a month ahead, and a rhythm starts one
-    /// where there is none.
-    private static func nextFollowUp(today: CalendarDay, person: Person) -> CalendarDay? {
-        if let current = person.followUp {
-            guard current <= today else { return current }
-            return person.rhythm.map { $0.next(after: today) } ?? today.adding(months: 1)
-        }
-        return person.rhythm.map { $0.next(after: today) }
+    /// The living people whose history holds an entry with this id.
+    func peopleWithInteraction(_ interaction: Interaction.ID) -> [Person.ID] {
+        peopleByID.values.filter {
+            $0.deleted == nil && $0.history.contains { $0.id == interaction }
+        }.map(\.id)
     }
 
     /// What stays of a deleted record is only its id, its dates and the deletion mark, so no

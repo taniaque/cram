@@ -6,7 +6,7 @@ Cram keeps your people, notes and follow-ups on your Mac. All names here are mad
 Cram needs macOS 14 or later. It runs on Apple silicon and Intel Macs.
 1. Sign in to GitHub; downloading artifacts needs a login. Open the Cram project's **Actions** tab.
 2. Open the newest successful **Build and test** run.
-3. Under **Artifacts**, download the Cram artifact from a successful **Mac app** job. It holds `Cram-macos-26.zip` or `Cram-macos-26-intel.zip`. Either works on both kinds of Mac. GitHub downloads a zip.
+3. Under **Artifacts**, download the Cram artifact from a successful **Mac app** job. It holds a zip whose name starts with `Cram-macos`. Each of them works on both kinds of Mac. GitHub downloads a zip.
 4. Unpack the download, then unpack the Cram zip inside it. Drag `Cram.app` to **Applications**.
 5. Open Cram. The first time, macOS may say: “Apple could not verify ‘Cram’ is free of malware that may harm your Mac or compromise your privacy.” This is expected; the build has no signature from a paid Apple developer account.
 6. Open **System Settings > Privacy & Security**. Find the message about Cram. Click **Open Anyway**, then confirm.
@@ -25,9 +25,10 @@ If Cram is empty, click **Import** on Today. Otherwise choose **File > Import…
 3. Review the people. Click the blue button at the bottom right.
 
 ### When someone is in both
-- **Already here** is a clear match. Cram fills blank details and adds new email addresses and phone numbers. A Contacts photo can replace the old one. Your notes, history, follow-ups, groups, tags, promises and family stay. Role and organisation change only if you click **Use the file**.
+- **Already here** is a clear match. Cram fills blank details and adds new email addresses and phone numbers. A Contacts photo can replace the old one. Your notes, history, follow-ups, groups, tags, promises and family stay. Where the role, organisation, LinkedIn address or birthday differ, Cram shows both and keeps yours unless you click **Use the file**. If Cram took someone for the wrong person, click **Not the same person** to add them as someone new.
 - **Perhaps someone you know** is uncertain. Choose **Yes, combine** or **No, add as new**. Cram leaves that person out until you answer.
 - New LinkedIn people start ticked. Check the list before continuing.
+- **2 entries joined** under a name means that the file held that person more than once.
 
 ### Notifications
 1. Open **Cram > Settings…**. Under **Reminders**, turn on **Reminders for follow-ups and birthdays**. Choose an hour beside **Remind me at**. A first install uses 09:00.
@@ -40,7 +41,7 @@ Cram still shows every follow-up in the app when notifications are off.
 - **Talk to** lists follow-ups due today or late. It also lists someone with a birthday today until you log something with them. The first seven show; **Show all** lists the rest.
 - Click a line to unfold its follow-up buttons and note box. **Open full profile** opens the whole page.
 - The seven-day strip shows who is coming. Drag a person's circle onto a day to set that follow-up.
-- When three or fewer people are waiting, **Worth a hello** suggests up to three people whose last History entry was long ago. **Others** shows more.
+- When three or fewer people are waiting, **Worth a hello** suggests three people, each with a reason: something you wrote about them around this date in an earlier year, a silence of more than three months, or somebody you have not written about yet. People you just imported are suggested after a week. **Others** shows more.
 - **Birthdays** lists birthdays from tomorrow to 14 days ahead, including family birthdays.
 - **In touch today** lists people whose newest History entry is dated today.
 
@@ -64,6 +65,11 @@ These examples use Wednesday 30 December 2026 as today.
 | `in a fortnight` | 13 January 2027, when this ends the note |
 
 Saving sets that follow-up. The date must be after today. Without a year, Cram chooses the next occurrence. Without a cue, only a relative date at the end works, as in `Coffee tomorrow`. After a cue, Cram ignores ambiguous `03/04/2027`; use a month name or `2027-03-14`.
+
+### Introductions
+Write `Introduced her to Rafael over coffee` on Amina's page. Cram finds Rafael, shows **Also on Rafael Costa’s page** and keeps the one note in both histories. If a name fits several people, Cram asks which one. Click **Ignore** to keep the note off the other page.
+Under the note in History, **Introduced to** names the others; click a name to open that page. Correcting the note corrects it on every page. **Delete entry from every page** removes it from all of them.
+For the other direction, use **Before you meet > Met through**: who introduced you to this person. Type a name and choose a suggestion, or keep the name as text when they are not in Cram. Their own page then shows **Introduced you to**.
 
 ### Types in notes
 | Example note | Type |
@@ -91,7 +97,7 @@ In the person editor's **Tags** field, type a tag and press Return or a comma. T
 Open a page from a list, or choose **Open full profile** on Today. It shows:
 - Photo or initials, name, role and organisation. Up to two email addresses and phone numbers appear, with LinkedIn when present. **Edit** changes these details.
 - The next follow-up and a box for a new note.
-- **Before you meet**: **Last time**, **Cares about**, **You promised**, **Birthday** when known, and **Family**. Click the words beside **Cares about** or **You promised** to edit them.
+- **Before you meet**: **Last time**, **Cares about**, **You promised**, **Birthday** when known, **Family** and **Met through**. Click the words beside **Cares about** or **You promised** to edit them.
 - **History**: every note, newest first. Click a note to edit it. Click its date to choose today or an earlier day. Click its icon to change the type. Right-click for **Edit entry** or **Delete entry**.
 
 When shown as links, email, phone and LinkedIn open the relevant app or website.
@@ -114,6 +120,7 @@ When shown as links, email, phone and LinkedIn open the relevant app or website.
 | Return or Right arrow in the Today list | Unfold the line; add Command for the full profile |
 | Home or End in the list | First or last person |
 | Page Up or Page Down in the list | Move one page |
+| Arrows, Page Up, Page Down, Home or End on a profile opened from Today | Scroll the profile |
 | Escape in a search | Clear the search |
 | Escape with the Today list focused | Fold the open line |
 | Escape on a profile opened from Today | Go back to Today |
@@ -157,7 +164,8 @@ Cram groups people into one follow-up notification for a day, and one birthday n
 ### The import missed someone
 - For Contacts, import again and tick the person under **New**. They start unticked. If Contacts was refused, allow Cram in **System Settings > Privacy & Security > Contacts**.
 - Under **Perhaps someone you know**, choose **Yes, combine** or **No, add as new**. Unanswered people are left out.
-- Search **Everyone**. Cram may have updated the person under **Already here** instead of adding a copy. For LinkedIn, use a Connections CSV with **First Name** and **Last Name** columns. A row with no name is left out.
+- Search **Everyone**. Cram may have updated the person under **Already here** instead of adding a copy. For LinkedIn, use a Connections CSV with **First Name** and **Last Name** columns. A row with no name is left out. For Contacts, Cram says below the list how many cards without a person's name it left out.
+- “This file is cut off at the end” means that the download stopped early. Download it from LinkedIn again.
 
 ### Undo
 Click **Undo** in the message at the bottom of the window soon after a change. You can also choose **Edit > Undo**. Cram keeps up to 50 steps while it stays open. One Undo reverses a whole import or spread of late people. Quitting clears the undo history.

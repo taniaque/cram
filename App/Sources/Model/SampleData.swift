@@ -18,7 +18,7 @@ enum SampleData {
             name: "Friends", colour: .coral, order: 2, modified: date(daysAgo: 210)
         )
         let sofieMaas = UUID(uuidString: "00000000-0000-0000-0000-000000000015")!
-        let people = [
+        var people = [
             person(
                 "00000000-0000-0000-0000-000000000011", "Amina Okello",
                 role: "Investment director", organisation: "Baobab Growth Fund",
@@ -49,7 +49,6 @@ enum SampleData {
                 history: [
                     (18, "Coffee. Compared notes on the founders we both met at the summit.", .meal),
                     (73, "Call. He is refining the investment committee paper.", .call),
-                    (155, "Introduced Amina and agreed to stay in touch about East Africa.", .email),
                 ]
             ),
             person(
@@ -126,7 +125,14 @@ enum SampleData {
                 ]
             ),
         ]
-        return Library(people: people, groups: [funders, partners, friends])
+        people[0].metThrough = PersonLink(personID: people[1].id, name: people[1].name)
+        var library = Library(people: people, groups: [funders, partners, friends])
+        // One entry that stands on both pages, Jonas's and Mei's.
+        library.log(
+            note: "Introduced Jonas to Mei Tanaka, who looks for buyers in the Nordics.", for: people[1].id,
+            today: day.adding(days: -155), ignoreFollowUp: true, introduced: [people[2].id], now: date(daysAgo: 155)
+        )
+        return library
     }()
 
     private static func person(

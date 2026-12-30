@@ -40,6 +40,14 @@ private let british = Locale(identifier: "en_GB")
     #expect(Change.addEntry.notice(today: today, locale: british) == "Saved.")
 }
 
+@Test func aNoteThatStandsOnOtherPagesNamesThem() {
+    let followUp = CalendarDay("2027-02-10")!
+    #expect(Change.addEntry.notice(today: today, alsoOn: ["Jonas Lindqvist"], locale: british)
+        == "Saved, also on Jonas Lindqvist’s page.")
+    #expect(Change.addEntry.notice(today: today, followUp: followUp, alsoOn: ["Jonas", "Mei", "Rafael"], locale: british)
+        == "Saved, also on the pages of Jonas, Mei and Rafael. Next follow-up 10 Feb")
+}
+
 @Test func changingAFollowUpSaysWhatItBecame() {
     #expect(Change.changeFollowUp.notice(today: today, locale: british) == "Follow-up cleared.")
     let followUp = CalendarDay("2027-01-17")!
@@ -84,4 +92,12 @@ private let british = Locale(identifier: "en_GB")
     #expect(Change.importPeople.notice(today: today, imported: 1) == "Imported 1 person.")
     #expect(Change.importPeople.notice(today: today, imported: 2) == "Imported 2 people.")
     #expect(Change.importPeople.notice(today: today, imported: 0) == "Imported 0 people.")
+}
+
+@Test func anImportThatOnlyUpdatesPeopleSaysSo() {
+    #expect(Change.importPeople.notice(today: today, imported: 0, updated: 50) == "Updated 50 people.")
+    #expect(Change.importPeople.notice(today: today, imported: 0, updated: 1) == "Updated 1 person.")
+    #expect(Change.importPeople.notice(today: today, imported: 3, updated: 50) == "Imported 3 people and updated 50.")
+    #expect(Change.importPeople.notice(today: today, imported: 1, updated: 1) == "Imported 1 person and updated 1.")
+    #expect(Change.importPeople.notice(today: today, imported: 0, updated: 0) == "Imported 0 people.")
 }

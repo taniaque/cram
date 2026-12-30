@@ -1,5 +1,10 @@
 enum CSV {
-    static func parse(_ text: String) -> [[String]] {
+    enum Error: Swift.Error, Equatable {
+        /// The file ends inside quotes, so its last row was cut off.
+        case cutOff
+    }
+
+    static func parse(_ text: String) throws -> [[String]] {
         var scalars = Array(text.unicodeScalars)
         if scalars.first == "\u{FEFF}" { scalars.removeFirst() }
         guard !scalars.isEmpty else { return [] }
@@ -57,6 +62,7 @@ enum CSV {
             index += 1
         }
 
+        if inQuotes { throw Error.cutOff }
         if !endedWithRecordBreak { finishRow() }
         return rows
     }

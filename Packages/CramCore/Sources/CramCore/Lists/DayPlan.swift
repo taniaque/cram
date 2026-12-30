@@ -72,17 +72,21 @@ public struct DayPlan: Sendable {
 
     public struct Hello: Identifiable, Equatable, Sendable {
         public let person: Person
-        /// "A year ago", or "4 months ago".
+        /// "A year ago", "4 months ago", or "Nothing written yet" for a new face.
         public let when: String
-        /// What was written then, on one line. Empty when the entry says nothing.
+        /// What was written then, on one line, empty when the entry says nothing. For a new face
+        /// their role and organisation.
         public let text: String
+        /// Somebody nothing was ever written about.
+        public let isNew: Bool
 
         public var id: Person.ID { person.id }
 
-        public init(person: Person, when: String, text: String) {
+        public init(person: Person, when: String, text: String, isNew: Bool = false) {
             self.person = person
             self.when = when
             self.text = text
+            self.isNew = isNew
         }
     }
 
@@ -199,7 +203,8 @@ public struct DayPlan: Sendable {
                 when: when, text: text, detail: detail)
         }
 
-        // A reason to write, unless the day already has enough on it.
+        // A reason to write, unless the day already has enough on it: a memory of this date, a long
+        // silence, or somebody in Cram nothing was ever written about.
         var hellos: [Hello] = []
         let waitingIDs = Set(waiting.map(\.person.id))
         if waiting.count <= 3 {
@@ -214,45 +219,57 @@ public struct DayPlan: Sendable {
                 let date = today.adding(months: -12 * years)
                 for offset in -3...3 { anniversaries[date.adding(days: offset)] = (abs(offset), years) }
             }
-            var yearAgo: [(person: Person, entry: Interaction, distance: Int, years: Int)] = []
+            var memories: [(person: Person, entry: Interaction, distance: Int, years: Int)] = []
             for person in candidates {
                 let found = person.history.compactMap { entry -> (entry: Interaction, distance: Int, years: Int)? in
                     guard let match = anniversaries[entry.day], !Self.saysNothing(entry) else { return nil }
                     return (entry, match.distance, match.years)
                 }
                 guard let best = found.min(by: { ($0.distance, $0.years) < ($1.distance, $1.years) }) else { continue }
-                yearAgo.append((person, best.entry, best.distance, best.years))
+                memories.append((person, best.entry, best.distance, best.years))
             }
-            yearAgo.sort { a, b in
+            memories.sort { a, b in
                 if (a.distance, a.years) != (b.distance, b.years) { return (a.distance, a.years) < (b.distance, b.years) }
                 return Self.byName(a.person, b.person)
             }
-            for item in yearAgo {
+            let memoryHellos = memories.map { item -> Hello in
                 // Not DueText.ago, which would still say "11 months ago" three days before the date.
                 let when = item.years == 1 ? "A year ago" : "\(item.years) years ago"
-                hellos.append(Hello(person: item.person, when: when, text: Self.oneLine(item.entry.text)))
+                return Hello(person: item.person, when: when, text: Self.oneLine(item.entry.text))
             }
             // The silent longest, at most twenty, starting at another one each day.
-            let yearAgoIDs = Set(yearAgo.map(\.person.id))
-            var silent = candidates.filter {
-                !yearAgoIDs.contains($0.id) && $0.history[0].day.days(until: today) > 90
+            let memoryIDs = Set(memories.map(\.person.id))
+            var silentPeople = candidates.filter {
+                !memoryIDs.contains($0.id) && $0.history[0].day.days(until: today) > 90
             }
-            silent.sort { a, b in
+            silentPeople.sort { a, b in
                 let dayA = a.history[0].day, dayB = b.history[0].day
                 if dayA != dayB { return dayA < dayB }
                 return Self.byName(a, b)
             }
-            silent = Array(silent.prefix(20))
-            if !silent.isEmpty {
-                let start = today.day % silent.count
-                silent = Array(silent[start...] + silent[..<start])
-                for person in silent {
-                    let last = person.history[0]
-                    let when = DueText.ago(last.day, today: today)
-                    let words = Self.saysNothing(last) ? "" : Self.oneLine(last.text)
-                    hellos.append(Hello(person: person, when: when, text: words))
-                }
+            let silences = Self.turned(Array(silentPeople.prefix(20)), by: today.day).map { person -> Hello in
+                let last = person.history[0]
+                let when = DueText.ago(last.day, today: today)
+                let words = Self.saysNothing(last) ? "" : Self.oneLine(last.text)
+                return Hello(person: person, when: when, text: words)
             }
+            // Whoever has been in Cram the longest first. Everybody has a turn, however many were
+            // imported, and nobody in the week after the import.
+            let newFaces = living.filter {
+                $0.history.isEmpty && $0.followUp == nil && !waitingIDs.contains($0.id)
+                    && CalendarDay($0.created).days(until: today) >= 7
+            }.sorted { a, b in
+                a.created != b.created ? a.created < b.created : Self.byName(a, b)
+            }
+            let turn = CalendarDay(year: 2000, month: 1, day: 1).map { max(0, $0.days(until: today)) } ?? 0
+            let newcomers = Self.turned(newFaces, by: turn).prefix(20).map { person in
+                Hello(
+                    person: person, when: "Nothing written yet",
+                    text: [person.role, person.organisation].filter { !$0.isEmpty }.joined(separator: ", "),
+                    isNew: true
+                )
+            }
+            hellos = Self.threes([Array(memoryHellos.prefix(20)), silences, newcomers])
         }
 
         // Who you were in touch with today, the newest entry first.
@@ -327,6 +344,36 @@ public struct DayPlan: Sendable {
         if followUp < today { return 0 }
         if followUp == today { return 1 }
         return 2
+    }
+
+    /// The same people, starting at another one.
+    private static func turned<Element>(_ list: [Element], by count: Int) -> [Element] {
+        guard !list.isEmpty else { return [] }
+        let start = count % list.count
+        return Array(list[start...] + list[..<start])
+    }
+
+    /// Memories, silences and new faces in the threes the screen shows: one of each, and people of
+    /// different groups where there are any. New faces fill up a three only when nobody else is left.
+    private static func threes(_ sources: [[Hello]]) -> [Hello] {
+        var sources = sources
+        var result: [Hello] = []
+        while !sources.allSatisfy(\.isEmpty) {
+            var three: [[Hello]] = [[], [], []]
+            // One of each, then who is left, a second new face last of all.
+            for source in [0, 1, 2, 0, 1, 0, 2, 2] {
+                let chosen = three.joined()
+                guard chosen.count < 3, !sources[source].isEmpty else { continue }
+                if source == 2, !three[2].isEmpty, !(sources[0] + sources[1]).isEmpty { continue }
+                let groups = Set(chosen.compactMap(\.person.groupID))
+                let index = sources[source].firstIndex { hello in
+                    hello.person.groupID.map { !groups.contains($0) } ?? true
+                } ?? 0
+                three[source].append(sources[source].remove(at: index))
+            }
+            result += three.joined()
+        }
+        return result
     }
 
     private static func byName(_ a: Person, _ b: Person) -> Bool {

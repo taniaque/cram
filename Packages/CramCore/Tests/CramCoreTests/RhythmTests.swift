@@ -164,6 +164,18 @@ private func person(
     #expect(library.person(id)?.rhythm == threeMonths)
 }
 
+@Test func anIntroductionFollowsTheRhythmOfEachOfThem() {
+    let today = day("2026-12-30")
+    let amina = person(rhythm: Rhythm("P1M"))
+    let jonas = person(name: "Jonas Lindqvist", followUp: today, rhythm: Rhythm("P3M"))
+    var library = Library(people: [amina, jonas])
+    library.log(note: "Introduced her to Jonas. Follow up in 2 weeks", for: amina.id, today: today,
+                introduced: [jonas.id], now: now(on: today))
+    // The date in the note is meant for the page where it was written.
+    #expect(library.person(amina.id)?.followUp == day("2027-01-13"))
+    #expect(library.person(jonas.id)?.followUp == day("2027-03-30"))
+}
+
 @Test func settingARhythmPlansAFollowUpOnlyWhereThereIsNone() {
     let today = day("2027-03-10")
     let threeMonths = Rhythm(count: 3, unit: .months)

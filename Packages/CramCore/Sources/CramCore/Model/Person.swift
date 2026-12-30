@@ -26,6 +26,9 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
     public var promised: String
     /// The family members on this person's record.
     public var family: [FamilyMember]
+    /// Through whom the owner met this person, if they said so. An unreadable one reads as nil,
+    /// and a deleted record is cleared of it.
+    public var metThrough: PersonLink?
     /// Always newest first.
     public private(set) var history: [Interaction]
     public var created: Date
@@ -40,6 +43,7 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
         groupID: PersonGroup.ID? = nil, tags: [String] = [], followUp: CalendarDay? = nil,
         rhythm: Rhythm? = nil,
         caresAbout: String = "", promised: String = "", family: [FamilyMember] = [],
+        metThrough: PersonLink? = nil,
         history: [Interaction] = [],
         created: Date = Date(), modified: Date? = nil, deleted: Date? = nil
     ) {
@@ -59,6 +63,7 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
         self.caresAbout = caresAbout
         self.promised = promised
         self.family = family
+        self.metThrough = metThrough
         self.history = history.sorted(by: Interaction.newestFirst)
         self.created = created
         self.modified = modified ?? created
@@ -86,6 +91,8 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
         promised = try container.decodeIfPresent(String.self, forKey: .promised) ?? ""
         // A missing list reads as []; one damaged member is skipped, never fatal.
         family = (try? container.decode([LossyFamilyMember].self, forKey: .family))?.compactMap(\.member) ?? []
+        // An unreadable link reads as nil.
+        metThrough = try? container.decodeIfPresent(PersonLink.self, forKey: .metThrough)
         let decodedHistory = try container.decodeIfPresent([Interaction].self, forKey: .history) ?? []
         history = decodedHistory.sorted(by: Interaction.newestFirst)
         let decodedCreated = try container.decodeIfPresent(Date.self, forKey: .created)
@@ -98,7 +105,7 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case id, name, role, organisation, emails, phones, linkedIn, birthday, photo, groupID, tags, followUp
-        case rhythm, caresAbout, promised, family, history, created, modified, deleted
+        case rhythm, caresAbout, promised, family, metThrough, history, created, modified, deleted
     }
 
     public var initials: String { Initials.from(name) }
@@ -120,6 +127,18 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
     }
 }
 
+/// Somebody in Cram, or only a name: the name is the one at that moment and is shown only when
+/// the person is gone.
+public struct PersonLink: Hashable, Codable, Sendable {
+    public var personID: Person.ID?
+    public var name: String
+
+    public init(personID: Person.ID? = nil, name: String) {
+        self.personID = personID
+        self.name = name
+    }
+}
+
 /// One entry in a person's history.
 public struct Interaction: Identifiable, Hashable, Codable, Sendable {
     public let id: UUID
@@ -130,10 +149,13 @@ public struct Interaction: Identifiable, Hashable, Codable, Sendable {
     public var kindIsChosen: Bool
     /// Orders entries made on the same day.
     public var created: Date
+    /// The others this entry introduces, empty by default. The page where the note was written
+    /// links to everyone; each of them links back to the page only.
+    public var introduced: [PersonLink]
 
     public init(
         id: UUID = UUID(), day: CalendarDay, text: String, kind: InteractionKind,
-        kindIsChosen: Bool = false, created: Date = Date()
+        kindIsChosen: Bool = false, created: Date = Date(), introduced: [PersonLink] = []
     ) {
         self.id = id
         self.day = day
@@ -141,6 +163,7 @@ public struct Interaction: Identifiable, Hashable, Codable, Sendable {
         self.kind = kind
         self.kindIsChosen = kindIsChosen
         self.created = created
+        self.introduced = introduced
     }
 
     public init(from decoder: any Decoder) throws {
@@ -153,10 +176,23 @@ public struct Interaction: Identifiable, Hashable, Codable, Sendable {
         kindIsChosen = try container.decodeIfPresent(Bool.self, forKey: .kindIsChosen) ?? false
         created = try container.decodeIfPresent(Date.self, forKey: .created)
             ?? Date(timeIntervalSince1970: 0)
+        introduced = (try? container.decodeIfPresent([LossyPersonLink].self, forKey: .introduced))?.compactMap(\.link) ?? []
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, day, text, kind, kindIsChosen, created
+        case id, day, text, kind, kindIsChosen, created, introduced
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(day, forKey: .day)
+        try container.encode(text, forKey: .text)
+        try container.encode(kind, forKey: .kind)
+        try container.encode(kindIsChosen, forKey: .kindIsChosen)
+        try container.encode(created, forKey: .created)
+        // Written only when not empty, so an ordinary note keeps its old shape.
+        if !introduced.isEmpty { try container.encode(introduced, forKey: .introduced) }
     }
 
     static func newestFirst(_ a: Interaction, _ b: Interaction) -> Bool {
@@ -217,5 +253,14 @@ private struct LossyFamilyMember: Decodable {
 
     init(from decoder: any Decoder) throws {
         member = try? FamilyMember(from: decoder)
+    }
+}
+
+/// One link in an introduction that may be damaged: a bad link decodes to nil and is skipped.
+private struct LossyPersonLink: Decodable {
+    let link: PersonLink?
+
+    init(from decoder: any Decoder) throws {
+        link = try? PersonLink(from: decoder)
     }
 }

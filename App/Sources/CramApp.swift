@@ -64,6 +64,17 @@ struct CramApp: App {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = AppModel.live()
 
+    /// Two copies of Cram, one in Downloads and one in Applications, would write over each other's
+    /// changes. The second one shows the first and goes.
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        guard !CommandLine.arguments.contains("--sample"), let id = Bundle.main.bundleIdentifier else { return }
+        let other = NSRunningApplication.runningApplications(withBundleIdentifier: id)
+            .first { $0 != .current && !$0.isTerminated }
+        guard let other else { return }
+        other.activate(options: [])
+        exit(0)
+    }
+
     func applicationDidBecomeActive(_ notification: Notification) {
         model.applicationDidBecomeActive()
     }
