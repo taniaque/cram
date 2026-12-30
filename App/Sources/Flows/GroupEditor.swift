@@ -129,12 +129,11 @@ struct GroupEditor: View {
     }
 
     private func cancel() {
-        if let original {
-            if draft.name != original.name || draft.colour != original.colour { showingDiscard = true } else { dismiss() }
-        } else if !draft.name.isEmpty {
-            showingDiscard = true
+        let changed = if let original {
+            draft.name != original.name || draft.colour != original.colour
         } else {
-            dismiss()
+            !draft.name.isEmpty
         }
+        if changed { showingDiscard = true } else { dismiss() }
     }
 }
