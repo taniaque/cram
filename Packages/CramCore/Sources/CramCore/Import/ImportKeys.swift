@@ -17,7 +17,14 @@ enum ImportKeys {
         return firstWords.last == secondWords.last || firstFirst == secondFirst
     }
 
-    /// "Tom" fits "Thomas" no more than "Anna" fits "Ben", but "A" and "Ann" fit "Anna".
+    /// Two people with different profiles are not duplicates, even if their other details agree.
+    static func linkedInProfilesConflict(_ first: String, _ second: String) -> Bool {
+        let firstKey = linkedInKey(first)
+        let secondKey = linkedInKey(second)
+        return !firstKey.isEmpty && !secondKey.isEmpty && firstKey != secondKey
+    }
+
+    /// First names fit when one is a prefix of the other, including a single initial.
     static func firstNamesFit(_ first: String, _ second: String) -> Bool {
         first.hasPrefix(second) || second.hasPrefix(first)
     }
@@ -31,13 +38,37 @@ enum ImportKeys {
     }
 
     static func phoneKey(_ text: String) -> String {
-        let digits = phoneDigits(text)
-        return digits.count >= 9 ? String(digits.suffix(9)) : digits
+        String(phoneDigits(text).drop { $0 == "0" })
+    }
+
+    /// A country code or leading zero can be omitted, but the remaining digits must agree.
+    static func phoneNumbersMatch(_ first: String, _ second: String) -> Bool {
+        let firstKey = phoneKey(first)
+        let secondKey = phoneKey(second)
+        // An extension such as "12" is not the end of a full number.
+        guard min(firstKey.count, secondKey.count) >= 8 else { return firstKey == secondKey }
+        return firstKey.hasSuffix(secondKey) || secondKey.hasSuffix(firstKey)
+    }
+
+    static func sharePhone(_ first: [String], _ second: [String]) -> Bool {
+        first.contains { number in second.contains { phoneNumbersMatch(number, $0) } }
+    }
+
+    /// Leaves the numbers that are there as they are, also two spellings of the same one.
+    static func appendNewPhones(_ values: [String], to phones: inout [String]) {
+        for value in values where !phoneKey(value).isEmpty && !sharePhone(phones, [value]) {
+            phones.append(value)
+        }
     }
 
     private static func normalised(_ text: String) -> String {
+        var joined = ""
+        for scalar in text.unicodeScalars {
+            if scalar == "'" || scalar == "’" { continue }
+            joined.unicodeScalars.append(scalar.properties.isDash || scalar == "/" ? " " : scalar)
+        }
         var result = ""
-        for scalar in Text.folded(text).unicodeScalars {
+        for scalar in Text.folded(joined).unicodeScalars {
             if CharacterSet.alphanumerics.contains(scalar) { result.unicodeScalars.append(scalar) }
             else if CharacterSet.whitespacesAndNewlines.contains(scalar) { result.append(" ") }
         }
@@ -129,7 +160,7 @@ extension ImportFields {
         }
         if ImportKeys.isBlank(linkedIn), !ImportKeys.isBlank(candidate.linkedIn) { linkedIn = candidate.linkedIn }
         ImportKeys.appendUnique(candidate.emails, to: &emails) { ImportKeys.emailKey($0) }
-        ImportKeys.appendUnique(candidate.phones, to: &phones) { ImportKeys.phoneKey($0) }
+        ImportKeys.appendNewPhones(candidate.phones, to: &phones)
         return before != (name, role, organisation, linkedIn, emails, phones)
     }
 }

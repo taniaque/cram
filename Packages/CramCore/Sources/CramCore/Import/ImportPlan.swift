@@ -95,12 +95,14 @@ public struct ImportPlan: Sendable {
     }
 
     private static func newPerson(from candidate: ImportCandidate, now: Date) -> Person {
-        Person(
+        var phones: [String] = []
+        ImportKeys.appendNewPhones(candidate.phones, to: &phones)
+        return Person(
             name: candidate.name,
             role: candidate.role,
             organisation: candidate.organisation,
             emails: ImportKeys.uniqueValues(candidate.emails) { ImportKeys.emailKey($0) },
-            phones: ImportKeys.uniqueValues(candidate.phones) { ImportKeys.phoneKey($0) },
+            phones: phones,
             linkedIn: candidate.linkedIn,
             created: now,
             modified: now
