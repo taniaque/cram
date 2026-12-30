@@ -15,9 +15,16 @@ Milestone 1, the foundation, is complete apart from its first Mac build. Each pi
 - [x] Import from LinkedIn and Contacts, with duplicate handling
 - [ ] App state, undo, saving, Mac services: merged, first Mac build still to come, second review under way
 
-Milestone 2, the screens, is under way: two competing versions of the main window, and the sheets for import, editing, quick log and settings.
+Milestone 2, the screens, is under way.
 
-Then: one tidy-up of the core (one name order, one date coder, late count in reminders), accessibility pass, app icon, first release build.
+- [x] App icon
+- [x] Data safety tests: random edits, interrupted saves, backup, export, repeated imports
+- [ ] Main window: two competing versions written and corrected (`work/window`, `work/window-b`), waiting for the Mac to compare them
+- [ ] Import, editing, quick log and settings: written and reviewed twice (`work/flows`), waiting for the Mac
+- [ ] Everyday wording for dates and types (`work/words`)
+- [ ] Shorter import code (`work/import-tidy`)
+
+Then: join the screens to the app, compare screenshots with the prototype, accessibility pass, first release build.
 
 ## Decisions
 
