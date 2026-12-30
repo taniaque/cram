@@ -37,7 +37,7 @@ struct ScreenCommands: Commands {
     let window: WindowState
 
     var body: some Commands {
-        CommandGroup(replacing: .newItems) {
+        CommandGroup(replacing: .newItem) {
             Button("New person") { window.sheet = .person(nil) }
                 .keyboardShortcut("n", modifiers: .command)
             Button("New group") { window.sheet = .group(nil) }

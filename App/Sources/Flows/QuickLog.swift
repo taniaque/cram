@@ -12,9 +12,10 @@ struct QuickLog: View {
     @State private var savedMessage: String?
     @State private var saving = false
     @State private var showingDiscard = false
+    @State private var noteFocused = false
     @FocusState private var focused: Field?
 
-    private enum Field: Hashable { case person, note }
+    private enum Field: Hashable { case person }
 
     init() {}
 
@@ -71,7 +72,7 @@ struct QuickLog: View {
                     }
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Note").font(.small).foregroundStyle(Palette.secondary)
-                        NoteField(text: $note, placeholder: "What happened?", isFocused: $focused.equals(.note))
+                        NoteField(text: $note, placeholder: "What happened?", isFocused: $noteFocused)
                             .frame(minHeight: 140)
                         FollowUpHint(text: note, notice: nil)
                     }
@@ -201,7 +202,7 @@ struct QuickLog: View {
     private func choose(_ person: Person) {
         selectedPerson = person.id
         personQuery = person.name
-        focused = .note
+        noteFocused = true
     }
 
     private func moveHighlight(_ amount: Int) {
@@ -215,7 +216,7 @@ struct QuickLog: View {
         model.save(person)
         selectedPerson = person.id
         personQuery = person.name
-        focused = .note
+        noteFocused = true
     }
 
     private func save() {
@@ -228,6 +229,7 @@ struct QuickLog: View {
         }
         savedMessage = message
         focused = nil
+        noteFocused = false
         Task {
             try? await Task.sleep(for: .milliseconds(900))
             dismiss()
