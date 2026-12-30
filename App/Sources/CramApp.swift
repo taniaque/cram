@@ -4,7 +4,7 @@ import SwiftUI
 @main
 struct CramApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-    @State private var window = WindowState()
+    @State private var window = WindowState(keepsDrafts: !CommandLine.arguments.contains("--sample"))
 
     var body: some Scene {
         Window("Cram", id: "main") {

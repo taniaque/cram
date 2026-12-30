@@ -43,6 +43,7 @@ struct PeopleColumnView: View {
                 Image(systemName: symbol).font(.system(size: 24, weight: .semibold)).foregroundStyle(colour)
                     .accessibilityHidden(true)
                 Text(title).font(.listTitle).foregroundStyle(Palette.ink).lineLimit(1)
+                    .accessibilityIdentifier("list-title")
                     .truncationMode(.tail)
             }
             .frame(height: 34)

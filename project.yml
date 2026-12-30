@@ -33,3 +33,29 @@ targets:
         INFOPLIST_FILE: App/Info.plist
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
         INFOPLIST_KEY_NSContactsUsageDescription: Cram copies the people you choose from Contacts. They stay on this Mac.
+  CramUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources: [UITests]
+    dependencies:
+      - target: Cram
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.taniaque.cram.ui-tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Cram
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "-"
+schemes:
+  CramUITests:
+    build:
+      targets:
+        Cram:
+          buildFor: [testing]
+        CramUITests:
+          buildFor: [testing]
+    run:
+      targets:
+        CramUITests: {}
+      environment:
+        TEST_TARGET_NAME: Cram
