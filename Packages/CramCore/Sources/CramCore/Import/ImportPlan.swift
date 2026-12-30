@@ -49,6 +49,32 @@ public struct ImportPlan: Sendable {
         case add, merge(Person.ID, useFileDetails: Bool = false), skip
     }
 
+    /// Which of the four fields the review compares differ between a candidate and a person.
+    public enum Difference: Hashable, Sendable {
+        case role, organisation, linkedIn, birthday
+    }
+
+    /// The fields that both fill and do not agree on, so the owner can see them and "use the file" can take them.
+    public static func differences(_ candidate: ImportCandidate, _ person: Person) -> [Difference] {
+        var result: [Difference] = []
+        let role = candidate.role.trimmingCharacters(in: .whitespacesAndNewlines)
+        let organisation = candidate.organisation.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !role.isEmpty, role != person.role.trimmingCharacters(in: .whitespacesAndNewlines) {
+            result.append(.role)
+        }
+        if !organisation.isEmpty,
+           organisation != person.organisation.trimmingCharacters(in: .whitespacesAndNewlines) {
+            result.append(.organisation)
+        }
+        if ImportKeys.linkedInProfilesConflict(person.linkedIn, candidate.linkedIn) {
+            result.append(.linkedIn)
+        }
+        if let birthday = candidate.birthday, person.birthday != nil, person.birthday != birthday {
+            result.append(.birthday)
+        }
+        return result
+    }
+
     public init(candidates: [ImportCandidate], existing: [Person]) {
         let index = PersonIndex(existing: existing)
         // No name, no person: a candidate blank after trimming is left out, whatever the source.
@@ -129,7 +155,7 @@ public struct ImportPlan: Sendable {
     ) -> Person {
         var result = person
         var changed = false
-        // Role and organisation change only when the review asks for the file's versions.
+        // The compared fields change only when the review asks for the file's versions.
         if useFileDetails {
             if !ImportKeys.isBlank(candidate.role), candidate.role != result.role {
                 result.role = candidate.role
@@ -137,6 +163,14 @@ public struct ImportPlan: Sendable {
             }
             if !ImportKeys.isBlank(candidate.organisation), candidate.organisation != result.organisation {
                 result.organisation = candidate.organisation
+                changed = true
+            }
+            if !ImportKeys.isBlank(candidate.linkedIn), candidate.linkedIn != result.linkedIn {
+                result.linkedIn = candidate.linkedIn
+                changed = true
+            }
+            if let birthday = candidate.birthday, result.birthday != birthday {
+                result.birthday = birthday
                 changed = true
             }
         }

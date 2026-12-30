@@ -669,6 +669,102 @@ import Testing
         #expect(saved.modified == now)
     }
 
+    @Test func differencesNameEveryFieldThatDiffers() {
+        let person = Person(
+            name: "Amina Okello", role: "Director", organisation: "OldCo",
+            linkedIn: "https://www.linkedin.com/in/amina-one",
+            birthday: Birthday(day: 3, month: 5, year: 1985), created: created
+        )
+        let candidate = ImportCandidate(
+            name: "Amina Okello", role: "CEO", organisation: "NewCo",
+            linkedIn: "https://www.linkedin.com/in/amina-two",
+            birthday: Birthday(day: 4, month: 5, year: 1985)
+        )
+        let all = ImportPlan.differences(candidate, person)
+        #expect(all == [.role, .organisation, .linkedIn, .birthday])
+
+        // A blank field in the file never differs, and a matching one does not either.
+        let same = ImportPlan.differences(
+            ImportCandidate(
+                name: "Amina Okello", role: "Director", organisation: "OldCo",
+                linkedIn: "https://uk.linkedin.com/in/amina-one/",
+                birthday: Birthday(day: 3, month: 5, year: 1985)
+            ),
+            person
+        )
+        #expect(same.isEmpty)
+        let blank = ImportPlan.differences(
+            ImportCandidate(name: "Amina Okello", role: "  ", organisation: ""), person
+        )
+        #expect(blank.isEmpty)
+
+        // A profile only differs when both are filled and they conflict.
+        #expect(ImportPlan.differences(ImportCandidate(name: "Amina Okello"), person).isEmpty)
+        let other = Person(name: "Amina Okello", linkedIn: "", created: created)
+        #expect(ImportPlan.differences(
+            ImportCandidate(name: "Amina Okello", linkedIn: "https://www.linkedin.com/in/amina-two"), other
+        ).isEmpty)
+
+        // A birthday only differs when both are there and they are not the same day.
+        let without = Person(name: "Amina Okello", created: created)
+        #expect(ImportPlan.differences(
+            ImportCandidate(name: "Amina Okello", birthday: Birthday(day: 4, month: 5, year: 1985)), without
+        ).isEmpty)
+        #expect(ImportPlan.differences(
+            ImportCandidate(name: "Amina Okello", birthday: Birthday(day: 4, month: 5, year: 1985)), person
+        ) == [.birthday])
+    }
+
+    @Test func usingFileDetailsTakesLinkedInAndBirthdayToo() throws {
+        let original = Person(
+            name: "Amina Okello", role: "Director", organisation: "OldCo",
+            emails: ["amina@example.com"],
+            linkedIn: "https://www.linkedin.com/in/amina-one",
+            birthday: Birthday(day: 3, month: 5, year: 1985), created: created
+        )
+        let candidate = ImportCandidate(
+            name: "Amina Okello", role: "CEO", organisation: "NewCo",
+            emails: ["amina@example.com"], phones: ["+44 20 7946 0958"],
+            linkedIn: "https://www.linkedin.com/in/amina-two",
+            birthday: Birthday(day: 4, month: 5, year: 1985)
+        )
+        let plan = ImportPlan(candidates: [candidate], existing: [original])
+
+        // The shared email and agreeing name make this a certain match, so the owner's answer decides.
+        guard case .same(let matched) = plan.items[0].outcome else {
+            Issue.record("Expected a certain match, got \(plan.items[0].outcome)"); return
+        }
+        #expect(matched == original.id)
+        let kept = try #require(plan.apply(
+            [0: .merge(original.id)], existing: [original], now: now
+        ).first)
+        #expect(kept.role == "Director")
+        #expect(kept.organisation == "OldCo")
+        #expect(kept.linkedIn == original.linkedIn)
+        #expect(kept.birthday == original.birthday)
+
+        let used = try #require(plan.apply(
+            [0: .merge(original.id, useFileDetails: true)], existing: [original], now: now
+        ).first)
+        #expect(used.role == "CEO")
+        #expect(used.organisation == "NewCo")
+        #expect(used.linkedIn == candidate.linkedIn)
+        #expect(used.birthday == candidate.birthday)
+        #expect(used.modified == now)
+
+        // A blank file field still never erases what is there.
+        let blank = ImportPlan(
+            candidates: [ImportCandidate(name: "Amina Okello", emails: ["amina@example.com"], phones: ["+44 20 7946 0958"])],
+            existing: [original]
+        )
+        let still = try #require(blank.apply(
+            [0: .merge(original.id, useFileDetails: true)], existing: [original], now: now
+        ).first)
+        #expect(still.role == "Director")
+        #expect(still.linkedIn == original.linkedIn)
+        #expect(still.birthday == original.birthday)
+    }
+
     @Test func usingFileDetailsDoesNotEraseThemWithBlankValues() throws {
         let original = Person(
             name: "Jonas Lindqvist", role: "Partner", organisation: "Baobab",
