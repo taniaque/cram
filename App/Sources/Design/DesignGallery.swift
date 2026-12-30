@@ -174,7 +174,7 @@ struct DesignGallery: View {
     private var buttons: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 16) {
-                Button("Mark as done") {}
+                Button("Got in touch") {}
                     .buttonStyle(DoneButtonStyle())
                 Button("Send email") {}
                     .buttonStyle(ActionButtonStyle())
@@ -182,7 +182,7 @@ struct DesignGallery: View {
                     .buttonStyle(PillButtonStyle())
             }
             HStack(spacing: 16) {
-                Button("Disabled done") {}
+                Button("Disabled in touch") {}
                     .buttonStyle(DoneButtonStyle())
                     .disabled(true)
                 Button("Disabled action") {}

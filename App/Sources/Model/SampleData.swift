@@ -95,11 +95,10 @@ enum SampleData {
             person(
                 "00000000-0000-0000-0000-000000000016", "Daniel Mensah",
                 role: "Researcher", organisation: "Accra Policy Lab",
-                group: friends.id, followUpIn: 40,
+                group: friends.id, followUpIn: nil,
                 caresAbout: "Open research and evidence that reflects the people it describes.",
                 promised: "Read his paper on informal markets and send comments.",
                 history: [
-                    (35, "Call. He is collecting interviews for a paper on informal markets.", .call),
                     (128, "Met for lunch near the lab. Talked about the new archive.", .meal),
                     (365, "Email. Sent his reading list and invited me to a seminar.", .email),
                 ]
@@ -107,11 +106,10 @@ enum SampleData {
             person(
                 "00000000-0000-0000-0000-000000000017", "Priti Sharma",
                 role: "Founder", organisation: "Kheti Finance",
-                group: friends.id, followUpIn: 75,
+                group: friends.id, followUpIn: nil,
                 caresAbout: "Simple financial tools for farmers and the stories behind the numbers.",
                 promised: "Make an introduction to Amina once the pilot is ready.",
                 history: [
-                    (52, "Email. The pilot reached its first thousand customers.", .email),
                     (190, "Met at a founder dinner. She described the next stage of the pilot.", .meal),
                     (400, "Call after her talk. Compared notes on lending to small producers.", .call),
                 ]
