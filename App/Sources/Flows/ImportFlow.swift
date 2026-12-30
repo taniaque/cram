@@ -666,19 +666,45 @@ private struct ImportReview: View {
     }
 
     private func alreadyRow(_ item: ImportPlan.Item, peopleByID: [Person.ID: Person]) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(item.candidate.name).font(.bodyStrong)
-            if item.entries > 1 { joinedLine(item.entries) }
-            if let person = existingID(item).flatMap({ peopleByID[$0] }), detailsDiffer(item.candidate, person) {
-                detailsConflict(item.candidate, person: person, usesFile: usesFile(item.id)) {
-                    decisions[item.id] = .merge(person.id, useFileDetails: !usesFile(item.id))
+        let person = existingID(item).flatMap { peopleByID[$0] }
+        let addedAsNew = decisions[item.id] == .add
+        return HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(item.candidate.name).font(.bodyStrong)
+                if item.entries > 1 { joinedLine(item.entries) }
+                if let person,
+                   item.candidate.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                       != person.name.trimmingCharacters(in: .whitespacesAndNewlines) {
+                    Text("In Cram as \(person.name)")
+                        .font(.small)
+                        .foregroundStyle(Palette.secondary)
                 }
-            } else {
-                Text(filledDetails[item.id] ?? "No longer in Cram")
-                    .font(.small)
-                    .foregroundStyle(Palette.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                if addedAsNew {
+                    Text("Will be added as someone new")
+                        .font(.small)
+                        .foregroundStyle(Palette.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if let person, detailsDiffer(item.candidate, person) {
+                    detailsConflict(item.candidate, person: person, usesFile: usesFile(item.id)) {
+                        decisions[item.id] = .merge(person.id, useFileDetails: !usesFile(item.id))
+                    }
+                } else {
+                    Text(filledDetails[item.id] ?? "No longer in Cram")
+                        .font(.small)
+                        .foregroundStyle(Palette.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
+            Spacer()
+            Button {
+                decisions[item.id] = addedAsNew ? nil : .add
+            } label: {
+                Text(addedAsNew ? "Same person" : "Not the same person")
+            }
+            .buttonStyle(.plain)
+            .font(.small)
+            .foregroundStyle(Palette.action)
+            .accessibilityLabel("\(addedAsNew ? "Same person" : "Not the same person"), \(person?.name ?? item.candidate.name)")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 5)
