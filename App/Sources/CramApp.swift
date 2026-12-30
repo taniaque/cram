@@ -11,11 +11,12 @@ struct CramApp: App {
             MainWindowView()
                 .environment(appDelegate.model)
                 .environment(window)
+                .frame(minWidth: 960, minHeight: 600)
                 .task { await Snapshots.takeIfRequested() }
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1180, height: 760)
-        .defaultMinimumSize(width: 960, height: 600)
+        .windowResizability(.contentMinSize)
         .commands {
             ScreenCommands(model: appDelegate.model, window: window)
         }
