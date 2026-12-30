@@ -1,33 +1,61 @@
 import CramCore
+import Observation
 import SwiftUI
 
-enum EditorRoute: Hashable, Identifiable {
-    case person(Person?)
-    case group(PersonGroup?)
-    case importPeople, quickLog
-    var id: String { "editor" }
-}
-
-enum ScreenAction: String {
-    case newPerson, newGroup, importPeople, quickLog, find, clearSearch, focusNote
-}
-
-enum ScreenActions {
-    static let name = Notification.Name("cram.screenAction")
-    static func send(_ action: ScreenAction) {
-        NotificationCenter.default.post(name: name, object: action.rawValue)
+struct EditorRoute: Identifiable, Hashable {
+    enum Destination: Hashable {
+        case person(Person?)
+        case group(PersonGroup?)
+        case importPeople, quickLog
     }
+
+    let destination: Destination
+    let id = UUID()
+
+    static func person(_ person: Person?) -> EditorRoute {
+        EditorRoute(destination: .person(person))
+    }
+
+    static func group(_ group: PersonGroup?) -> EditorRoute {
+        EditorRoute(destination: .group(group))
+    }
+
+    static var importPeople: EditorRoute { EditorRoute(destination: .importPeople) }
+    static var quickLog: EditorRoute { EditorRoute(destination: .quickLog) }
+}
+
+@Observable
+@MainActor
+final class WindowState {
+    var sheet: EditorRoute?
+    var focusRequest: WindowFocus?
+    var noteDrafts: [Person.ID: String] = [:]
 }
 
 struct ScreenCommands: Commands {
     let model: AppModel
+    let window: WindowState
 
     var body: some Commands {
         CommandGroup(replacing: .newItems) {
-            Button("New person") { ScreenActions.send(.newPerson) }.keyboardShortcut("n", modifiers: .command)
-            Button("New group") { ScreenActions.send(.newGroup) }
-            Button("Import…") { ScreenActions.send(.importPeople) }.keyboardShortcut("i", modifiers: .command)
-            Button("Log a note") { ScreenActions.send(.quickLog) }.keyboardShortcut("l", modifiers: [.shift, .command])
+            Button("New person") { window.sheet = .person(nil) }
+                .keyboardShortcut("n", modifiers: .command)
+            Button("New group") { window.sheet = .group(nil) }
+            Button("Import…") { window.sheet = .importPeople }
+            Button("Log a note") { window.sheet = .quickLog }
+                .keyboardShortcut("l", modifiers: [.shift, .command])
+        }
+        CommandGroup(after: .pasteboard) {
+            Button("Find someone") { window.focusRequest = .search }
+                .keyboardShortcut("f", modifiers: .command)
+        }
+        CommandGroup(before: .toolbar) {
+            Button("Today") { model.filter = .today }
+                .keyboardShortcut("1", modifiers: .command)
+            Button("Upcoming") { model.filter = .upcoming }
+                .keyboardShortcut("2", modifiers: .command)
+            Button("Everyone") { model.filter = .everyone }
+                .keyboardShortcut("3", modifiers: .command)
         }
         CommandMenu("People") {
             Button("Got in touch") {
@@ -39,23 +67,9 @@ struct ScreenCommands: Commands {
             Button("In a month") { setFollowUp(model.today.adding(months: 1)) }
             Button("In 3 months") { setFollowUp(model.today.adding(months: 3)) }
             Divider()
-            Button("Today") { model.filter = .today }.keyboardShortcut("1", modifiers: .command)
-            Button("Upcoming") { model.filter = .upcoming }.keyboardShortcut("2", modifiers: .command)
-            Button("Everyone") { model.filter = .everyone }.keyboardShortcut("3", modifiers: .command)
-        }
-        CommandMenu("View") {
-            Button("Find someone") { ScreenActions.send(.find) }.keyboardShortcut("f", modifiers: .command)
-            Button("Clear Search") { ScreenActions.send(.clearSearch) }.keyboardShortcut(.escape, modifiers: [])
-            Button("Edit Note") {
-                ScreenActions.send(.focusNote)
-            }
-            .keyboardShortcut("l", modifiers: .command)
-            .disabled(model.selection == nil)
-        }
-        CommandGroup(replacing: .undoRedo) {
-            Button("Undo \(model.undoManager?.undoActionName ?? "")") { model.undoManager?.undo() }
-                .keyboardShortcut("z", modifiers: .command)
-                .disabled(model.undoManager?.canUndo != true)
+            Button("Write a note") { window.focusRequest = .note }
+                .keyboardShortcut("l", modifiers: .command)
+                .disabled(model.selection == nil)
         }
     }
 

@@ -42,8 +42,5 @@ struct PersonRowView: View {
             Button("In a month") { model.setFollowUp(model.today.adding(months: 1), for: person.id) }
             Button("In 3 months") { model.setFollowUp(model.today.adding(months: 3), for: person.id) }
         }
-        .animation(reduced ? nil : .spring(response: 0.35, dampingFraction: 0.85), value: person.followUp)
     }
-
-    @Environment(\.accessibilityReduceMotion) private var reduced
 }

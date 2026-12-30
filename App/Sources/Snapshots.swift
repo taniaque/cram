@@ -2,45 +2,49 @@ import AppKit
 import CramCore
 import SwiftUI
 
-/// Each snapshot gets an off-screen window, so the 1024-point build screen is never a constraint.
+/// Each snapshot gets an off-screen window, so the build screen is never a constraint.
 enum Snapshots {
     static func takeIfRequested() async {
         guard CommandLine.arguments.contains("--snapshots") else { return }
         let folder = FileManager.default.temporaryDirectory.appending(path: "snapshots")
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let large = NSSize(width: 1180, height: 760)
         let cases: [(String, NSSize, @MainActor () -> AnyView)] = [
-            ("today", NSSize(width: 1180, height: 760), { SnapshotContent.mode(.today) }),
-            ("person-late", NSSize(width: 1180, height: 760), { SnapshotContent.mode(.person) }),
-            ("composing", NSSize(width: 1180, height: 760), { SnapshotContent.mode(.composing) }),
-            ("everyone", NSSize(width: 1180, height: 760), { SnapshotContent.mode(.everyone) }),
-            ("search", NSSize(width: 1180, height: 760), { SnapshotContent.mode(.search) }),
-            ("empty", NSSize(width: 1180, height: 760), { SnapshotContent.mode(.empty) }),
-            ("caught-up", NSSize(width: 1180, height: 760), { SnapshotContent.mode(.caughtUp) }),
+            ("today", large, { SnapshotContent.mode(.today) }),
+            ("person-late", large, { SnapshotContent.mode(.person) }),
+            ("composing", large, { SnapshotContent.mode(.composing) }),
+            ("everyone", large, { SnapshotContent.mode(.everyone) }),
+            ("search", large, { SnapshotContent.mode(.search) }),
+            ("empty", large, { SnapshotContent.mode(.empty) }),
+            ("caught-up", large, { SnapshotContent.mode(.caughtUp) }),
             ("narrow", NSSize(width: 960, height: 600), { SnapshotContent.mode(.person) }),
-            ("gallery", NSSize(width: 1180, height: 760), { AnyView(DesignGallery()) }),
+            ("gallery", large, { AnyView(DesignGallery()) }),
         ]
-        for (name, _) in cases {
+        for (name, size, makeView) in cases {
             for (appearanceName, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
-                guard let view = cases.first(where: { $0.0 == name })?.2() else { continue }
-                let window = SnapshotWindow(size: cases.first(where: { $0.0 == name })?.1 ?? .zero, view: view)
+                let window = SnapshotWindow(size: size, view: makeView())
                 window.appearance = NSAppearance(named: appearance)
                 window.orderFront(nil)
                 await settle()
-                guard let content = window.contentView else { window.close(); continue }
-                content.layoutSubtreeIfNeeded()
-                let pixels = Int(ceil(content.bounds.width * 2))
-                guard let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: pixels,
-                    pixelsHigh: Int(ceil(content.bounds.height * 2)), bitsPerSample: 8,
-                    samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
-                    colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else {
-                    window.close(); continue
+                guard let content = window.contentView else {
+                    window.close()
+                    continue
                 }
-                bitmap.size = content.bounds.size
-                content.cacheDisplay(in: content.bounds, to: bitmap)
-                try? bitmap.representation(using: .png, properties: [:])?
-                    .write(to: folder.appending(path: "\(name)-\(appearanceName).png"))
+                content.layoutSubtreeIfNeeded()
+                let bitmap = NSBitmapImageRep(
+                    bitmapDataPlanes: nil,
+                    pixelsWide: Int(ceil(content.bounds.width * 2)),
+                    pixelsHigh: Int(ceil(content.bounds.height * 2)),
+                    bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                    colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+                )
+                if let bitmap {
+                    bitmap.size = content.bounds.size
+                    content.cacheDisplay(in: content.bounds, to: bitmap)
+                    try? bitmap.representation(using: .png, properties: [:])?
+                        .write(to: folder.appending(path: "\(name)-\(appearanceName).png"))
+                }
                 window.close()
-                await Task.yield()
             }
         }
         print("snapshots: \(folder.path(percentEncoded: false))")
@@ -49,8 +53,7 @@ enum Snapshots {
 
     private static func settle() async {
         for _ in 0..<8 {
-            await Task.yield()
-            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+            try? await Task.sleep(for: .milliseconds(50))
         }
     }
 }
@@ -60,26 +63,32 @@ private enum SnapshotMode { case today, person, composing, everyone, search, emp
 private enum SnapshotContent {
     @MainActor
     static func mode(_ mode: SnapshotMode) -> AnyView {
+        let state = WindowState()
         let model = AppModel.sample()
         model.selection = model.library.people.first(where: { $0.name == "Amina Okello" })?.id
         switch mode {
-        case .today: break
-        case .person, .composing, .caughtUp: model.filter = .everyone
-        case .everyone: model.filter = .everyone
-        case .search: model.search = "ba"
+        case .today, .person, .composing:
+            model.filter = .today
+        case .everyone:
+            model.filter = .everyone
+        case .search:
+            model.search = "ba"
         case .empty:
             let empty = AppModel(library: Library(), saver: nil, today: { SampleData.day })
-            return AnyView(MainWindowView().environment(empty))
-        }
-        if mode == .caughtUp {
-            for person in model.library.people {
-                model.setFollowUp(model.today.adding(days: 30), for: person.id)
+            return AnyView(MainWindowView().environment(empty).environment(state))
+        case .caughtUp:
+            var library = SampleData.library
+            let fixed = Date(timeIntervalSince1970: 1_800_000_000)
+            for person in library.people {
+                library.setFollowUp(SampleData.day.adding(days: 30), for: person.id, now: fixed)
             }
-            model.filter = .today
-            model.selection = nil
+            let caughtUp = AppModel(library: library, saver: nil, today: { SampleData.day })
+            return AnyView(MainWindowView().environment(caughtUp).environment(state))
         }
-        let text = mode == .composing ? "Coffee, wants the term sheet. Follow up in 2 weeks" : ""
-        return AnyView(MainWindowView(initialText: text).environment(model))
+        if mode == .composing, let id = model.selection {
+            state.noteDrafts[id] = "Coffee, wants the term sheet. Follow up in 2 weeks"
+        }
+        return AnyView(MainWindowView().environment(model).environment(state))
     }
 }
 

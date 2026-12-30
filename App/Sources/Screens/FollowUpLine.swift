@@ -31,7 +31,7 @@ struct FollowUpLine: View {
         Button { pickingDate = true } label: {
             HStack(spacing: 9) {
                 Image(systemName: "calendar").foregroundStyle(Palette.rose)
-                Text(person.followUp.map { DueText.long($0, today: model.today) } ?? "Set a follow-up")
+                Text(person.followUp.map { DueText.long($0, today: model.today, locale: Locale(identifier: "en_GB")) } ?? "Set a follow-up")
                     .foregroundStyle(late ? Palette.late : Palette.ink)
                     .fixedSize(horizontal: false, vertical: true)
                     .multilineTextAlignment(.leading)

@@ -4,7 +4,7 @@ import SwiftUI
 struct PersonHeader: View {
     @Environment(AppModel.self) private var model
     let person: Person
-    @State private var checkProgress: CGFloat = 1
+    @State private var checkID = 0
 
     var body: some View {
         HStack(alignment: .center, spacing: 22) {
@@ -14,30 +14,51 @@ struct PersonHeader: View {
                 Text(person.name)
                     .font(.pageTitle).foregroundStyle(Palette.ink)
                     .fixedSize(horizontal: false, vertical: true)
-                Text(subtitle).font(.bodyText).foregroundStyle(Palette.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                if !subtitle.isEmpty {
+                    Text(subtitle).font(.bodyText).foregroundStyle(Palette.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Button {
                 model.gotInTouch(person.id)
-                checkProgress = 0
-                withAnimation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.7)) { checkProgress = 1 }
+                checkID += 1
             } label: {
                 HStack(spacing: 7) {
-                    CheckMark().trim(from: 0, to: checkProgress).stroke(Palette.background, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round)).frame(width: 14, height: 12)
+                    AnimatedCheckMark().id(checkID)
                     Text("Got in touch")
                 }
             }
             .buttonStyle(DoneButtonStyle())
-            .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.7), value: checkProgress)
+            .fixedSize()
+            .disabled(model.isReadOnly)
             .accessibilityElement(children: .contain)
+        }
     }
 
     private var subtitle: String {
         [person.role, person.organisation].filter { !$0.isEmpty }.joined(separator: ", ")
     }
+}
 
+private struct AnimatedCheckMark: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var drawn = false
+
+    var body: some View {
+        CheckMark()
+            .trim(from: 0, to: drawn ? 1 : 0)
+            .stroke(Palette.background, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+            .frame(width: 14, height: 12)
+            .accessibilityHidden(true)
+            .onAppear {
+                if reduceMotion {
+                    drawn = true
+                } else {
+                    withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) { drawn = true }
+                }
+            }
+    }
 }
 
 private struct CheckMark: Shape {

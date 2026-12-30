@@ -7,6 +7,8 @@ struct Brief: View {
     @State private var caresAbout = ""
     @State private var promised = ""
     @State private var editing: Field?
+    @State private var editingPersonID: Person.ID?
+    @State private var cancelling = false
     @FocusState private var focused: Field?
 
     private enum Field: Hashable { case caresAbout, promised }
@@ -17,7 +19,7 @@ struct Brief: View {
                 .accessibilityAddTraits(.isHeader)
             row("Last time") {
                 if let last = person.lastInteraction {
-                    Text("\(last.kind.title), \(DueText.date(last.day, today: model.today))")
+                    Text("\(last.kind.title), \(DueText.date(last.day, today: model.today, locale: Locale(identifier: "en_GB")))")
                         .foregroundStyle(Palette.ink)
                 } else {
                     Text("No history yet").foregroundStyle(Palette.secondary)
@@ -25,32 +27,40 @@ struct Brief: View {
             }
             row("Cares about") {
                 if editing == .caresAbout {
-                    field("What they care about", text: $caresAbout, field: .caresAbout) { save($0) }
+                    field("What they care about", text: $caresAbout, field: .caresAbout)
                 } else {
-                    editable(caresAbout.isEmpty ? "Add what they care about" : caresAbout) { editing = .caresAbout }
+                    editable(caresAbout.isEmpty ? "Add what they care about" : caresAbout,
+                             empty: caresAbout.isEmpty) { begin(.caresAbout) }
                 }
             }
             row("You promised") {
                 if editing == .promised {
-                    field("What you promised", text: $promised, field: .promised) { save($0) }
+                    field("What you promised", text: $promised, field: .promised)
                 } else {
-                    Text(promised.isEmpty ? "Nothing promised" : promised)
-                        .font(promised.isEmpty ? .bodyText : .bodyStrong)
-                        .foregroundStyle(promised.isEmpty ? Palette.secondary : Palette.ink)
-                        .contentShape(Rectangle())
-                        .onTapGesture { editing = .promised }
+                    editable(promised.isEmpty ? "Add what you promised" : promised,
+                             empty: promised.isEmpty, strong: !promised.isEmpty) { begin(.promised) }
                 }
             }
         }
-        .onChange(of: person.id) { _, _ in load() }
-        .onChange(of: person.caresAbout) { _, new in caresAbout = new }
-        .onChange(of: person.promised) { _, new in promised = new }
+        .onChange(of: person.id) { _, _ in
+            commit()
+            load()
+        }
+        .onChange(of: person.caresAbout) { _, new in
+            if editing != .caresAbout { caresAbout = new }
+        }
+        .onChange(of: person.promised) { _, new in
+            if editing != .promised { promised = new }
+        }
         .onAppear { load() }
         .onChange(of: focused) { _, new in
-            if new == nil {
-                if editing == .caresAbout { save(caresAbout) }
-                if editing == .promised { save(promised) }
+            guard new == nil, editing != nil else { return }
+            if cancelling {
+                cancelling = false
                 editing = nil
+                editingPersonID = nil
+            } else {
+                commit()
             }
         }
     }
@@ -64,32 +74,64 @@ struct Brief: View {
         }
     }
 
-    private func editable(_ value: String, action: @escaping () -> Void) -> some View {
-        Text(value).font(.bodyText).foregroundStyle(Palette.ink)
-            .fixedSize(horizontal: false, vertical: true)
-            .contentShape(Rectangle()).onTapGesture(perform: action)
-            .accessibilityAddTraits(.isButton)
+    private func editable(_ value: String, empty: Bool, strong: Bool = false,
+                          action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(value)
+                .font(strong ? .bodyStrong : .bodyText)
+                .foregroundStyle(empty ? Palette.secondary : Palette.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
-    private func field(_ title: String, text: Binding<String>, field: Field, save: @escaping (String) -> Void) -> some View {
+    private func field(_ title: String, text: Binding<String>, field: Field) -> some View {
         TextField(title, text: text, axis: .vertical)
             .textFieldStyle(.plain).font(.bodyText)
             .focused($focused, equals: field)
-            .onSubmit { save(text.wrappedValue); editing = nil }
-            .onKeyPress(.escape) { editing = nil; return .handled }
+            .onSubmit(commit)
+            .onKeyPress(.escape) {
+                cancelling = true
+                editing = nil
+                editingPersonID = nil
+                focused = nil
+                return .handled
+            }
     }
 
-    private func save(_ value: String) {
-        guard var updated = model.library.person(person.id) else { return }
-        guard updated.caresAbout != value || updated.promised != value else { return }
-        if editing == .caresAbout { updated.caresAbout = value }
-        if editing == .promised { updated.promised = value }
-        model.save(updated)
+    private func begin(_ field: Field) {
+        caresAbout = person.caresAbout
+        promised = person.promised
+        cancelling = false
+        editingPersonID = person.id
+        editing = field
+        focused = field
+    }
+
+    private func commit() {
+        guard let field = editing, let id = editingPersonID,
+              var updated = model.library.person(id) else {
+            editing = nil
+            editingPersonID = nil
+            focused = nil
+            return
+        }
+        switch field {
+        case .caresAbout: updated.caresAbout = caresAbout
+        case .promised: updated.promised = promised
+        }
+        editing = nil
+        editingPersonID = nil
+        focused = nil
+        if updated != model.library.person(id) { model.save(updated) }
     }
 
     private func load() {
         caresAbout = person.caresAbout
         promised = person.promised
         editing = nil
+        editingPersonID = nil
+        focused = nil
     }
 }

@@ -4,8 +4,8 @@ import UniformTypeIdentifiers
 
 struct SidebarView: View {
     @Environment(AppModel.self) private var model
+    @Environment(WindowState.self) private var window
     @FocusState.Binding var focus: WindowFocus?
-    @Binding var route: EditorRoute?
     @State private var dragged: PersonGroup.ID?
 
     private var groups: [PersonGroup] {
@@ -13,56 +13,55 @@ struct SidebarView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text("Cram")
-                .font(.composerTitle)
-                .foregroundStyle(Palette.secondary)
-                .padding(.top, 58)
-                .padding(.leading, 20)
-                .padding(.bottom, 24)
-            destinations
-            Text("Groups")
-                .font(.listHeading)
-                .foregroundStyle(Palette.secondary)
-                .padding(.horizontal, 20)
-                .padding(.top, 26)
-                .padding(.bottom, 10)
-                .accessibilityAddTraits(.isHeader)
-            ForEach(groups) { group in
-                destination(group.name, icon: nil, colour: group.colour.dot,
-                            count: model.list.count(.group(group.id)),
-                            selected: model.filter == .group(group.id)) {
-                    model.filter = .group(group.id)
-                    focus = .list
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                destinations
+                    .padding(.top, 54)
+                Text("Groups")
+                    .font(.listHeading)
+                    .foregroundStyle(Palette.secondary)
+                    .padding(.horizontal, 20)
+                    .padding(.top, 26)
+                    .padding(.bottom, 10)
+                    .accessibilityAddTraits(.isHeader)
+                ForEach(groups) { group in
+                    destination(group.name, icon: nil, colour: group.colour.dot,
+                                count: model.list.count(.group(group.id)),
+                                selected: model.filter == .group(group.id)) {
+                        model.filter = .group(group.id)
+                        focus = .list
+                    }
+                    .onDrag { dragged = group.id; return NSItemProvider(object: group.id.uuidString as NSString) }
+                    .onDrop(of: [UTType.text], delegate: GroupDrop(model: model, target: group.id, dragged: $dragged))
+                    .contextMenu {
+                        Button("Edit group") { window.sheet = .group(group) }
+                        Button("Delete group", role: .destructive) { model.delete(group: group.id) }
+                    }
+                    .opacity(dragged == group.id ? 0.45 : 1)
                 }
-                .onDrag { dragged = group.id; return NSItemProvider(object: group.id.uuidString as NSString) }
-                .onDrop(of: [UTType.text], delegate: GroupDrop(model: model, target: group.id, dragged: $dragged))
-                .contextMenu {
-                    Button("Edit group") { route = .group(group) }
-                    Button("Delete group", role: .destructive) { model.delete(group: group.id) }
+                Button { window.sheet = .group(nil) } label: {
+                    HStack(spacing: 11) {
+                        Image(systemName: "plus").frame(width: 16)
+                        Text("New group")
+                    }
+                    .font(.small)
+                    .foregroundStyle(Palette.secondary)
+                    .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+                    .padding(.horizontal, 12)
+                    .contentShape(Rectangle())
                 }
-                .opacity(dragged == group.id ? 0.45 : 1)
+                .buttonStyle(.plain)
+                .focusable(false)
             }
-            Button { route = .group(nil) } label: {
-                HStack(spacing: 11) {
-                    Image(systemName: "plus").frame(width: 16)
-                    Text("New group")
-                }
-                .font(.small)
-                .foregroundStyle(Palette.secondary)
-                .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
-                .padding(.horizontal, 12)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .focusable(false)
-            Spacer()
+            .padding(.bottom, 20)
         }
         .frame(width: Metrics.sidebarWidth)
         .frame(maxHeight: .infinity, alignment: .top)
         .background(Palette.sidebar)
         .focusable()
+        .focusEffectDisabled()
         .focused($focus, equals: .sidebar)
+        .focusSection()
         .accessibilityElement(children: .contain)
     }
 
@@ -101,7 +100,7 @@ struct SidebarView: View {
                 Spacer(minLength: 4)
                 if count > 0 { Text("\(count)").foregroundStyle(Palette.secondary) }
             }
-            .font(.system(size: 13, weight: selected ? .semibold : .regular))
+            .font(selected ? .bodyStrong : .bodyText)
             .foregroundStyle(Palette.ink)
             .padding(.horizontal, 10)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -113,6 +112,7 @@ struct SidebarView: View {
         .focusable(false)
         .accessibilityLabel(title)
         .accessibilityValue(count == 0 ? "" : "\(count) people")
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
@@ -124,7 +124,7 @@ private struct GroupDrop: DropDelegate {
     func performDrop(info: DropInfo) -> Bool {
         defer { dragged = nil }
         guard let id = dragged else { return false }
-        var ids = model.library.groups.sorted { $0.order < $1.order }.map(\.id)
+        var ids = model.library.groups.map(\.id)
         guard let source = ids.firstIndex(of: id), source != ids.firstIndex(of: target) else { return false }
         ids.remove(at: source)
         ids.insert(id, at: ids.firstIndex(of: target) ?? ids.endIndex)

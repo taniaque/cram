@@ -3,7 +3,6 @@ import SwiftUI
 struct PersonPageView: View {
     let person: Person?
     @FocusState.Binding var focus: WindowFocus?
-    var initialText = ""
 
     var body: some View {
         GeometryReader { geometry in
@@ -12,12 +11,12 @@ struct PersonPageView: View {
                     VStack(alignment: .leading, spacing: 30) {
                         PersonHeader(person: person)
                         FollowUpLine(person: person)
-                        NoteBox(person: person, focus: noteFocus, onSave: {}, initialText: initialText)
+                        NoteBox(person: person, focus: noteFocus, onSave: {})
                         Brief(person: person)
                         HistoryList(person: person)
                     }
                     .padding(.top, 36)
-                    .padding(.horizontal, max(24, min(56, (geometry.size.width - Metrics.readingWidth) / 2 + 24)))
+                    .padding(.horizontal, max(28, min(56, (geometry.size.width - Metrics.readingWidth) / 2)))
                     .padding(.bottom, 48)
                     .frame(maxWidth: Metrics.readingWidth, alignment: .leading)
                     .frame(maxWidth: .infinity)
@@ -31,6 +30,7 @@ struct PersonPageView: View {
             .focused($focus, equals: .person)
         }
         .frame(minWidth: 380, maxWidth: .infinity, maxHeight: .infinity)
+        .focusSection()
     }
 
     private var noteFocus: Binding<Bool> {
