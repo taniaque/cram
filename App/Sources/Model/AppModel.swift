@@ -82,7 +82,10 @@ final class AppModel {
     }
 
     @ObservationIgnored
-    var undoManager: UndoManager? = UndoManager()
+    var undoManager: UndoManager? = UndoManager() {
+        // Every step keeps the library as it was, so the number of steps has a limit.
+        didSet { undoManager?.levelsOfUndo = 50 }
+    }
     @ObservationIgnored
     private var cachedList: PeopleList
     @ObservationIgnored

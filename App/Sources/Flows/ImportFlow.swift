@@ -22,7 +22,7 @@ struct ImportFlow: View {
 
     private enum Step: Equatable { case choose, review, done }
     enum Source: Equatable { case contacts, linkedIn }
-    private enum Problem: Equatable { case contactsDenied, contactsUnreadable, notLinkedIn, emptyFile, unreadable }
+    private enum Problem: Equatable { case contactsDenied, contactsRestricted, contactsUnreadable, notLinkedIn, emptyFile, unreadable }
 
     init() {
         _step = State(initialValue: .choose)
@@ -323,6 +323,8 @@ struct ImportFlow: View {
             await finishReading(candidates, source: .contacts)
         } catch ContactsService.ContactsError.denied {
             problem = .contactsDenied
+        } catch ContactsService.ContactsError.restricted {
+            problem = .contactsRestricted
         } catch {
             problem = .contactsUnreadable
         }
@@ -404,6 +406,8 @@ struct ImportFlow: View {
         switch problem {
         case .contactsDenied:
             "Cram cannot read Contacts. Turn on Cram in System Settings › Privacy & Security › Contacts, then try again."
+        case .contactsRestricted:
+            "This Mac does not allow apps to read Contacts. Import a LinkedIn Connections file instead."
         case .contactsUnreadable:
             "Cram could not read Contacts. Try again, or import a LinkedIn Connections file instead."
         case .notLinkedIn:

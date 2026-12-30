@@ -3,25 +3,17 @@ import Contacts
 import Foundation
 
 nonisolated final class ContactsService: @unchecked Sendable {
-    enum ContactsError: LocalizedError {
-        case denied
-
-        var errorDescription: String? {
-            switch self {
-            case .denied:
-                "Cram needs Contacts access to import your network. Turn on Cram in System Settings > Privacy & Security > Contacts, then try again."
-            }
-        }
-    }
+    enum ContactsError: Error { case denied, restricted }
 
     func importCandidates() async throws -> [ImportCandidate] {
-        let status = CNContactStore.authorizationStatus(for: .contacts)
-        if status == .notDetermined {
-            let granted = try await CNContactStore().requestAccess(for: .contacts)
-            guard granted else { throw ContactsError.denied }
+        if CNContactStore.authorizationStatus(for: .contacts) == .notDetermined {
+            // A "Don't Allow" arrives as an error; the status below says the same in our own words.
+            _ = try? await CNContactStore().requestAccess(for: .contacts)
         }
-        guard CNContactStore.authorizationStatus(for: .contacts) == .authorized else {
-            throw ContactsError.denied
+        switch CNContactStore.authorizationStatus(for: .contacts) {
+        case .authorized: break
+        case .restricted: throw ContactsError.restricted
+        default: throw ContactsError.denied
         }
 
         return try await Task.detached(priority: .userInitiated) {
