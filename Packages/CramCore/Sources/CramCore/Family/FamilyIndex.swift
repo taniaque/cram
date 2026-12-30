@@ -32,23 +32,19 @@ public struct FamilyEntry: Identifiable, Hashable, Sendable {
 /// A link is stored once and seen on both pages.
 public struct FamilyIndex: Sendable {
     private let peopleByID: [Person.ID: Person]
-    private let membersByOwner: [Person.ID: [FamilyMember]]
     private let linksTo: [Person.ID: [(owner: Person, member: FamilyMember)]]
 
     public init(people: [Person]) {
         var peopleByID: [Person.ID: Person] = [:]
-        var membersByOwner: [Person.ID: [FamilyMember]] = [:]
         var linksTo: [Person.ID: [(owner: Person, member: FamilyMember)]] = [:]
         for person in people where person.deleted == nil {
             peopleByID[person.id] = person
-            membersByOwner[person.id] = person.family
             for member in person.family {
                 guard let personID = member.personID else { continue }
                 linksTo[personID, default: []].append((person, member))
             }
         }
         self.peopleByID = peopleByID
-        self.membersByOwner = membersByOwner
         self.linksTo = linksTo
     }
 
@@ -101,7 +97,7 @@ public struct FamilyIndex: Sendable {
             if !partners.contains(where: { $0.id == partner.id }) { partners.append(partner) }
         }
         for partner in partners {
-            for member in membersByOwner[partner.id] ?? [] {
+            for member in partner.family {
                 guard member.relation == .child, member.personID != id else { continue }
                 let linked = member.personID.flatMap { peopleByID[$0] }
                 let name = linked?.name ?? member.name

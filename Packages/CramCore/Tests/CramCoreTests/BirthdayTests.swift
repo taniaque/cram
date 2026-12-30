@@ -61,10 +61,14 @@ private func member(
     // Far away in a normal year the date is written as it is.
     #expect(Birthdays.line(leap, today: day("2027-01-06")) == "29 February, 26 years old")
     // Close in a normal year it falls on 28 February.
+    #expect(Birthdays.line(leap, today: day("2027-02-27")) == "Tomorrow, turns 27")
+    #expect(Birthdays.line(leap, today: day("2027-02-28")) == "Today, turns 27")
     #expect(Birthdays.line(leap, today: day("2027-02-20")) == "Sunday 28 February, turns 27")
     // Close in a leap year it stays 29 February.
     #expect(Birthdays.line(leap, today: day("2028-02-20")) == "Tuesday 29 February, turns 28")
     #expect(Birthdays.line(leap, today: day("2028-02-29")) == "Today, turns 28")
+    let expected = Birthday(day: 29, month: 2, year: 2028)!
+    #expect(Birthdays.line(expected, today: day("2027-01-06")) == "29 February")
 }
 
 @Test func lineWithoutAYear() {
