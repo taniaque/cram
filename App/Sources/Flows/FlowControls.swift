@@ -6,15 +6,17 @@ struct FlowField: View {
 
     private let submit: (() -> Void)?
 
-    init(_ title: String, text: Binding<String>, placeholder: String = "", onSubmit: (() -> Void)? = nil) {
+    init(_ title: String, text: Binding<String>, placeholder: String = "", label: String? = nil, onSubmit: (() -> Void)? = nil) {
         _text = text
         self.title = title
         self.placeholder = placeholder
+        self.label = label
         self.submit = onSubmit
     }
 
     let title: String
     let placeholder: String
+    let label: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -27,7 +29,7 @@ struct FlowField: View {
                 .foregroundStyle(Palette.ink)
                 .lineLimit(1)
                 .focused($focused)
-                .accessibilityLabel(title.isEmpty ? placeholder : title)
+                .accessibilityLabel(label ?? (title.isEmpty ? placeholder : title))
                 .onSubmit { submit?() }
         }
         .padding(.bottom, 5)

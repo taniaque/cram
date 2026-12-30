@@ -12,6 +12,9 @@ struct PersonEditor: View {
     @State private var tagText = ""
     @State private var showingSuggestions = false
     @State private var showingContacts = false
+    @State private var showingNewGroup = false
+    @State private var confirmation: Confirmation?
+    @State private var showingConfirmation = false
     @FocusState private var focused: Field?
 
     private struct DetailRow: Identifiable, Equatable {
@@ -21,8 +24,6 @@ struct PersonEditor: View {
 
     private enum Field: Hashable { case name, role, organisation, tags, email(UUID), phone(UUID), linkedIn, caresAbout, promised, followUp }
     private enum Confirmation: Equatable { case discard, delete }
-    @State private var confirmation: Confirmation?
-    @State private var showingConfirmation = false
 
     init(person: Person?) {
         let draft = person ?? Person(name: "")
@@ -112,8 +113,8 @@ struct PersonEditor: View {
 
                     DisclosureGroup("Contact details", isExpanded: $showingContacts) {
                         VStack(alignment: .leading, spacing: 20) {
-                            detailRows("Email addresses", noun: "email", rows: $emailRows, placeholder: "name@example.com", field: Field.email)
-                            detailRows("Phone numbers", noun: "phone", rows: $phoneRows, placeholder: "+44 20 7946 0000", field: Field.phone)
+                            detailRows("Email addresses", noun: "Email", rows: $emailRows, placeholder: "name@example.com", focus: Field.email)
+                            detailRows("Phone numbers", noun: "Phone", rows: $phoneRows, placeholder: "+44 20 7946 0000", focus: Field.phone)
                             FlowField("LinkedIn", text: $draft.linkedIn, placeholder: "Profile link", onSubmit: save)
                                 .focused($focused, equals: .linkedIn)
                         }
@@ -148,6 +149,7 @@ struct PersonEditor: View {
             .scrollIndicators(.visible)
         }
         .frame(width: 480)
+        .frame(maxHeight: 540)
         .background(Palette.background)
         .onAppear {
             showingContacts = !draft.emails.isEmpty || !draft.phones.isEmpty || !draft.linkedIn.isEmpty
@@ -175,8 +177,6 @@ struct PersonEditor: View {
         .sheet(isPresented: $showingNewGroup) { GroupEditor(group: nil) }
     }
 
-    @State private var showingNewGroup = false
-
     private var header: some View {
         HStack {
             Button("Cancel") { requestCancel() }
@@ -198,7 +198,7 @@ struct PersonEditor: View {
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(Palette.late)
-                    .padding(.leading, 12)
+                .padding(.leading, 12)
             }
         }
         .padding(.horizontal, 20)
@@ -250,35 +250,39 @@ struct PersonEditor: View {
     }
 
     private func detailRows(
-        _ title: String, noun: String, rows: Binding<[DetailRow]>, placeholder: String, field: @escaping (UUID) -> Field
+        _ title: String, noun: String, rows: Binding<[DetailRow]>, placeholder: String, focus: @escaping (DetailRow.ID) -> Field
     ) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title).font(.small).foregroundStyle(Palette.secondary)
-            ForEach(rows) { row in
+            ForEach(Array(rows.wrappedValue.enumerated()), id: \.element.id) { index, row in
+                let position = "\(noun) \(index + 1) of \(rows.wrappedValue.count)"
+                let label = row.text.isEmpty ? position : "\(position): \(row.text)"
                 HStack(spacing: 8) {
                     FlowField("", text: Binding(
                         get: { rows.wrappedValue.first { $0.id == row.id }?.text ?? "" },
                         set: { text in
-                            guard let index = rows.wrappedValue.firstIndex(where: { $0.id == row.id }) else { return }
-                            rows.wrappedValue[index].text = text
+                            guard let at = rows.wrappedValue.firstIndex(where: { $0.id == row.id }) else { return }
+                            rows.wrappedValue[at].text = text
                         }
-                    ), placeholder: placeholder, onSubmit: save)
-                    .focused($focused, equals: field(row.id))
+                    ), placeholder: placeholder, label: label, onSubmit: save)
+                        .focused($focused, equals: focus(row.id))
                     Button { rows.wrappedValue.removeAll { $0.id == row.id } } label: {
                         Image(systemName: "minus.circle")
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(Palette.secondary)
-                    .accessibilityLabel("Remove \(noun)")
+                    .accessibilityLabel("Remove \(noun.lowercased()) \(index + 1)")
                 }
             }
-            Button("Add \(noun)") {
+            Button {
                 let row = DetailRow(text: "")
                 rows.wrappedValue.append(row)
-                focused = field(row.id)
+                focused = focus(row.id)
+            } label: {
+                Text("Add \(noun.lowercased())")
             }
-            .buttonStyle(.plain)
-            .foregroundStyle(Palette.action)
+                .buttonStyle(.plain)
+                .foregroundStyle(Palette.action)
         }
     }
 
@@ -291,6 +295,7 @@ struct PersonEditor: View {
                         .foregroundStyle(Palette.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     Button("Show") {
+                        model.filter = .everyone
                         model.search = ""
                         model.selection = duplicate.id
                         dismiss()
