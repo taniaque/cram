@@ -75,12 +75,6 @@ struct MainWindowView: View {
             }
             window.focusRequest = nil
         }
-        .onReceive(NotificationCenter.default.publisher(for: .cramWillQuit)) { _ in
-            window.persistDrafts()
-        }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
-            window.persistDrafts()
-        }
     }
 
     private func ensureSelection(selectingPlace: Bool) {

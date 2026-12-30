@@ -58,6 +58,40 @@ private func person(_ id: UUID = UUID(), name: String = "Amina Okello", followUp
     #expect(library.takeChanges().isEmpty)
 }
 
+@Test func anIgnoredFollowUpBehavesExactlyLikeNoFollowUpWords() {
+    let id = UUID()
+    var library = Library(people: [person(id, followUp: day("2027-03-01"))])
+    library.log(
+        note: "Lunch, follow up tomorrow\r\n", for: id, today: day("2027-01-01"),
+        ignoreFollowUp: true, now: later
+    )
+    #expect(library.person(id)?.history.first?.text == "Lunch, follow up tomorrow")
+    #expect(library.person(id)?.history.first?.kind == .meal)
+    #expect(library.person(id)?.history.first?.kindIsChosen == false)
+    #expect(library.person(id)?.followUp == day("2027-03-01"))
+}
+
+@Test func ignoringAFollowUpStillRollsAnExpiredOneLikeAnyOtherNote() {
+    let id = UUID()
+    var library = Library(people: [person(id, followUp: day("2026-12-01"))])
+    library.log(
+        note: "Tea, follow up tomorrow", for: id, today: day("2027-01-01"),
+        kind: .call, ignoreFollowUp: true, now: later
+    )
+    #expect(library.person(id)?.history.first?.kind == .call)
+    #expect(library.person(id)?.history.first?.kindIsChosen == true)
+    #expect(library.person(id)?.followUp == day("2027-02-01"))
+}
+
+@Test func aBlankNoteWithAnIgnoredFollowUpChangesNothing() {
+    let id = UUID()
+    var library = Library(people: [person(id, followUp: day("2027-03-01"))])
+    library.log(note: " \r\n ", for: id, today: day("2027-01-01"), ignoreFollowUp: true, now: later)
+    #expect(library.person(id)?.history.isEmpty == true)
+    #expect(library.person(id)?.followUp == day("2027-03-01"))
+    #expect(library.takeChanges().isEmpty)
+}
+
 @Test func preparingAnEditedEntryTrimsTheTextAndRefusesEmptyText() {
     let entry = Interaction(day: day("2027-01-01"), text: "  Lunch\r\n ", kind: .note, created: created)
     #expect(entry.preparedForSave()?.text == "Lunch")
