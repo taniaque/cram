@@ -13,6 +13,14 @@ struct MainWindowView: View {
     @Environment(\.undoManager) private var undoManager
     @Environment(\.openWindow) private var openWindow
     @FocusState private var focus: WindowFocus?
+    @State private var keeping: Task<Void, Never>?
+    @State private var hasBeenKey = false
+
+    /// What stands beside the sidebar.
+    private struct Screen: Hashable {
+        let filter: PeopleFilter
+        let page: Person.ID?
+    }
 
     private var person: Person? {
         guard let id = model.selection else { return nil }
@@ -33,9 +41,6 @@ struct MainWindowView: View {
                 PersonPageView(person: person, focus: $focus)
             }
         }
-        // Where the keyboard goes at launch, and whenever the part that had it leaves the screen.
-        // macOS would choose the sidebar.
-        .defaultFocus($focus, model.todayPage == nil ? .list : .person)
         .frame(minWidth: 960, minHeight: 600)
         .background(Palette.background)
         .overlay(alignment: .bottom) { NoticeBar() }
@@ -59,14 +64,24 @@ struct MainWindowView: View {
             model.showWindow = { openWindow(id: "main") }
             window.dropDraftsOfDeleted(in: model.library)
             ensureSelection(selectingPlace: false)
-            focus = .list
+            keepKeyboard(in: .list)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
+            guard !hasBeenKey else { return }
+            hasBeenKey = true
+            keepKeyboard(in: .list)
         }
         .onChange(of: model.filter) { _, new in
             if new != .everyone { window.beforeSearch = nil }
-            // The note or page that had the keyboard is gone; the next one must not take it.
-            window.noteFocused = false
-            if focus == .person || focus == nil { focus = .list }
             ensureSelection(selectingPlace: true)
+        }
+        .onChange(of: Screen(filter: model.filter, page: model.todayPage?.id)) { old, new in
+            // The note that had the keyboard is gone; the next one must not take it.
+            window.noteFocused = false
+            // The arrow keys walk through the sidebar, and a search from Today goes on in its field.
+            if focus == .sidebar, old.filter != new.filter { return }
+            if window.beforeSearch?.filter == .today { return }
+            keepKeyboard(in: new.page == nil ? .list : .person)
         }
         .onChange(of: model.search) { old, new in
             if old.isEmpty, !new.isEmpty {
@@ -91,6 +106,7 @@ struct MainWindowView: View {
         }
         .onKeyPress(.escape) {
             if model.todayPage != nil {
+                guard !Keyboard.isWriting else { return .ignored }
                 model.pageInToday = nil
                 return .handled
             }
@@ -101,9 +117,27 @@ struct MainWindowView: View {
         .onChange(of: window.focusRequest) { _, request in
             guard let request else { return }
             // The list takes this one itself: on Today its search field is not there yet.
-            if request == .search { return searchFromToday() }
-            focus = request
+            if request == .search {
+                keeping?.cancel()
+                return searchFromToday()
+            }
             window.focusRequest = nil
+            keepKeyboard(in: request)
+        }
+    }
+
+    /// Gives the keyboard to one part of the window and sees to it that it stays there. When a part
+    /// comes or goes, macOS hands the keyboard to the sidebar a moment later. A key or a click ends it.
+    private func keepKeyboard(in place: WindowFocus) {
+        let start = ProcessInfo.processInfo.systemUptime
+        focus = place
+        keeping?.cancel()
+        keeping = Task {
+            for _ in 0..<25 {
+                try? await Task.sleep(for: .milliseconds(20))
+                if Task.isCancelled || Keyboard.wasUsed(after: start) || window.noteFocused { return }
+                if focus != place { focus = place }
+            }
         }
     }
 

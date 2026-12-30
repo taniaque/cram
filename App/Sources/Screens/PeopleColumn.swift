@@ -361,7 +361,7 @@ private struct TypeToSearch: ViewModifier {
     }
 
     private func startSearch(_ press: KeyPress) -> KeyPress.Result {
-        guard focus == .list || focus == .sidebar,
+        guard focus == .list || focus == .sidebar, !Keyboard.isWriting,
               press.modifiers.isDisjoint(with: [.command, .control, .option] as EventModifiers)
         else { return .ignored }
         model.search += press.characters
