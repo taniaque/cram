@@ -30,8 +30,10 @@ Milestone 2, the screens, is merged. Cram builds, starts and quits on a real Mac
 - [x] Today is about people, not tasks. The owner said on 30 December 2026: "Dont make it a todo app. Strictly relationship management." So the circles to tick, the list "You promised" and "Done today" are gone. Each person shows what was last talked about and how long ago, a promise is part of that line, up to three people are worth a hello, and "In touch today" closes the page. This rule holds for every screen: no checkboxes, no task lists, no "done"
 - [x] Corrections from two more checks of the whole app: keyboard and search on Today, saving at once, reminders that open a closed window, family links. The sun is always full and turns when somebody was reached; it no longer measures the day
 - [x] A guide for the owner in `docs/GUIDE.md`, written against the code
-- [x] The freeze of the clicking tests is gone since each circle in the week is a button of its own. On the Intel builder the icon service of macOS can stop answering, which looks the same: `scripts/test-mac.sh` restarts it and records what the app does (`sample-*.txt`, `icons.txt`, `processes.txt` in the failures)
+- [x] The freeze of the clicking tests is gone since each circle in the week is a button of its own. On the Intel builder the icon service of macOS never answers, which looks the same, so that one only builds and takes the pictures. `scripts/test-mac.sh` records what the app does (`sample-*.txt` in the failures)
 - [x] Two people who share an email address and only half of a name are asked about at import, never joined silently. One page's words about a family member stay off the other page. Only one copy of Cram runs at a time
+- [ ] Introductions, asked for by the owner on 30 December 2026 after a look at research and other apps (`work/intro-core`, the screens follow): one note stands in both histories, names are found after "introduced", "Met through" on a person's page
+- [ ] "Worth a hello" reaches people nobody has written about yet, at most one in three, from different groups (`work/hello`), asked for with the introductions
 - [ ] The import shows everything it joins, changes or leaves out (`work/import-care`): joined entries, who somebody is in Cram with "Not the same person", different LinkedIn addresses and birthdays, a file that was cut off, cards without a name
 - [ ] The keyboard on Today: the note, the search and the list get it at the right moment, no typed letter is lost. Repaired after the clicking tests; the Mac build must still confirm it
 
@@ -52,7 +54,7 @@ Rule for the stored files: any new field, type or date format raises `version` i
 - macOS 14 or later, for Intel and Apple silicon. Sandboxed, signed ad hoc, no paid developer account.
 - `Cram --snapshots` saves pictures of the main screens in light and dark mode. Every Mac build runs it. Each screen is shown in a real window and `scripts/build-mac.sh` photographs it. The build machine has no Retina screen, so the pictures are at single resolution.
 
-- Mac builds run on an ARM and an Intel Mac at GitHub, because either can be without free machines. `[skip ci]` in the last commit message pushes without starting a build.
+- Mac builds run on three Macs at GitHub (macOS 26, macOS 15 and macOS 26 on Intel), because any of them can be without free machines. The first two run the clicking tests. `[skip ci]` in the last commit message pushes without starting a build.
 
 ## Starting a new session
 
