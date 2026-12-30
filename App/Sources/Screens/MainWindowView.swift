@@ -63,6 +63,9 @@ struct MainWindowView: View {
         }
         .onChange(of: model.filter) { _, new in
             if new != .everyone { window.beforeSearch = nil }
+            // The note or page that had the keyboard is gone; the next one must not take it.
+            window.noteFocused = false
+            if focus == .person || focus == nil { focus = .list }
             ensureSelection(selectingPlace: true)
         }
         .onChange(of: model.search) { old, new in

@@ -62,6 +62,16 @@ final class CramUITests: XCTestCase {
         title("Wednesday 30 December")
     }
 
+    func testAShortcutLeavesTheNoteBehind() {
+        row("Mei Tanaka").click()
+        app.typeText("Lunch")
+        app.typeKey("3", modifierFlags: .command)
+        title("Everyone")
+        app.typeText("costa")
+        value(search, "costa")
+        see(row("Rafael Costa"))
+    }
+
     func testLettersTypedFastOnTodayAllReachTheSearch() {
         app.typeText("costa")
         value(search, "costa")
