@@ -37,6 +37,7 @@ SHAPES = [
 ]
 SHAPES = [(name, re.compile(rx)) for name, rx in SHAPES]
 LONG_RUN = re.compile(rb"[A-Za-z0-9]{28,}")
+PIECE = re.compile(rb"[A-Z]?[a-z]+|[A-Z]+|[0-9]+")
 
 BLOCKED_FILES = re.compile(
     r"(?i)(^|/)\.env($|\.)|\.(vcf|vcard|abbu|csv|tsv|xlsx?|sqlite3?|db|store|store-wal|store-shm"
@@ -79,11 +80,12 @@ def private_words():
 
 
 def looks_random(run):
-    """Random mixed-case strings change character class far more often than names do."""
-    kinds = ["d" if 48 <= c <= 57 else "u" if 65 <= c <= 90 else "l" for c in run]
-    if "u" not in kinds or "l" not in kinds:
+    """Random strings break into far shorter pieces than names such as followUpDateFormatter do."""
+    if not re.search(rb"[a-z]", run) or not re.search(rb"[A-Z]", run):
         return False
-    return sum(a != b for a, b in zip(kinds, kinds[1:])) / (len(kinds) - 1) >= 0.38
+    pieces = PIECE.findall(run)
+    rate, numbers = len(pieces) / len(run), sum(p.isdigit() for p in pieces)
+    return rate >= 0.40 or (numbers >= 1 and rate >= 0.32) or (numbers >= 2 and rate >= 0.24)
 
 
 class Scanner:

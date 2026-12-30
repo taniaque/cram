@@ -10,7 +10,7 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ALNUM = string.ascii_letters + string.digits
-rng = random.SystemRandom()
+rng = random.Random(7)  # the same fake keys on every run
 STEP, MISTRAL = ("".join(rng.choice(ALNUM) for _ in range(n)) for n in (64, 32))
 results = []
 
@@ -60,7 +60,8 @@ with tempfile.TemporaryDirectory() as tmp:
         return code, out
 
     check("ordinary file", *commit("Coffee with Amina. Follow up in 2 weeks.\n", known), False)
-    check("ordinary Swift", *commit("let nextFollowUpDateFormatterForAccessibilityLabel = 1\n",
+    check("ordinary Swift", *commit("func calendarDayRejectsDatesThatDoNotExist() {}\n"
+                                    "func importOf5000PeopleStaysQuickEnough() {}\n",
                                     clean, "A.swift"), False)
     check("StepFun key, exact value", *commit(f"x {STEP} y\n", known), True)
     check("Mistral key, exact value", *commit(f"x {MISTRAL} y\n", known), True)
