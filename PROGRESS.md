@@ -44,6 +44,10 @@ Milestone 2, the screens, is merged. Cram builds, starts and quits on a real Mac
 
 Milestone 3, the first version on the owner's Mac: accessibility pass, keyboard only, 5,000 people, first release build.
 
+- [x] First build with every check green, run 52842127842 at `2f4d0d6`: 563 logic tests, and all 40 clicking tests on macOS 15 and macOS 26. The Intel Mac builds and photographs only
+- [x] `Cram-macos-15.zip` of that run was sent to the owner on 30 December 2026
+- [ ] The owner has installed and opened it. Not yet seen on a real Mac: the import from Contacts with real people, and a reminder arriving as a notification
+
 Milestone 4, two features the owner chose after a look at other products. Both are built and wait until the first version runs on the owner's Mac. Nothing else is added without asking.
 
 - [ ] A rhythm per person (`work/rhythm`). Reviewed. Its own step from version 1 to 2 is taken by "Don’t suggest" and the next by "No reply", so it raises the stored version from 3 to 4. For a person who is not suggested a rhythm sets no day
