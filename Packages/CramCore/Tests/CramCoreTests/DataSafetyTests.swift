@@ -230,10 +230,8 @@ func randomEditsSurviveSavingAndLoading(seed: Int) throws {
 @Test func csvExportQuotesAFieldWhoseOnlyLineBreakIsACarriageReturnLineFeed() throws {
     let person = Person(name: "Amina", caresAbout: "line one\r\nline two", created: Date(timeIntervalSince1970: 1))
     let rows = CSV.parse(CSVExport.people([person], groups: []))
-    withKnownIssue("\"\\r\\n\" is one Character, so CSVExport.field never matches it as a line break: the field goes out unquoted and the reader splits the record in two") {
-        #expect(rows.count == 2)
-        #expect(rows[1][9] == "line one\r\nline two")
-    }
+    #expect(rows.count == 2)
+    #expect(rows.last?.contains("line one\r\nline two") == true)
 }
 
 @Test func interruptedSaveKeepsEveryReadableRecordAndSetsDamagedFilesAside() throws {

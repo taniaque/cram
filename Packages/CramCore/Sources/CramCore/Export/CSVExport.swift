@@ -55,7 +55,8 @@ public enum CSVExport {
 
     private static func field(_ value: String) -> String {
         let safe = formulaSafe(value)
-        if safe.contains(where: { $0 == "," || $0 == "\"" || $0 == "\n" || $0 == "\r" }) {
+        // Scalars, because a Windows line break is a single Character that equals neither of its halves.
+        if safe.unicodeScalars.contains(where: { ",\"\n\r".unicodeScalars.contains($0) }) {
             return "\"" + safe.replacingOccurrences(of: "\"", with: "\"\"") + "\""
         }
         return safe
