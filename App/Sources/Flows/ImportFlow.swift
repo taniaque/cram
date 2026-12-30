@@ -102,7 +102,10 @@ struct ImportFlow: View {
         .frame(width: 640, height: 560)
         .background(Palette.background)
         .onExitCommand { requestLeave() }
-        .onChange(of: decisions, initial: true) { _, _ in refreshSummary() }
+        .onChange(of: decisions, initial: true) { old, _ in
+            refreshSummary()
+            refreshDetails(since: old)
+        }
         .onChange(of: selectedGroup) { _, _ in refreshSummary() }
         .confirmationDialog("Leave this review?", isPresented: $showingLeaveConfirmation, titleVisibility: .visible) {
             Button("Leave review", role: .destructive) { dismiss() }
@@ -310,12 +313,19 @@ struct ImportFlow: View {
     private var updateCount: Int { summary?.updated ?? 0 }
 
     private func refreshSummary() {
-        guard let plan else { summary = nil; filledDetails = [:]; return }
+        guard let plan else { summary = nil; return }
+        summary = model.library.summary(plan, decisions: decisions, group: selectedGroup, now: Date())
+    }
+
+    /// Names what the import fills in for everyone who is already here. After an answer only the
+    /// rows with another answer than `old` are worked out again.
+    private func refreshDetails(since old: [Int: ImportPlan.Decision]? = nil) {
+        guard let plan else { filledDetails = [:]; return }
         let now = Date()
-        summary = model.library.summary(plan, decisions: decisions, group: selectedGroup, now: now)
         let peopleByID = Dictionary(existing.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        var details: [Int: String] = [:]
+        var details = old == nil ? [:] : filledDetails
         for item in plan.items {
+            if let old, details[item.id] != nil, old[item.id] == decisions[item.id] { continue }
             let id: Person.ID?
             switch item.outcome {
             case .same(let value), .unchanged(let value): id = value
@@ -455,6 +465,7 @@ struct ImportFlow: View {
         hasReviewChanges = false
         step = .review
         refreshSummary()
+        refreshDetails()
     }
 
     private func addPeople() {

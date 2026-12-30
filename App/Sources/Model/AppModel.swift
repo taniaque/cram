@@ -446,7 +446,7 @@ final class AppModel {
             let scan = Task.detached { NoteSearch.find(query, in: people, excluding: nameMatches) }
             let results = await withTaskCancellationHandler {
                 await scan.value
-            } onCancellation: {
+            } onCancel: {
                 scan.cancel()
             }
             guard let self, self.noteSearchGeneration == generation else { return }
