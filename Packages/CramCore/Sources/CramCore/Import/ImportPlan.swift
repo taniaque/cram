@@ -52,10 +52,10 @@ public struct ImportPlan: Sendable {
 
     /// The people to save. Items without a decision use the default: new adds, same merges, perhaps and unchanged skip.
     public func apply(_ decisions: [Int: Decision], existing: [Person], now: Date) -> [Person] {
-        var activeByID: [Person.ID: Person] = [:]
-        for person in existing where person.deleted == nil {
-            if activeByID[person.id] == nil { activeByID[person.id] = person }
-        }
+        let activeByID = Dictionary(
+            existing.filter { $0.deleted == nil }.map { ($0.id, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
 
         var updates: [Person.ID: Person] = [:]
         var additions: [Person] = []
