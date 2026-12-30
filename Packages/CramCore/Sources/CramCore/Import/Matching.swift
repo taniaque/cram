@@ -118,8 +118,9 @@ struct PersonIndex {
         if let winner = best(certain) {
             if certain.count > 1 { return .perhaps(winner.id) }
             let person = existing[winner.match.position]
-            var filled = person
-            return filled.fill(from: candidate) ? .same(person.id) : .unchanged(person.id)
+            // Filling a copy tells whether the candidate would add anything.
+            var copy = person
+            return copy.fill(from: candidate) ? .same(person.id) : .unchanged(person.id)
         }
 
         if !parts.name.isEmpty { record(&possible, .name(parts.name), strength: 20) }
