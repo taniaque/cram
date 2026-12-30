@@ -9,7 +9,7 @@ struct DaySun: View {
     @State private var lit = 0
     /// The rays that were lit before, so that new ones follow each other from there.
     @State private var litBefore = 0
-    @State private var turned = false
+    @State private var turns = 0
     @State private var swollen = false
 
     /// Between nobody and everybody there is always at least one ray lit and one still to come.
@@ -30,7 +30,7 @@ struct DaySun: View {
                     .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.55)
                         .delay(Double(max(0, ray - litBefore)) * 0.06), value: lit)
             }
-            .rotationEffect(.degrees(turned ? 45 : 0))
+            .rotationEffect(.degrees(Double(turns) * 45))
             Circle().fill(Palette.amber).frame(width: 16, height: 16)
                 .scaleEffect(swollen ? 1.2 : 1)
         }
@@ -42,13 +42,14 @@ struct DaySun: View {
         .onChange(of: [done, total]) { old, _ in
             litBefore = min(lit, share)
             lit = share
-            if total > 0, done == total, old[0] < old[1] { finish() }
+            // Only a person who is done finishes the day, not one who was moved to another day.
+            if done == total, done > old[0] { finish() }
         }
     }
 
     private func finish() {
         guard !reduceMotion else { return }
-        withAnimation(.easeInOut(duration: 0.9)) { turned.toggle() }
+        withAnimation(.easeInOut(duration: 0.9)) { turns += 1 }
         withAnimation(.easeOut(duration: 0.45)) { swollen = true } completion: {
             withAnimation(.easeInOut(duration: 0.45)) { swollen = false }
         }
