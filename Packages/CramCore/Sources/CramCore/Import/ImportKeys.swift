@@ -170,6 +170,7 @@ protocol ImportFields {
     var role: String { get set }
     var organisation: String { get set }
     var linkedIn: String { get set }
+    var birthday: Birthday? { get set }
     var emails: [String] { get set }
     var phones: [String] { get set }
 }
@@ -179,18 +180,36 @@ extension ImportCandidate: ImportFields {}
 
 extension ImportFields {
     /// Fills blank fields from the candidate and adds the contacts it does not have yet.
-    /// True when anything changed.
+    /// True when anything changed. A birthday is filled only where there is none, never replaced.
     @discardableResult
     mutating func fill(from candidate: ImportCandidate) -> Bool {
-        let before = (name, role, organisation, linkedIn, emails, phones)
-        if ImportKeys.isBlank(name), !ImportKeys.isBlank(candidate.name) { name = candidate.name }
-        if ImportKeys.isBlank(role), !ImportKeys.isBlank(candidate.role) { role = candidate.role }
+        var changed = false
+        if ImportKeys.isBlank(name), !ImportKeys.isBlank(candidate.name) {
+            name = candidate.name
+            changed = true
+        }
+        if ImportKeys.isBlank(role), !ImportKeys.isBlank(candidate.role) {
+            role = candidate.role
+            changed = true
+        }
         if ImportKeys.isBlank(organisation), !ImportKeys.isBlank(candidate.organisation) {
             organisation = candidate.organisation
+            changed = true
         }
-        if ImportKeys.isBlank(linkedIn), !ImportKeys.isBlank(candidate.linkedIn) { linkedIn = candidate.linkedIn }
+        if ImportKeys.isBlank(linkedIn), !ImportKeys.isBlank(candidate.linkedIn) {
+            linkedIn = candidate.linkedIn
+            changed = true
+        }
+        if birthday == nil, candidate.birthday != nil {
+            birthday = candidate.birthday
+            changed = true
+        }
+        let emailCount = emails.count
         ImportKeys.appendUnique(candidate.emails, to: &emails) { ImportKeys.emailKey($0) }
+        if emails.count != emailCount { changed = true }
+        let phoneCount = phones.count
         ImportKeys.appendNewPhones(candidate.phones, to: &phones)
-        return before != (name, role, organisation, linkedIn, emails, phones)
+        if phones.count != phoneCount { changed = true }
+        return changed
     }
 }

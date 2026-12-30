@@ -66,7 +66,7 @@ public enum FamilyText {
     }
 
     /// "12 December", without a weekday.
-    private static func date(_ day: CalendarDay, _ locale: Locale) -> String {
+    static func date(_ day: CalendarDay, _ locale: Locale) -> String {
         let utc = TimeZone(identifier: "UTC")!
         let formatter = DateFormatter()
         formatter.locale = locale

@@ -22,8 +22,10 @@ extension ReminderPlanner {
         delivered.compactMap { notification in
             guard let day = day(named: notification.id) else { return nil }
             guard enabled else { return notification.id }
-            let waiting = people.filter { $0.followUp == day }
-            guard let current = plan(waiting, today: day, currentHour: 0).first,
+            // Only those waiting on that very day, so the count of late people stays out of `current`.
+            let relevant = notification.id.hasPrefix("followup-") ? people.filter { $0.followUp == day } : people
+            guard let current = plan(relevant, today: day, currentHour: 0)
+                .first(where: { $0.id == notification.id }),
                   current.title == notification.title, tells(current.body, notification.body)
             else { return notification.id }
             return nil

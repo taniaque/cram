@@ -8,10 +8,12 @@ public struct ImportCandidate: Hashable, Sendable {
     public var emails: [String]
     public var phones: [String]
     public var linkedIn: String
+    public var birthday: Birthday?
 
     public init(
         name: String, role: String = "", organisation: String = "",
-        emails: [String] = [], phones: [String] = [], linkedIn: String = ""
+        emails: [String] = [], phones: [String] = [], linkedIn: String = "",
+        birthday: Birthday? = nil
     ) {
         self.name = name
         self.role = role
@@ -19,6 +21,7 @@ public struct ImportCandidate: Hashable, Sendable {
         self.emails = emails
         self.phones = phones
         self.linkedIn = linkedIn
+        self.birthday = birthday
     }
 }
 
@@ -107,6 +110,7 @@ public struct ImportPlan: Sendable {
             emails: ImportKeys.uniqueValues(candidate.emails) { ImportKeys.emailKey($0) },
             phones: phones,
             linkedIn: candidate.linkedIn,
+            birthday: candidate.birthday,
             created: now,
             modified: now
         )

@@ -84,6 +84,19 @@ public struct Birthday: Hashable, Codable, Sendable {
         self.year = year
     }
 
+    /// Day and month are needed. The year is dropped when missing, 1604 (what Apple writes for
+    /// "no year") or before 1850.
+    public init?(_ components: DateComponents) {
+        guard let month = components.month, let day = components.day else { return nil }
+        let year: Int?
+        if let candidate = components.year, candidate != 1604, candidate >= 1850 {
+            year = candidate
+        } else {
+            year = nil
+        }
+        self.init(day: day, month: month, year: year)
+    }
+
     /// The next birthday on or after `today`; today counts. 29 February falls on 28 February in
     /// other years. A birthday that lies in the future with its year gives that very day.
     public func next(from today: CalendarDay) -> CalendarDay {
