@@ -588,16 +588,25 @@ private struct ImportReview: View {
 
     private func newRow(_ item: ImportPlan.Item) -> some View {
         let chosen = isChosen(item.id)
-        return HStack(spacing: 10) {
-            candidateName(item.candidate)
-            Spacer()
-            Toggle("Add \(item.candidate.name)", isOn: Binding {
-                chosen
-            } set: { decisions[item.id] = $0 ? .add : .skip })
-                .toggleStyle(.checkbox)
-                .labelsHidden()
+        return VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 10) {
+                candidateName(item.candidate)
+                Spacer()
+                Toggle("Add \(item.candidate.name)", isOn: Binding {
+                    chosen
+                } set: { decisions[item.id] = $0 ? .add : .skip })
+                    .toggleStyle(.checkbox)
+                    .labelsHidden()
+            }
+            if item.entries > 1 { joinedLine(item.entries) }
         }
         .padding(.vertical, 5)
+    }
+
+    private func joinedLine(_ count: Int) -> some View {
+        Text("\(count) entries joined")
+            .font(.small)
+            .foregroundStyle(Palette.secondary)
     }
 
     private func perhapsRow(_ item: ImportPlan.Item, peopleByID: [Person.ID: Person]) -> some View {
@@ -624,6 +633,7 @@ private struct ImportReview: View {
                     decisions[item.id] = .merge(person.id, useFileDetails: !usesFile(item.id))
                 }
             }
+            if item.entries > 1 { joinedLine(item.entries) }
         }
         .padding(.vertical, 10)
         .overlay(alignment: .top) { Divider() }
@@ -658,6 +668,7 @@ private struct ImportReview: View {
     private func alreadyRow(_ item: ImportPlan.Item, peopleByID: [Person.ID: Person]) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(item.candidate.name).font(.bodyStrong)
+            if item.entries > 1 { joinedLine(item.entries) }
             if let person = existingID(item).flatMap({ peopleByID[$0] }), detailsDiffer(item.candidate, person) {
                 detailsConflict(item.candidate, person: person, usesFile: usesFile(item.id)) {
                     decisions[item.id] = .merge(person.id, useFileDetails: !usesFile(item.id))
