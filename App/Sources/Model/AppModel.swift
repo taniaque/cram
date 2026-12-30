@@ -239,16 +239,20 @@ final class AppModel {
         change("Move groups", { $0.moveGroups(ids, now: now) })
     }
 
-    func apply(_ plan: ImportPlan, decisions: [Int: ImportPlan.Decision]) {
+    /// New people join `group`. The whole import is one change, so one undo takes it back.
+    func apply(_ plan: ImportPlan, decisions: [Int: ImportPlan.Decision], group: PersonGroup.ID? = nil) {
         guard !isReadOnly else { refuseChange(); return }
         let now = Date()
         let existingIDs = Set(library.people.map(\.id))
         var imported = 0
         guard change("Import people", { library in
-            for person in plan.apply(decisions, existing: library.people, now: now)
+            for var person in plan.apply(decisions, existing: library.people, now: now)
             where library.person(person.id) != person {
+                if !existingIDs.contains(person.id) {
+                    person.groupID = group
+                    imported += 1
+                }
                 library.put(person, now: now)
-                if !existingIDs.contains(person.id) { imported += 1 }
             }
         }) else { return }
         notice = imported == 1 ? "Imported 1 person." : "Imported \(imported) people."
