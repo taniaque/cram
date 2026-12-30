@@ -86,7 +86,8 @@ enum SampleData {
                     (39, "Workshop. Worked through how the next cohort should be chosen.", .meeting),
                     (300, "Call. Introduced the programme and asked about our research plans.", .call),
                 ]
-            ),            person(
+            ),
+            person(
                 "00000000-0000-0000-0000-000000000016", "Daniel Mensah",
                 role: "Researcher", organisation: "Accra Policy Lab",
                 group: friends.id, followUpIn: 40,

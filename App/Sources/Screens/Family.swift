@@ -7,12 +7,11 @@ import SwiftUI
 struct FamilyRow: View {
     @Environment(AppModel.self) private var model
     let person: Person
-    /// Built once per change of the library, not for every line or keystroke.
-    @State private var entries: [FamilyEntry] = []
     @State private var adding = false
     @State private var editing: FamilyEntry?
 
     var body: some View {
+        let entries = model.family.entries(for: person.id)
         VStack(alignment: .leading, spacing: 8) {
             if entries.isEmpty {
                 EditableText(value: "Add family", empty: true) { beginAdd() }
@@ -29,16 +28,13 @@ struct FamilyRow: View {
                     .popover(isPresented: $adding) { editor(for: nil) }
             }
         }
-        .onAppear { rebuild() }
-        .onChange(of: model.library) { _, _ in rebuild() }
-        .onChange(of: person.id) { _, _ in rebuild() }
     }
 
     private func line(_ entry: FamilyEntry) -> some View {
         Button { tap(entry) } label: {
             VStack(alignment: .leading, spacing: 2) {
                 (Text(entry.name).foregroundStyle(entry.person == nil ? Palette.ink : Palette.action)
-                    + Text(" \(FamilyText.details(entry, today: model.today))").foregroundStyle(Palette.secondary))
+                    + Text(", \(FamilyText.details(entry, today: model.today))").foregroundStyle(Palette.secondary))
                 .font(.bodyText)
                 .fixedSize(horizontal: false, vertical: true)
                 if !entry.member.note.isEmpty {
@@ -64,10 +60,13 @@ struct FamilyRow: View {
     }
 
     private func tap(_ entry: FamilyEntry) {
-        guard !model.isReadOnly else { return }
+        // Read-only still opens a contact's page; only the editor stays shut.
         if let linked = entry.person {
             open(linked.id)
-        } else if entry.owner != person.id, let owner = model.library.person(entry.owner) {
+            return
+        }
+        guard !model.isReadOnly else { return }
+        if entry.owner != person.id, let owner = model.library.person(entry.owner) {
             // Kept on another person's record, so that is the page to open.
             open(owner.id)
         } else {
@@ -111,14 +110,10 @@ struct FamilyRow: View {
     }
 
     private func editor(for entry: FamilyEntry?) -> some View {
-        FamilyEditor(page: person, owner: entry?.owner ?? person.id, member: entry?.member) {
+        FamilyEditor(page: person, entry: entry) {
             adding = false
             editing = nil
         }
-    }
-
-    private func rebuild() {
-        entries = FamilyIndex(people: model.library.people).entries(for: person.id)
     }
 }
 
@@ -127,9 +122,8 @@ struct FamilyEditor: View {
     @Environment(AppModel.self) private var model
     /// The person whose page is open; never offered as a contact.
     let page: Person
-    /// Whose record holds the member; the change is saved there.
-    let owner: Person.ID
-    let member: FamilyMember?
+    /// The line being edited, nil for a new member.
+    let entry: FamilyEntry?
     let onClose: () -> Void
 
     @State private var name: String
@@ -140,37 +134,59 @@ struct FamilyEditor: View {
     @State private var year = ""
     @State private var note: String
     @State private var impossibleDate = false
-    @State private var highlighted = 0
+    @State private var highlighted = -1
+    @State private var closed = false
     @FocusState private var focused: Bool
 
-    init(page: Person, owner: Person.ID, member: FamilyMember?, onClose: @escaping () -> Void) {
+    init(page: Person, entry: FamilyEntry?, onClose: @escaping () -> Void) {
         self.page = page
-        self.owner = owner
-        self.member = member
+        self.entry = entry
         self.onClose = onClose
-        _name = State(initialValue: member?.name ?? "")
-        _linkedID = State(initialValue: member?.personID)
-        _relation = State(initialValue: member?.relation ?? .child)
+        let member = entry?.member
+        // A linked contact gives today's name in the field.
+        _name = State(initialValue: entry?.name ?? "")
+        _linkedID = State(initialValue: entry?.person?.id)
+        _relation = State(initialValue: entry?.relation ?? .child)
         _day = State(initialValue: member?.birthday.map { String($0.day) } ?? "")
         _month = State(initialValue: member?.birthday?.month ?? 0)
         _year = State(initialValue: member?.birthday?.year.map { String($0) } ?? "")
         _note = State(initialValue: member?.note ?? "")
     }
 
+    /// For the snapshot gallery, which has only a member.
+    init(page: Person, owner: Person.ID, member: FamilyMember?, onClose: @escaping () -> Void) {
+        let entry = member.map {
+            FamilyEntry(id: $0.id, owner: owner, member: $0, relation: $0.relation, person: nil, name: $0.name)
+        }
+        self.init(page: page, entry: entry, onClose: onClose)
+    }
+
+    /// True when the record belongs to the other person, as Jonas on Sofie's page.
+    private var foreign: Bool {
+        guard let entry else { return false }
+        return entry.owner != page.id && entry.through == nil
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            nameField
-            if showSuggestions {
-                suggestionList
+            if foreign, let entry {
+                Text(entry.name).font(.bodyText).foregroundStyle(Palette.ink)
+            } else {
+                nameField
+                if showSuggestions {
+                    suggestionList
+                }
             }
-            relationPicker
-            birthdayFields
-            if impossibleDate {
-                Text("That day does not exist.").font(.small).foregroundStyle(Palette.late)
+            relationMenu
+            if linkedID == nil {
+                birthdayFields
+                if impossibleDate {
+                    Text("That day does not exist.").font(.small).foregroundStyle(Palette.late)
+                }
+                FlowField("Note", text: $note, placeholder: "Starts school in September", onSubmit: save)
             }
-            FlowField("Note", text: $note, placeholder: "Starts school in September", onSubmit: save)
             HStack {
-                if member != nil {
+                if entry != nil {
                     Button("Remove", role: .destructive) { remove() }
                         .buttonStyle(.plain)
                         .foregroundStyle(Palette.late)
@@ -185,46 +201,53 @@ struct FamilyEditor: View {
         .frame(width: 300)
         .background(Palette.background)
         .onAppear { focused = true }
-        .onExitCommand { onClose() }
+        .onExitCommand { close() }
     }
 
     private var nameField: some View {
-        FlowField("Name", text: $name, placeholder: "Name")
+        FlowField("Name", text: $name, placeholder: "Name", onSubmit: submit)
             .focused($focused)
             .onChange(of: name) { _, _ in
-                highlighted = 0
+                highlighted = -1
                 impossibleDate = false
+                // Any name but the contact's exact one drops the link.
+                if let linkedID, let contact = model.library.person(linkedID), name != contact.name {
+                    self.linkedID = nil
+                }
             }
             .onKeyPress(.downArrow) {
                 if !suggestions.isEmpty { highlighted = min(highlighted + 1, suggestions.count - 1) }
                 return .handled
             }
             .onKeyPress(.upArrow) {
-                highlighted = max(highlighted - 1, 0)
-                return .handled
-            }
-            .onKeyPress(.return) {
-                if showSuggestions, suggestions.indices.contains(highlighted) {
-                    choose(suggestions[highlighted])
-                } else {
-                    save()
-                }
+                highlighted = max(highlighted - 1, -1)
                 return .handled
             }
             .onKeyPress(.escape) {
-                onClose()
+                close()
                 return .handled
             }
     }
 
-    /// Up to 4 people in Cram whose name begins with the typed words, minus the page's person
-    /// and anyone already listed.
+    /// Return in a field: a highlighted suggestion is chosen, otherwise it saves.
+    private func submit() {
+        if showSuggestions, suggestions.indices.contains(highlighted) {
+            choose(suggestions[highlighted])
+        } else {
+            save()
+        }
+    }
+
+    /// Up to 4 people in Cram whose name begins with the typed words, minus everyone already on
+    /// the page, on either side of a link, except the member being edited.
     private var suggestions: [Person] {
         let words = name.split(whereSeparator: \.isWhitespace).map(String.init)
         guard !words.isEmpty else { return [] }
-        let listed = Set(model.library.person(page.id)?.family.compactMap(\.personID) ?? [])
+        let onPage = Set([page.id] + model.family.entries(for: page.id)
+            .filter { $0.id != entry?.id }
+            .compactMap(\.person?.id))
         return model.library.people.filter { candidate in
-            guard candidate.deleted == nil, candidate.id != page.id, !listed.contains(candidate.id) else { return false }
+            guard candidate.deleted == nil, !onPage.contains(candidate.id) else { return false }
             let nameWords = folded(candidate.name).split { !$0.isLetter && !$0.isNumber }.map(String.init)
             guard nameWords.count >= words.count else { return false }
             return zip(words, nameWords).allSatisfy { typed, nameWord in nameWord.hasPrefix(folded(typed)) }
@@ -234,7 +257,7 @@ struct FamilyEditor: View {
     }
 
     private var showSuggestions: Bool {
-        focused && !suggestions.isEmpty
+        focused && linkedID == nil && !suggestions.isEmpty
     }
 
     private var suggestionList: some View {
@@ -260,21 +283,34 @@ struct FamilyEditor: View {
         }
     }
 
-    private var relationPicker: some View {
+    private var relationMenu: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Relation").font(.small).foregroundStyle(Palette.secondary)
-            Picker("Relation", selection: $relation) {
-                ForEach(FamilyRelation.allCases, id: \.self) { option in
-                    Text(option.title).tag(option)
+            Menu {
+                Picker("Relation", selection: $relation) {
+                    ForEach(FamilyRelation.allCases, id: \.self) { option in
+                        Text(option.title).tag(option)
+                    }
                 }
+                .pickerStyle(.inline)
+                .labelsHidden()
+            } label: {
+                HStack(spacing: 8) {
+                    Text(relation.title)
+                        .foregroundStyle(Palette.ink)
+                        .lineLimit(1).truncationMode(.tail)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.up.chevron.down").font(.tiny).accessibilityHidden(true)
+                }
+                .font(.bodyText)
+                .padding(.vertical, 6)
+                .overlay(alignment: .bottom) { Rectangle().fill(Palette.line).frame(height: 1) }
             }
-            .pickerStyle(.menu)
-            .font(.bodyText)
-            .foregroundStyle(Palette.ink)
-            .labelsHidden()
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.bottom, 5)
-            .overlay(alignment: .bottom) { Rectangle().fill(Palette.line).frame(height: 1) }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .menuIndicator(.hidden)
+            .accessibilityLabel("Relation, \(relation.title)")
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -286,6 +322,9 @@ struct FamilyEditor: View {
                 monthMenu
                 smallField("Year", text: $year, placeholder: "Year")
             }
+            .onChange(of: day) { _, _ in impossibleDate = false }
+            .onChange(of: month) { _, _ in impossibleDate = false }
+            .onChange(of: year) { _, _ in impossibleDate = false }
             .padding(.bottom, 5)
             .overlay(alignment: .bottom) { Rectangle().fill(Palette.line).frame(height: 1) }
         }
@@ -298,18 +337,34 @@ struct FamilyEditor: View {
             .foregroundStyle(Palette.ink)
             .frame(width: 62)
             .accessibilityLabel(label)
+            .onSubmit { submit() }
     }
 
     private var monthMenu: some View {
-        Picker("Month", selection: $month) {
-            Text("Month").tag(0)
-            ForEach(Array(Self.monthNames.enumerated()), id: \.offset) { index, name in
-                Text(name).tag(index + 1)
+        Menu {
+            Picker("Month", selection: $month) {
+                Text("Month").tag(0)
+                ForEach(Array(Self.monthNames.enumerated()), id: \.offset) { index, name in
+                    Text(name).tag(index + 1)
+                }
             }
+            .pickerStyle(.inline)
+            .labelsHidden()
+        } label: {
+            HStack(spacing: 8) {
+                Text(month == 0 ? "Month" : Self.monthNames[month - 1])
+                    .foregroundStyle(Palette.ink)
+                    .lineLimit(1).truncationMode(.tail)
+                Image(systemName: "chevron.up.chevron.down").font(.tiny).accessibilityHidden(true)
+            }
+            .font(.bodyText)
+            .padding(.vertical, 6)
+            .overlay(alignment: .bottom) { Rectangle().fill(Palette.line).frame(height: 1) }
         }
-        .pickerStyle(.menu)
-        .font(.bodyText)
-        .labelsHidden()
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .accessibilityLabel("Month, \(month == 0 ? "Month" : Self.monthNames[month - 1])")
     }
 
     private static let monthNames: [String] = {
@@ -326,49 +381,66 @@ struct FamilyEditor: View {
         month = 0
         year = ""
         note = ""
-        highlighted = 0
+        highlighted = -1
+    }
+
+    /// Once the editor has closed, a late Return must not save again.
+    private func close() {
+        guard !closed else { return }
+        closed = true
+        onClose()
     }
 
     private func save() {
+        guard !closed else { return }
+        if let entry, foreign {
+            // Only the relation changes, stored the other way round in the owner's record.
+            guard var record = model.library.person(entry.owner) else { close(); return }
+            if let index = record.family.firstIndex(where: { $0.id == entry.id }) {
+                record.family[index].relation = relation.inverse
+            }
+            if model.save(record) { close() }
+            return
+        }
         let cleanName = name.split(whereSeparator: \.isWhitespace).joined(separator: " ")
         guard !cleanName.isEmpty else { return }
         let dayText = day.trimmingCharacters(in: .whitespacesAndNewlines)
         let yearText = year.trimmingCharacters(in: .whitespacesAndNewlines)
         var yearValue: Int?
         if !yearText.isEmpty { yearValue = Int(yearText) }
+        let yearCounts = yearValue.map { (1850...(model.today.year + 1)).contains($0) } ?? true
         var birthday: Birthday?
         if !dayText.isEmpty || month != 0 || !yearText.isEmpty {
-            guard let day = Int(dayText), (1...12).contains(month),
-                  yearText.isEmpty || yearValue != nil else {
+            // A day needs its month and a month its day; "25" is not a year.
+            guard let day = Int(dayText), (1...12).contains(month), yearCounts,
+                  let parsed = Birthday(day: day, month: month, year: yearValue) else {
                 impossibleDate = true
                 return
             }
-            birthday = Birthday(day: day, month: month, year: yearValue)
-            if birthday == nil {
-                impossibleDate = true
-                return
-            }
+            birthday = parsed
         }
-        guard var record = model.library.person(owner) else { onClose(); return }
+        // A linked contact has their own page, so no birthday or note is kept on the member.
+        let linked = linkedID != nil
+        guard var record = model.library.person(entry?.owner ?? page.id) else { close(); return }
         let updated = FamilyMember(
-            id: member?.id ?? UUID(), relation: relation, personID: linkedID, name: cleanName,
-            birthday: birthday,
-            note: note.replacingOccurrences(of: "\r\n", with: "\n")
+            id: entry?.member.id ?? UUID(), relation: relation, personID: linkedID, name: cleanName,
+            birthday: linked ? nil : birthday,
+            note: linked ? "" : note.replacingOccurrences(of: "\r\n", with: "\n")
                 .trimmingCharacters(in: .whitespacesAndNewlines)
         )
-        if let existing = member, let index = record.family.firstIndex(where: { $0.id == existing.id }) {
+        if let entry, let index = record.family.firstIndex(where: { $0.id == entry.id }) {
             record.family[index] = updated
         } else {
             record.family.append(updated)
         }
-        if model.save(record) { onClose() }
+        if model.save(record) { close() }
     }
 
     private func remove() {
-        guard let member else { onClose(); return }
-        guard var record = model.library.person(owner) else { onClose(); return }
-        record.family.removeAll { $0.id == member.id }
-        if model.save(record) { onClose() }
+        guard let entry else { close(); return }
+        guard var record = model.library.person(entry.owner) else { close(); return }
+        record.family.removeAll { $0.id == entry.id }
+        if model.save(record) { close() }
     }
 
     private func folded(_ text: String) -> String {
