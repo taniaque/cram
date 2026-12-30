@@ -6,6 +6,7 @@ struct PeopleColumnView: View {
     @FocusState.Binding var focus: WindowFocus?
     @Binding var searchFocused: Bool
     @Binding var route: EditorRoute?
+    @Namespace private var rows
 
     private var searching: Bool { !model.search.trimmingCharacters(in: .whitespaces).isEmpty }
     private var sections: [PeopleSection] { model.list.sections(model.filter, search: model.search) }
@@ -38,6 +39,7 @@ struct PeopleColumnView: View {
                                 ForEach(section.people) { person in
                                     PersonRowView(person: person, late: section.id == .late, focus: $focus)
                                         .id(person.id)
+                                        .matchedGeometryEffect(id: person.id, in: rows)
                                         .accessibilityElement(children: .ignore)
                                         .accessibilityLabel(rowLabel(person))
                                         .accessibilityActions {

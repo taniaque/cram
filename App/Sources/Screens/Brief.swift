@@ -43,6 +43,8 @@ struct Brief: View {
             }
         }
         .onChange(of: person.id) { _, _ in load() }
+        .onChange(of: person.caresAbout) { _, new in caresAbout = new }
+        .onChange(of: person.promised) { _, new in promised = new }
         .onAppear { load() }
         .onChange(of: focused) { _, new in
             if new == nil {

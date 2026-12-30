@@ -26,7 +26,14 @@ struct MainWindowView: View {
         .frame(minWidth: 960, minHeight: 600)
         .background(Palette.background)
         .background(WindowKeyMonitor(focus: $focus, searchFocused: $searchFocused))
-        .background(EditorSheets(route: $route))
+        .sheet(item: $route) { route in
+            switch route {
+            case .person(let person): PersonEditor(person: person)
+            case .group(let group): GroupEditor(group: group)
+            case .importPeople: ImportFlow()
+            case .quickLog: QuickLog()
+            }
+        }
         .onAppear { ensureSelection() }
         .onChange(of: model.filter) { _, _ in ensureSelection() }
         .onChange(of: model.search) { _, _ in ensureSelection() }

@@ -8,23 +8,6 @@ enum EditorRoute: Hashable, Identifiable {
     var id: String { "editor" }
 }
 
-struct EditorSheets: View {
-    @Binding var route: EditorRoute?
-
-    var body: some View {
-        EmptyView()
-        .frame(minWidth: 480, minHeight: 360)
-        .sheet(item: $route) { route in
-            switch route {
-            case .person(let person): PersonEditor(person: person)
-            case .group(let group): GroupEditor(group: group)
-            case .importPeople: ImportFlow()
-            case .quickLog: QuickLog()
-            }
-        }
-    }
-}
-
 enum ScreenAction: String {
     case newPerson, newGroup, importPeople, quickLog, find, clearSearch, focusNote
 }
