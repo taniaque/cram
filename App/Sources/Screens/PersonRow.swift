@@ -28,6 +28,7 @@ struct PersonRowView: View {
     @Environment(WindowState.self) private var window
     @FocusState.Binding var focus: WindowFocus?
     let person: Person
+    var snippet: NoteSnippet? = nil
     var late = false
     var openPerson: () -> Void = {}
 
@@ -39,7 +40,12 @@ struct PersonRowView: View {
                 PersonCircle(initials: person.initials, colour: model.library.group(person.groupID)?.colour, size: Metrics.circleSmall)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(person.name).font(.bodyStrong).foregroundStyle(Palette.ink).lineLimit(1)
-                    if !person.organisation.isEmpty {
+                    if let snippet {
+                        (Text(snippet.before).foregroundStyle(Palette.secondary)
+                            + Text(snippet.hit).foregroundStyle(Palette.ink)
+                            + Text(snippet.after).foregroundStyle(Palette.secondary))
+                            .font(.small).lineLimit(1).truncationMode(.tail)
+                    } else if !person.organisation.isEmpty {
                         Text(person.organisation).font(.small).foregroundStyle(Palette.secondary).lineLimit(1)
                     }
                 }

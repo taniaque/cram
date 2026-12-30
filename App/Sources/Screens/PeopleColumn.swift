@@ -20,10 +20,25 @@ struct PeopleColumnView: View {
 
     private var searching: Bool { !model.search.trimmingCharacters(in: .whitespaces).isEmpty }
     private var sections: [PeopleSection] { model.list.sections(model.filter, search: model.search) }
-    private var ids: [Person.ID] { sections.flatMap(\.people).map(\.id) }
+    private var noteResults: [NoteSearchResult] {
+        let nameMatches = Set(sections.flatMap(\.people).map(\.id))
+        return model.noteResults.filter { !nameMatches.contains($0.id) }
+    }
     private var rows: [ListRow] {
-        sections.flatMap { section in
-            [ListRow.heading(section.id)] + section.people.map(ListRow.person)
+        var rows = sections.flatMap { section in
+            [ListRow.heading(section.id)] + section.people.map { ListRow.person($0, snippet: nil) }
+        }
+        let notes = noteResults
+        if !notes.isEmpty {
+            rows.append(.notesHeading)
+            rows.append(contentsOf: notes.map { ListRow.person($0.person, snippet: $0.snippet) })
+        }
+        return rows
+    }
+    private var ids: [Person.ID] {
+        rows.compactMap { row in
+            if case .person(let person, _) = row { return person.id }
+            return nil
         }
     }
     private var title: String {
@@ -59,8 +74,12 @@ struct PeopleColumnView: View {
                                     SectionHeading(title: section.title, late: section == .late)
                                         .padding(.top, 16)
                                         .transition(rowTransition)
-                                case .person(let person):
-                                    personRow(person)
+                                case .notesHeading:
+                                    SectionHeading(title: "In your notes", late: false)
+                                        .padding(.top, 16)
+                                        .transition(rowTransition)
+                                case .person(let person, let snippet):
+                                    personRow(person, snippet: snippet)
                                         .transition(rowTransition)
                                 }
                             }
@@ -68,7 +87,7 @@ struct PeopleColumnView: View {
                         .padding(.horizontal, 10).padding(.bottom, 24)
                         .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.85),
                                    value: rows.map(\.id))
-                        if rows.isEmpty { emptyContent }
+                        if rows.isEmpty, !(searching && model.isSearchingNotes) { emptyContent }
                     }
                     .focusable()
                     .focusEffectDisabled()
@@ -173,25 +192,28 @@ struct PeopleColumnView: View {
         return .handled
     }
 
-    private func personRow(_ person: Person) -> some View {
-        PersonRowView(focus: $focus, person: person, late: person.followUp.map { $0 < model.today } == true) {
+    private func personRow(_ person: Person, snippet: NoteSnippet? = nil) -> some View {
+        PersonRowView(
+            focus: $focus, person: person, snippet: snippet,
+            late: person.followUp.map { $0 < model.today } == true
+        ) {
             choose(person.id)
             focus = .list
         }
-            .accessibilityElement(children: .ignore)
-            .accessibilityAddTraits(model.selection == person.id ? [.isButton, .isSelected] : .isButton)
-            .accessibilityLabel(rowLabel(person))
-            .accessibilityAction {
-                choose(person.id)
-                focus = .list
-            }
-            .accessibilityActions {
-                Button("Got in touch") { model.gotInTouch(person.id) }
-                Button("In a week") { model.setFollowUp(model.today.adding(days: 7), for: person.id) }
-                Button("In a month") { model.setFollowUp(model.today.adding(months: 1), for: person.id) }
-                Button("In 3 months") { model.setFollowUp(model.today.adding(months: 3), for: person.id) }
-                Button("Edit person") { window.sheet = .person(person) }
-            }
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(model.selection == person.id ? [.isButton, .isSelected] : .isButton)
+        .accessibilityLabel(rowLabel(person, snippet: snippet))
+        .accessibilityAction {
+            choose(person.id)
+            focus = .list
+        }
+        .accessibilityActions {
+            Button("Got in touch") { model.gotInTouch(person.id) }
+            Button("In a week") { model.setFollowUp(model.today.adding(days: 7), for: person.id) }
+            Button("In a month") { model.setFollowUp(model.today.adding(months: 1), for: person.id) }
+            Button("In 3 months") { model.setFollowUp(model.today.adding(months: 3), for: person.id) }
+            Button("Edit person") { window.sheet = .person(person) }
+        }
     }
 
     private var emptyContent: some View {
@@ -283,9 +305,13 @@ struct PeopleColumnView: View {
         }
     }
 
-    private func rowLabel(_ person: Person) -> String {
+    private func rowLabel(_ person: Person, snippet: NoteSnippet? = nil) -> String {
         var parts = [person.name]
-        if !person.organisation.isEmpty { parts.append(person.organisation) }
+        if let snippet {
+            parts.append(snippet.text)
+        } else if !person.organisation.isEmpty {
+            parts.append(person.organisation)
+        }
         if let due = person.followUp { parts.append(DueText.short(due, today: model.today)) }
         return parts.joined(separator: ", ")
     }
@@ -332,12 +358,14 @@ extension View {
 
 private enum ListRow: Identifiable {
     case heading(DueSection)
-    case person(Person)
+    case notesHeading
+    case person(Person, snippet: NoteSnippet?)
 
     var id: String {
         switch self {
         case .heading(let section): return "heading-\(section.rawValue)"
-        case .person(let person): return Self.scrollID(for: person.id)
+        case .notesHeading: return "heading-notes"
+        case .person(let person, _): return Self.scrollID(for: person.id)
         }
     }
 

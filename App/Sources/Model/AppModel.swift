@@ -26,14 +26,27 @@ struct Notice: Identifiable, Equatable {
 @Observable
 @MainActor
 final class AppModel {
-    var filter: PeopleFilter
-    var search: String
+    var filter: PeopleFilter {
+        didSet {
+            guard filter != oldValue else { return }
+            filterChanged()
+        }
+    }
+    var search: String {
+        didSet {
+            guard search != oldValue else { return }
+            searchChanged()
+        }
+    }
     var selection: Person.ID?
+    private(set) var noteResults: [NoteSearchResult] = []
+    private(set) var isSearchingNotes = false
     private(set) var library: Library {
         didSet {
             guard library != oldValue else { return }
             rebuildList()
             replanReminders()
+            libraryChangedDuringSearch()
         }
     }
     private(set) var today: CalendarDay {
@@ -96,6 +109,12 @@ final class AppModel {
     private var saver: LibrarySaver?
     @ObservationIgnored
     private var saveTask: Task<Void, Never>?
+    @ObservationIgnored
+    private var noteSearchTask: Task<Void, Never>?
+    @ObservationIgnored
+    private var noteSearchGeneration: UInt = 0
+    @ObservationIgnored
+    private var noteSearchNameMatches: Set<Person.ID> = []
     @ObservationIgnored
     private var reminderService: ReminderService?
     @ObservationIgnored
@@ -375,6 +394,55 @@ final class AppModel {
 
     private func rebuildList() {
         cachedList = PeopleList(people: library.people, groups: library.groups, today: today)
+    }
+
+    private func searchChanged() {
+        noteSearchGeneration &+= 1
+        noteSearchTask?.cancel()
+        noteResults = []
+        noteSearchNameMatches = []
+        guard NoteSearch.isEligible(search) else {
+            isSearchingNotes = false
+            return
+        }
+        isSearchingNotes = true
+        startNoteSearch(after: .milliseconds(150), generation: noteSearchGeneration)
+    }
+
+    private func filterChanged() {
+        guard NoteSearch.isEligible(search), nameMatches(for: search) != noteSearchNameMatches else { return }
+        noteSearchGeneration &+= 1
+        isSearchingNotes = true
+        startNoteSearch(after: .zero, generation: noteSearchGeneration)
+    }
+
+    private func libraryChangedDuringSearch() {
+        guard NoteSearch.isEligible(search) else { return }
+        noteSearchGeneration &+= 1
+        isSearchingNotes = true
+        startNoteSearch(after: .zero, generation: noteSearchGeneration)
+    }
+
+    private func nameMatches(for query: String) -> Set<Person.ID> {
+        Set(list.sections(filter, search: query).flatMap(\.people).map(\.id))
+    }
+
+    private func startNoteSearch(after delay: Duration, generation: UInt) {
+        noteSearchTask?.cancel()
+        let query = search
+        let people = library.people
+        let nameMatches = nameMatches(for: query)
+        noteSearchNameMatches = nameMatches
+        noteSearchTask = Task.detached { [weak self] in
+            try? await Task.sleep(for: delay)
+            guard !Task.isCancelled else { return }
+            let results = NoteSearch.find(query, in: people, excluding: nameMatches)
+            await MainActor.run {
+                guard let self, self.noteSearchGeneration == generation else { return }
+                self.noteResults = results
+                self.isSearchingNotes = false
+            }
+        }
     }
 
     private func replanReminders() {
