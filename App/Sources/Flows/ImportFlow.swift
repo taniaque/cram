@@ -214,7 +214,9 @@ struct ImportFlow: View {
                         .font(.small)
                         .padding(.vertical, 5)
                     }
-                    .menuStyle(.borderlessButton)
+                    .menuStyle(.button)
+                    .buttonStyle(.plain)
+                    .menuIndicator(.hidden)
                     .fixedSize()
                     Spacer()
                 }
@@ -356,10 +358,11 @@ struct ImportFlow: View {
     private func addPeople() {
         guard let plan else { return }
         let before = Set(model.library.people.map(\.id))
-        let merged = plan.items.reduce(0) { count, item in
-            if case .merge? = decisions[item.id] { return count + 1 }
-            return count
-        }
+        let merged = plan.items.filter { item in
+            if case .merge? = decisions[item.id] { return true }
+            if decisions[item.id] == nil, case .same = item.outcome { return true }
+            return false
+        }.count
         model.apply(plan, decisions: decisions)
         if let selectedGroup, let group = model.library.group(selectedGroup) {
             for person in model.library.people where !before.contains(person.id) {

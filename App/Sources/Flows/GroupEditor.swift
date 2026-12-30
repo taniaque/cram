@@ -63,13 +63,6 @@ struct GroupEditor: View {
                             colourButton(colour)
                         }
                     }
-                    .onMoveCommand { direction in
-                        switch direction {
-                        case .left, .up: move(-1)
-                        case .right, .down: move(1)
-                        default: break
-                        }
-                    }
                 }
             }
             .padding(24)

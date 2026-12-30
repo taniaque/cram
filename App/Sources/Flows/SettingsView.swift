@@ -117,20 +117,9 @@ struct SettingsView: View {
 
     private func backUp() {
         busy = true
-        let backup = model.makeBackup()
         Task {
             defer { busy = false }
-            do {
-                let data = try await Task.detached(priority: .userInitiated) {
-                    try backup.data()
-                }.value
-                guard let url = await FileService.saveBackup(backup, today: model.today) else { return }
-                try await Task.detached(priority: .userInitiated) {
-                    try data.write(to: url, options: .atomic)
-                }.value
-            } catch {
-                model.alert = AppAlert(title: "The backup was not saved", message: error.localizedDescription)
-            }
+            _ = await FileService.saveBackup(model.makeBackup(), today: model.today)
         }
     }
 

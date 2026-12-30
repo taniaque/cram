@@ -11,6 +11,7 @@ struct QuickLog: View {
     @State private var highlighted = 0
     @State private var savedMessage: String?
     @State private var saving = false
+    @State private var showingDiscard = false
     @FocusState private var focused: Field?
 
     private enum Field: Hashable { case person, note }
@@ -25,7 +26,7 @@ struct QuickLog: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Button("Cancel") { dismiss() }
+                Button("Cancel") { requestCancel() }
                     .keyboardShortcut(.cancelAction)
                     .buttonStyle(.plain)
                     .foregroundStyle(Palette.ink)
@@ -103,6 +104,20 @@ struct QuickLog: View {
                 self.selectedPerson = nil
             }
             highlighted = 0
+        }
+        .confirmationDialog("Discard this note?", isPresented: $showingDiscard, titleVisibility: .visible) {
+            Button("Discard note", role: .destructive) { dismiss() }
+            Button("Keep editing", role: .cancel) {}
+        } message: {
+            Text("Your note has not been saved.")
+        }
+    }
+
+    private func requestCancel() {
+        if !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !trimmedQuery.isEmpty {
+            showingDiscard = true
+        } else {
+            dismiss()
         }
     }
 

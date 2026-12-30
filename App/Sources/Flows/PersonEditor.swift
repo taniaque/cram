@@ -66,7 +66,13 @@ struct PersonEditor: View {
                             Button("No group") { draft.groupID = nil }
                             ForEach(groups) { group in
                                 Button { draft.groupID = group.id } label: {
-                                    Label(group.name, systemImage: group.colour == draftGroupColour ? "checkmark" : "")
+                                    HStack(spacing: 8) {
+                                        Circle().fill(group.colour.dot).frame(width: 10, height: 10)
+                                        Text(group.name)
+                                        if group.colour == draftGroupColour {
+                                            Image(systemName: "checkmark")
+                                        }
+                                    }
                                 }
                             }
                             Divider()
@@ -85,7 +91,9 @@ struct PersonEditor: View {
                             .padding(.vertical, 6)
                             .overlay(alignment: .bottom) { Rectangle().fill(Palette.line).frame(height: 1) }
                         }
-                        .menuStyle(.borderlessButton)
+                        .menuStyle(.button)
+                        .buttonStyle(.plain)
+                        .menuIndicator(.hidden)
                         .fixedSize()
                     }
 
@@ -94,8 +102,8 @@ struct PersonEditor: View {
 
                     DisclosureGroup("Contact details", isExpanded: $showingContacts) {
                         VStack(alignment: .leading, spacing: 20) {
-                            detailRows("Email addresses", values: $draft.emails, placeholder: "name@example.com", field: .email)
-                            detailRows("Phone numbers", values: $draft.phones, placeholder: "+44 20 7946 0000", field: .phone)
+                            detailRows("Email addresses", removeLabel: "Remove email", values: $draft.emails, placeholder: "name@example.com", field: .email)
+                            detailRows("Phone numbers", removeLabel: "Remove phone", values: $draft.phones, placeholder: "+44 20 7946 0000", field: .phone)
                             FlowField("LinkedIn", text: $draft.linkedIn, placeholder: "Profile link", onSubmit: save)
                                 .focused($focused, equals: .linkedIn)
                         }
@@ -231,7 +239,7 @@ struct PersonEditor: View {
         }
     }
 
-    private func detailRows(_ title: String, values: Binding<[String]>, placeholder: String, field: Field) -> some View {
+    private func detailRows(_ title: String, removeLabel: String, values: Binding<[String]>, placeholder: String, field: Field) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title).font(.small).foregroundStyle(Palette.secondary)
             ForEach(values.indices, id: \.self) { index in
@@ -251,7 +259,7 @@ struct PersonEditor: View {
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(Palette.secondary)
-                    .accessibilityLabel("Remove \(title.dropLast().lowercased())")
+                    .accessibilityLabel(removeLabel)
                 }
             }
             Button { values.wrappedValue.append("") } label: {
