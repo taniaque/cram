@@ -23,7 +23,7 @@ while read -r word number name; do
   [ "$word" != window ] || screencapture -x -o -l"$number" "out/screenshots/$name.png" || true
 done < build/lines > out/snapshots.log 2>&1 &
 reader=$!
-"$app/Contents/MacOS/Cram" --snapshots -AppleShowScrollBars WhenScrolling > build/lines 2>&1 &
+"$app/Contents/MacOS/Cram" -AppleShowScrollBars WhenScrolling --snapshots > build/lines 2>&1 &
 pid=$!
 ( sleep 150; sample "$pid" 3 -file out/screenshots/hang.txt >/dev/null 2>&1; kill "$pid" 2>/dev/null ) &
 watch=$!
@@ -32,7 +32,6 @@ kill "$watch" 2>/dev/null || true
 wait "$reader" || true
 cat out/snapshots.log
 ls -l out/screenshots
-swift scripts/screen-modes.swift || true
 
 # Start it once as its owner would, take a picture of the screen, and see that it quits when asked.
 open "$app"
