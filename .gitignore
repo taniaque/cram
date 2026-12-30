@@ -28,6 +28,7 @@
 # Build output
 .build/
 build/
+out/
 DerivedData/
 *.xcodeproj/
 *.xcworkspace/

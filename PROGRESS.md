@@ -4,19 +4,25 @@ For whoever picks this up next. Newest state first.
 
 ## Now
 
-Step 0, checking the setup.
+Step 0 is done: pushing, key guard, StepFun, Mistral Vibe and the Mac build all work.
 
-- [x] Key guard installed and tested (`tools/guard`, 19 checks)
-- [x] StepFun answers on the Step Plan address as `step-5`, directly and through a separate Claude Code worker
-- [ ] Mac build on GitHub Actions
-- [ ] Mistral Vibe: installed, waiting for the owner to confirm that pay-as-you-go is off
+Milestone 1, the foundation, is in progress. Each piece is built on its own `work/<name>` branch and merged after review.
+
+- [x] Data model (`Model`, `CalendarDay`)
+- [ ] `lists`: dates in words, type detection, people list
+- [ ] `library`: storage on disk and the operations that change it
+- [ ] `import`: LinkedIn CSV and duplicate handling
+- [ ] `outbound`: reminders, backup, CSV export
+- [ ] `design`: colours, type styles, building blocks
+
+Next: app state and Mac services, then the main window, then import screens, quick log and settings.
 
 ## Decisions
 
 - `Packages/CramCore` holds all logic and is tested on Linux. `App` holds only interface code and Apple-only services.
 - The Xcode project is generated from `project.yml` with XcodeGen and is not committed.
 - macOS 14 or later, for Intel and Apple silicon. Sandboxed, signed ad hoc, no paid developer account.
-- `Cram --snapshots` saves pictures of the main screens in light and dark mode. Every Mac build runs it.
+- `Cram --snapshots` saves pictures of the main screens in light and dark mode. Every Mac build runs it. The build machine has a small screen without Retina, so screens must be drawn at a fixed size and at double resolution.
 
 ## Starting a new session
 
