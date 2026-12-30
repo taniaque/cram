@@ -556,6 +556,56 @@ final class CramUITests: XCTestCase {
         see(familyLine("Amina Okello, parent"))
     }
 
+    func testAnIntroductionStandsOnBothPages() {
+        let words = "Introduced her to Rafael over coffee"
+        app.typeKey("3", modifierFlags: .command)
+        title("Everyone")
+        row("Amina Okello").click()
+        note.click()
+        app.typeText(words)
+        see("Also on Rafael Costa’s page")
+        element("Keep the note off Rafael Costa’s page").click()
+        see("Not on Rafael Costa’s page")
+        element("Put the note on Rafael Costa’s page too").click()
+        see("Also on Rafael Costa’s page")
+        app.typeKey(.return, modifierFlags: .command)
+        gone(element("Also on Rafael Costa’s page"))
+
+        scrollToHistory()
+        see(words)
+        linked("Rafael Costa").click()
+        selected(row("Rafael Costa"))
+        see("What happened with Rafael?")
+        scrollToHistory()
+        see(words)
+        see(linked("Amina Okello"))
+
+        app.typeKey("z", modifierFlags: .command)
+        gone(element(words))
+    }
+
+    func testWhoIntroducedSomeoneIsAddedAndOpens() {
+        app.typeKey("3", modifierFlags: .command)
+        title("Everyone")
+        row("Mei Tanaka").click()
+        scrollTo("Add who introduced you")
+        element("Add who introduced you").click()
+        let name = familyField("Name")
+        see(name)
+        app.typeText("Raf")
+        app.typeKey(.downArrow, modifierFlags: [])
+        app.typeKey(.return, modifierFlags: [])
+        value(name, "Rafael Costa")
+        app.typeKey(.return, modifierFlags: [])
+        gone(name)
+
+        linked("Rafael Costa").click()
+        selected(row("Rafael Costa"))
+        see("What happened with Rafael?")
+        scrollTo("Introduced you to")
+        see(linked("Mei Tanaka"))
+    }
+
     func testSettingsOpenAndClose() {
         for (key, modifiers) in [(XCUIKeyboardKey.escape.rawValue, XCUIElement.KeyModifierFlags()), ("w", .command)] {
             app.typeKey(",", modifierFlags: .command)
@@ -593,12 +643,21 @@ final class CramUITests: XCTestCase {
         app.windows["main"].scrollViews.element(boundBy: 2).scroll(byDeltaX: 0, deltaY: -900)
     }
 
-    private func scrollToFamily() {
-        let add = element("Add family")
-        see(add)
-        if !add.isHittable {
+    private func scrollToFamily() { scrollTo("Add family") }
+
+    /// Brings a line of the page into reach.
+    private func scrollTo(_ words: String) {
+        let found = element(words)
+        see(found)
+        if !found.isHittable {
             app.windows["main"].scrollViews.element(boundBy: 2).scroll(byDeltaX: 0, deltaY: -400)
         }
+    }
+
+    /// A name on a page that opens another page. In the list the same name is a longer line.
+    private func linked(_ name: String) -> XCUIElement {
+        app.windows["main"].scrollViews.element(boundBy: 2).descendants(matching: .any)
+            .matching(NSPredicate(format: "label == %@ OR title == %@", name, name)).firstMatch
     }
 
     /// Today has one scrolling view; bring a line near the bottom into reach before clicking it.

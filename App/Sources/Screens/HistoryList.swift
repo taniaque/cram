@@ -77,6 +77,9 @@ private struct HistoryRow: View {
                         }
                 } else {
                     EditableText(value: entry.text) { begin() }
+                    if !entry.introduced.isEmpty {
+                        LinkedNames(lead: "Introduced to", links: entry.introduced).font(.small)
+                    }
                 }
                 Button { pickingDate = true } label: {
                     Text("\(entry.kind.title), \(date)")
@@ -109,13 +112,13 @@ private struct HistoryRow: View {
         }
         .contextMenu {
             Button("Edit entry") { begin() }
-            Button("Delete entry", role: .destructive) {
+            Button(deleteTitle, role: .destructive) {
                 model.delete(interaction: entry.id, person: person.id)
             }
         }
         .accessibilityActions {
             Button("Edit entry") { begin() }
-            Button("Delete entry", role: .destructive) {
+            Button(deleteTitle, role: .destructive) {
                 model.delete(interaction: entry.id, person: person.id)
             }
         }
@@ -133,6 +136,10 @@ private struct HistoryRow: View {
         draft = entry.text
         editing = true
         textFocused = true
+    }
+
+    private var deleteTitle: String {
+        entry.introduced.isEmpty ? "Delete entry" : "Delete entry from every page"
     }
 
     private var date: String {

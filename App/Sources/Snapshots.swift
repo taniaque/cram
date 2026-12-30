@@ -17,6 +17,8 @@ enum Snapshots {
             ("today-page", large, { SnapshotContent.mode(.todayPage) }),
             ("person-late", large, { SnapshotContent.mode(.person) }),
             ("composing", large, { SnapshotContent.mode(.composing) }),
+            ("introducing", large, { SnapshotContent.mode(.introducing) }),
+            ("introduced", tall, { SnapshotContent.mode(.introduced) }),
             ("everyone", large, { SnapshotContent.mode(.everyone) }),
             ("everyone-due", large, { SnapshotContent.mode(.everyoneDue) }),
             ("search", large, { SnapshotContent.mode(.search) }),
@@ -34,6 +36,9 @@ enum Snapshots {
                 let amina = person!
                 let family = FamilyIndex(people: SampleData.library.people).entries(for: amina.id)
                 return FamilyEditor(page: amina, entry: family.first { $0.name == "Leo" }, onClose: {})
+            } }),
+            ("met-through-editor", NSSize(width: 340, height: 180), { SnapshotContent.sheet { person in
+                MetThroughEditor(page: person!, name: "Jonas Lindqvist", onClose: {})
             } }),
             ("group-editor", NSSize(width: 360, height: 250), { SnapshotContent.sheet { _ in GroupEditor(group: nil) } }),
             ("quick-log", NSSize(width: 520, height: 460), { SnapshotContent.sheet { _ in QuickLog() } }),
@@ -69,8 +74,8 @@ enum Snapshots {
 }
 
 private enum SnapshotMode {
-    case today, todayOpen, todayCard, todayDone, todayPage, person, composing, everyone, everyoneDue,
-         search, searchNotes, manyLate, empty, caughtUp, longList, notice
+    case today, todayOpen, todayCard, todayDone, todayPage, person, composing, introducing, introduced,
+         everyone, everyoneDue, search, searchNotes, manyLate, empty, caughtUp, longList, notice
 }
 
 private enum SnapshotContent {
@@ -109,7 +114,7 @@ private enum SnapshotContent {
         switch mode {
         case .today, .todayOpen, .todayCard, .todayDone, .todayPage, .caughtUp:
             break
-        case .person, .composing, .everyone, .everyoneDue, .search, .searchNotes, .notice:
+        case .person, .composing, .introducing, .introduced, .everyone, .everyoneDue, .search, .searchNotes, .notice:
             model.filter = .everyone
             model.selection = amina
         case .manyLate:
@@ -182,6 +187,12 @@ private enum SnapshotContent {
         }
         if mode == .notice, let id = model.selection {
             after { model.gotInTouch(id) }
+        }
+        if mode == .introducing, let id = model.selection {
+            state.noteDrafts[id] = "Coffee. Introduced her to Rafael about the harvest loans. Follow up in 2 weeks"
+        }
+        if mode == .introduced {
+            model.selection = model.library.people.first { $0.name == "Jonas Lindqvist" }?.id
         }
         if mode == .composing, let id = model.selection {
             state.noteDrafts[id] = "Coffee, wants the term sheet. Follow up in 2 weeks"

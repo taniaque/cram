@@ -62,27 +62,15 @@ struct FamilyRow: View {
     private func tap(_ entry: FamilyEntry) {
         // Read-only still opens a contact's page; only the editor stays shut.
         if let linked = entry.person {
-            open(linked.id)
+            model.open(linked.id)
             return
         }
         guard !model.isReadOnly else { return }
         if entry.owner != person.id, let owner = model.library.person(entry.owner) {
             // Kept on another person's record, so that is the page to open.
-            open(owner.id)
+            model.open(owner.id)
         } else {
             edit(entry)
-        }
-    }
-
-    private func open(_ id: Person.ID) {
-        if model.filter == .today {
-            model.pageInToday = id
-            return
-        }
-        model.selection = id
-        let visible = model.list.sections(model.filter, search: model.search)
-        if !visible.contains(where: { $0.people.contains { $0.id == id } }) {
-            model.filter = .everyone
         }
     }
 
@@ -136,9 +124,7 @@ struct FamilyEditor: View {
     @State private var year = ""
     @State private var note: String
     @State private var impossibleDate = false
-    @State private var highlighted = -1
     @State private var closed = false
-    @FocusState private var focused: Bool
 
     init(page: Person, entry: FamilyEntry?, onClose: @escaping () -> Void) {
         self.page = page
@@ -172,14 +158,12 @@ struct FamilyEditor: View {
             if foreign, let entry {
                 Text(entry.name).font(.bodyText).foregroundStyle(Palette.ink)
             } else {
-                nameField
-                if showSuggestions {
-                    suggestionList
-                }
+                PersonNameField(name: $name, linkedID: $linkedID, excluded: onPage, onSubmit: save, onCancel: close)
+                    .onChange(of: name) { _, _ in impossibleDate = false }
             }
             relationMenu
             if linkedID == nil {
-                BirthdayField(day: $day, month: $month, year: $year, onSubmit: submit)
+                BirthdayField(day: $day, month: $month, year: $year, onSubmit: save)
                     .onChange(of: day) { _, _ in impossibleDate = false }
                     .onChange(of: month) { _, _ in impossibleDate = false }
                     .onChange(of: year) { _, _ in impossibleDate = false }
@@ -203,87 +187,12 @@ struct FamilyEditor: View {
         .padding(20)
         .frame(width: 300)
         .popoverSurface()
-        .onAppear { focused = true }
         .onExitCommand { close() }
     }
 
-    private var nameField: some View {
-        FlowField("Name", text: $name, placeholder: "Name", onSubmit: submit)
-            .focused($focused)
-            .onChange(of: name) { _, _ in
-                highlighted = -1
-                impossibleDate = false
-                // Any name but the contact's exact one drops the link.
-                if let linkedID, let contact = model.library.person(linkedID), name != contact.name {
-                    self.linkedID = nil
-                }
-            }
-            .onKeyPress(.downArrow) {
-                if !suggestions.isEmpty { highlighted = min(highlighted + 1, suggestions.count - 1) }
-                return .handled
-            }
-            .onKeyPress(.upArrow) {
-                highlighted = max(highlighted - 1, -1)
-                return .handled
-            }
-            .onKeyPress(.escape) {
-                close()
-                return .handled
-            }
-    }
-
-    /// Return in a field: a highlighted suggestion is chosen, otherwise it saves.
-    private func submit() {
-        if showSuggestions, suggestions.indices.contains(highlighted) {
-            choose(suggestions[highlighted])
-        } else {
-            save()
-        }
-    }
-
-    /// Up to 4 people in Cram whose name begins with the typed words, minus everyone already on
-    /// the page, on either side of a link, except the member being edited.
-    private var suggestions: [Person] {
-        let words = name.split(whereSeparator: \.isWhitespace).map(String.init)
-        guard !words.isEmpty else { return [] }
-        let onPage = Set([page.id] + model.family.entries(for: page.id)
-            .filter { $0.id != entry?.id }
-            .compactMap(\.person?.id))
-        return model.library.people.filter { candidate in
-            guard candidate.deleted == nil, !onPage.contains(candidate.id) else { return false }
-            let nameWords = folded(candidate.name).split { !$0.isLetter && !$0.isNumber }.map(String.init)
-            guard nameWords.count >= words.count else { return false }
-            return zip(words, nameWords).allSatisfy { typed, nameWord in nameWord.hasPrefix(folded(typed)) }
-        }
-        .prefix(4)
-        .map { $0 }
-    }
-
-    private var showSuggestions: Bool {
-        focused && linkedID == nil && !suggestions.isEmpty
-    }
-
-    private var suggestionList: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(suggestions.enumerated()), id: \.element.id) { index, candidate in
-                Button { choose(candidate) } label: {
-                    HStack(spacing: 4) {
-                        Text(candidate.name).foregroundStyle(Palette.ink)
-                        if !candidate.organisation.isEmpty {
-                            Text(candidate.organisation).foregroundStyle(Palette.secondary)
-                        }
-                    }
-                    .font(.bodyText)
-                    .lineLimit(1)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
-                    .background {
-                        if index == highlighted { RoundedRectangle(cornerRadius: 6).fill(Palette.hover) }
-                    }
-                }
-                .buttonStyle(.plain)
-            }
-        }
+    /// Everyone already on the page, on either side of a link, except the member being edited.
+    private var onPage: Set<Person.ID> {
+        Set([page.id] + model.family.entries(for: page.id).filter { $0.id != entry?.id }.compactMap(\.person?.id))
     }
 
     private var relationMenu: some View {
@@ -315,13 +224,6 @@ struct FamilyEditor: View {
             .accessibilityLabel("Relation, \(relation.title)")
             .fixedSize(horizontal: false, vertical: true)
         }
-    }
-
-    private func choose(_ candidate: Person) {
-        name = candidate.name
-        linkedID = candidate.id
-        // The fields are hidden for a linked contact, and saved with what they hold.
-        highlighted = -1
     }
 
     /// Once the editor has closed, a late Return must not save again.
@@ -370,6 +272,86 @@ struct FamilyEditor: View {
         guard let entry else { close(); return }
         model.removeFamilyMember(entry.member.id, owner: entry.owner)
         close()
+    }
+}
+
+/// A name, with the people in Cram it fits below it. Up and Down walk through them and Return
+/// takes one; without one Return submits.
+struct PersonNameField: View {
+    @Environment(AppModel.self) private var model
+    @Binding var name: String
+    /// The person the name stands for. Any other name than theirs drops the link.
+    @Binding var linkedID: Person.ID?
+    /// Never offered.
+    let excluded: Set<Person.ID>
+    let onSubmit: () -> Void
+    let onCancel: () -> Void
+
+    @State private var highlighted = -1
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        let suggestions = suggestions
+        FlowField("Name", text: $name, placeholder: "Name") {
+            if suggestions.indices.contains(highlighted) { choose(suggestions[highlighted]) } else { onSubmit() }
+        }
+        .focused($focused)
+        .onAppear { focused = true }
+        .onChange(of: name) { _, _ in
+            highlighted = -1
+            if let linkedID, model.library.person(linkedID)?.name != name { self.linkedID = nil }
+        }
+        .onKeyPress(.downArrow) {
+            if !suggestions.isEmpty { highlighted = min(highlighted + 1, suggestions.count - 1) }
+            return .handled
+        }
+        .onKeyPress(.upArrow) {
+            highlighted = max(highlighted - 1, -1)
+            return .handled
+        }
+        .onKeyPress(.escape) {
+            onCancel()
+            return .handled
+        }
+        if !suggestions.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(suggestions.enumerated()), id: \.element.id) { index, candidate in
+                    Button { choose(candidate) } label: {
+                        HStack(spacing: 4) {
+                            Text(candidate.name).foregroundStyle(Palette.ink)
+                            if !candidate.organisation.isEmpty {
+                                Text(candidate.organisation).foregroundStyle(Palette.secondary)
+                            }
+                        }
+                        .font(.bodyText)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                        .background {
+                            if index == highlighted { RoundedRectangle(cornerRadius: 6).fill(Palette.hover) }
+                        }
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    /// Up to 4 people whose name begins with the typed words.
+    private var suggestions: [Person] {
+        let words = folded(name).split(whereSeparator: \.isWhitespace)
+        guard focused, linkedID == nil, !words.isEmpty else { return [] }
+        return Array(model.library.people.lazy.filter { candidate in
+            guard !excluded.contains(candidate.id) else { return false }
+            let nameWords = folded(candidate.name).split { !$0.isLetter && !$0.isNumber }
+            return nameWords.count >= words.count && zip(words, nameWords).allSatisfy { $1.hasPrefix($0) }
+        }.prefix(4))
+    }
+
+    private func choose(_ candidate: Person) {
+        name = candidate.name
+        linkedID = candidate.id
+        highlighted = -1
     }
 
     private func folded(_ text: String) -> String {
