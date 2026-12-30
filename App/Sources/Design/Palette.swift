@@ -67,14 +67,14 @@ private nonisolated func nsHex(_ value: Int) -> NSColor {
 
 private func lightDark(_ name: String, light: Int, dark: Int) -> Color {
     Color(nsColor: NSColor(name: "cram.\(name)") { appearance in
-        appearance.bestMatch(from: [.aqua, .darkAqua])?.name == .darkAqua ? nsHex(dark) : nsHex(light)
+        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? nsHex(dark) : nsHex(light)
     })
 }
 
 /// Stronger shades when the system Increase Contrast setting is on.
 private func contrastAware(_ name: String, light: Int, dark: Int, lightStrong: Int, darkStrong: Int) -> Color {
     Color(nsColor: NSColor(name: "cram.\(name)") { appearance in
-        switch appearance.bestMatch(from: [.aqua, .accessibilityHighContrastAqua, .darkAqua, .accessibilityHighContrastDarkAqua])?.name {
+        switch appearance.bestMatch(from: [.aqua, .accessibilityHighContrastAqua, .darkAqua, .accessibilityHighContrastDarkAqua]) {
         case .accessibilityHighContrastAqua: return nsHex(lightStrong)
         case .accessibilityHighContrastDarkAqua: return nsHex(darkStrong)
         case .darkAqua: return nsHex(dark)
