@@ -614,6 +614,64 @@ import Testing
         #expect(plan.items.map(\.candidate.name) == ["Amina Okello", "Jonah Okello"])
     }
 
+    @Test func fileDetailsAreUsedOnlyWhenTheMergeAsksForThem() throws {
+        let original = Person(
+            name: "Amina Okello", role: "Partner", organisation: "Baobab",
+            emails: ["amina@example.com"], caresAbout: "Forests", created: created
+        )
+        let candidate = ImportCandidate(
+            name: "Amina Okello", role: "Director", organisation: "Baobab East",
+            emails: ["amina@example.com", "other@example.com"]
+        )
+        let plan = ImportPlan(candidates: [candidate], existing: [original])
+
+        let kept = try #require(plan.apply([:], existing: [original], now: now).first)
+        #expect(kept.role == "Partner")
+        #expect(kept.organisation == "Baobab")
+        #expect(kept.emails == ["amina@example.com", "other@example.com"])
+
+        let used = try #require(plan.apply(
+            [0: .merge(original.id, useFileDetails: true)], existing: [original], now: now
+        ).first)
+        #expect(used.role == "Director")
+        #expect(used.organisation == "Baobab East")
+        #expect(used.emails == kept.emails)
+        #expect(used.caresAbout == "Forests")
+        #expect(used.modified == now)
+    }
+
+    @Test func usingFileDetailsUpdatesTheModifiedDayForADetailsOnlyChange() throws {
+        let original = Person(
+            name: "Mei Tanaka", role: "Partner", organisation: "Baobab",
+            emails: ["mei@example.com"], created: created
+        )
+        let candidate = ImportCandidate(name: "Mei Tanaka", role: "Director", organisation: "Baobab")
+        let plan = ImportPlan(candidates: [candidate], existing: [original])
+        let saved = try #require(plan.apply(
+            [0: .merge(original.id, useFileDetails: true)], existing: [original], now: now
+        ).first)
+        #expect(saved.role == "Director")
+        #expect(saved.modified == now)
+    }
+
+    @Test func usingFileDetailsDoesNotEraseThemWithBlankValues() throws {
+        let original = Person(
+            name: "Jonas Lindqvist", role: "Partner", organisation: "Baobab",
+            emails: ["jonas@example.com"], created: created
+        )
+        let candidate = ImportCandidate(
+            name: "Jonas Lindqvist", role: " \r\n", organisation: "", emails: ["other@example.com"]
+        )
+        let plan = ImportPlan(candidates: [candidate], existing: [original])
+        let saved = try #require(plan.apply(
+            [0: .merge(original.id, useFileDetails: true)], existing: [original], now: now
+        ).first)
+        #expect(saved.role == "Partner")
+        #expect(saved.organisation == "Baobab")
+        #expect(saved.emails == ["jonas@example.com", "other@example.com"])
+        #expect(saved.modified == now)
+    }
+
     @Test func oddInputDoesNotCrashOrCreateBlankContacts() {
         let candidate = ImportCandidate(
             name: "👩🏽‍💻 שלום", emails: ["", "  ", "SAME@example.com", "same@example.com"],
