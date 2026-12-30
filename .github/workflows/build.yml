@@ -35,6 +35,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      # Homebrew builds XcodeGen from source on Intel, which takes ten minutes, so it is kept between builds.
+      - uses: actions/cache/restore@v5
+        id: xcodegen
+        with:
+          path: ~/xcodegen
+          key: xcodegen-1-${{ matrix.runner }}
+      - if: steps.xcodegen.outputs.cache-hit != 'true'
+        run: brew install --quiet xcodegen && mkdir -p ~/xcodegen && cp -R "$(brew --prefix xcodegen)/." ~/xcodegen/
+      - uses: actions/cache/save@v5
+        if: steps.xcodegen.outputs.cache-hit != 'true'
+        with:
+          path: ~/xcodegen
+          key: xcodegen-1-${{ matrix.runner }}
       - run: scripts/build-mac.sh
       - run: mv out/Cram.zip "out/Cram-${{ matrix.runner }}.zip"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

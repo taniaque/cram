@@ -35,8 +35,11 @@ final class WindowState {
     var groupToDelete: PersonGroup?
 
     private static let draftsKey = "noteDrafts"
+    private let keepsDrafts: Bool
 
-    init() {
+    init(keepsDrafts: Bool = true) {
+        self.keepsDrafts = keepsDrafts
+        guard keepsDrafts else { return }
         let stored = UserDefaults.standard.dictionary(forKey: Self.draftsKey) ?? [:]
         noteDrafts = stored.reduce(into: [Person.ID: String]()) { drafts, entry in
             guard let id = UUID(uuidString: entry.key), let text = entry.value as? String, !text.isEmpty
@@ -47,6 +50,7 @@ final class WindowState {
 
     /// Written when the app quits or loses focus, so a half-typed note survives both.
     func persistDrafts() {
+        guard keepsDrafts else { return }
         let stored = noteDrafts.reduce(into: [String: String]()) { result, entry in
             guard !entry.value.isEmpty else { return }
             result[entry.key.uuidString] = entry.value

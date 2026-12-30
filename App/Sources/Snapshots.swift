@@ -8,6 +8,7 @@ enum Snapshots {
         guard CommandLine.arguments.contains("--snapshots") else { return }
         let folder = FileManager.default.temporaryDirectory.appending(path: "snapshots")
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        report("snapshots: \(folder.path(percentEncoded: false))")
         let large = NSSize(width: 1180, height: 760)
         let cases: [(String, NSSize, @MainActor () -> AnyView)] = [
             ("today", large, { SnapshotContent.mode(.today) }),
@@ -28,6 +29,7 @@ enum Snapshots {
             ("gallery", large, { AnyView(DesignGallery()) }),
         ]
         for (name, size, makeView) in cases {
+            report(name)
             for (appearanceName, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
                 let window = SnapshotWindow(size: size, view: makeView())
                 window.appearance = NSAppearance(named: appearance)
@@ -54,8 +56,14 @@ enum Snapshots {
                 window.close()
             }
         }
-        print("snapshots: \(folder.path(percentEncoded: false))")
-        NSApp.terminate(nil)
+        report("done")
+        // Not `terminate`: called from a task, it would wait for a save that cannot start before it returns.
+        exit(0)
+    }
+
+    /// Written at once, so the log shows how far a run came even when it had to be stopped.
+    private static func report(_ line: String) {
+        FileHandle.standardOutput.write(Data("\(line)\n".utf8))
     }
 
     private static func settle() async {
@@ -85,7 +93,7 @@ private enum SnapshotContent {
 
     @MainActor
     static func mode(_ mode: SnapshotMode) -> AnyView {
-        let state = WindowState()
+        let state = WindowState(keepsDrafts: false)
         let model = AppModel.sample()
         model.selection = model.library.people.first(where: { $0.name == "Amina Okello" })?.id
         switch mode {

@@ -90,6 +90,7 @@ struct FlowLayout: Layout {
         var x: CGFloat = 0
         var y: CGFloat = 0
         var rowHeight: CGFloat = 0
+        var widest: CGFloat = 0
         for subview in subviews {
             let size = subview.sizeThatFits(ProposedViewSize(width: width, height: nil))
             if x > 0, x + size.width > width {
@@ -97,10 +98,12 @@ struct FlowLayout: Layout {
                 y += rowHeight + spacing
                 rowHeight = 0
             }
-            x += size.width + spacing
+            x += size.width
+            widest = max(widest, x)
+            x += spacing
             rowHeight = max(rowHeight, size.height)
         }
-        return CGSize(width: min(width, max(0, x - spacing)), height: max(0, y + rowHeight))
+        return CGSize(width: min(width, widest), height: y + rowHeight)
     }
 
     nonisolated func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
