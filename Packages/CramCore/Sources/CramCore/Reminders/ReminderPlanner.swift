@@ -126,14 +126,14 @@ public enum ReminderPlanner {
         return "\(entry.name) has a birthday today"
     }
 
-    /// The relation as in FamilyText, with the page's name in full: "Amina Okello's child." A name
-    /// that ends in s gets only the apostrophe, and a sibling reads "brother or sister".
+    /// The relation with the page's name in full: "Amina Okello's child." A name that ends in s
+    /// gets only the apostrophe.
     private static func birthdayBody(_ entry: BirthdayEntry) -> String {
         guard let member = entry.member else { return soloBody(entry.person) }
-        if member.relation == .sibling { return "brother or sister." }
+        let relation = member.relation == .sibling ? "brother or sister" : member.relation.rawValue
         let name = entry.person.name
         let apostrophe = name.lowercased().hasSuffix("s") ? "'" : "'s"
-        return "\(name)\(apostrophe) \(member.relation.rawValue)."
+        return "\(name)\(apostrophe) \(relation)."
     }
 
     private static func firstName(_ name: String) -> String {

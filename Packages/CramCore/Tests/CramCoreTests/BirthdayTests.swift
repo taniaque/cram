@@ -199,7 +199,7 @@ private func member(
 
     let sana = person("Sana", family: [member(.sibling, "James", birthday: Birthday(day: 9, month: 1, year: 2025))])
     let siblingReminder = ReminderPlanner.plan([sana], today: day("2027-01-06"), currentHour: 8)[0]
-    #expect(siblingReminder.body == "brother or sister.")
+    #expect(siblingReminder.body == "Sana's brother or sister.")
 }
 
 @Test func todayCountsOnlyBeforeTheHourForBirthdaysToo() {
@@ -541,4 +541,16 @@ private func member(
     #expect(lines[1].contains(",2025-11-03,"))
     // A value that starts with a dash gets the spreadsheet apostrophe, as every field does.
     #expect(lines[2].contains(",'--11-03,"))
+}
+
+@Test func aDeliveredFollowUpStaysWhenTheNumberOfLatePeopleChanges() {
+    let mei = person("Mei Tanaka", role: "Buyer", followUp: day("2027-01-06"))
+    let late = person("Jonas Lindqvist", followUp: day("2027-01-02"))
+    let other = person("Sofie Madsen", followUp: day("2027-01-03"))
+    let reminder = ReminderPlanner.plan([mei, late], today: day("2027-01-06"), currentHour: 8)[0]
+    #expect(reminder.body.hasSuffix("1 other is late."))
+    let delivered = DeliveredReminder(id: reminder.id, title: reminder.title, body: reminder.body)
+    for people in [[mei], [mei, late], [mei, late, other]] {
+        #expect(ReminderPlanner.deliveredToRemove([delivered], people: people, today: day("2027-01-06"), enabled: true).isEmpty)
+    }
 }

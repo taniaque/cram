@@ -54,20 +54,21 @@ public enum Birthdays {
         }
         // The same baby on both partners' pages counts once, under the name that sorts first.
         var unique: [BirthdayEntry] = []
+        var positions: [Birthday: [Int]] = [:]
         for entry in members {
-            var replaced = false
-            for (index, other) in unique.enumerated() {
-                guard other.birthday == entry.birthday,
-                      Text.folded(other.name) == Text.folded(entry.name),
-                      partners(other.person.id, entry.person.id)
-                else { continue }
-                if Text.compare(entry.person.name, other.person.name) == .orderedAscending {
-                    unique[index] = entry
-                }
-                replaced = true
-                break
+            let twin = positions[entry.birthday, default: []].first { position in
+                let other = unique[position]
+                return Text.folded(other.name) == Text.folded(entry.name)
+                    && partners(other.person.id, entry.person.id)
             }
-            if !replaced { unique.append(entry) }
+            if let twin {
+                if Text.compare(entry.person.name, unique[twin].person.name) == .orderedAscending {
+                    unique[twin] = entry
+                }
+            } else {
+                positions[entry.birthday, default: []].append(unique.count)
+                unique.append(entry)
+            }
         }
         return (entries + unique).sorted {
             Text.compare($0.name, $1.name) == .orderedAscending
