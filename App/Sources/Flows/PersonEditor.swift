@@ -337,7 +337,6 @@ struct PersonEditor: View {
             }) {
                 model.filter = .everyone
             }
-            model.search = ""
             dismiss()
             Task { @MainActor in model.selection = draft.id }
         } else {

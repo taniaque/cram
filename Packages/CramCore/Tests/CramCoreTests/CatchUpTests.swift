@@ -122,6 +122,15 @@ private func counts(of days: [Person.ID: CalendarDay]) -> [CalendarDay: Int] {
     #expect(days[second] == today.adding(days: 1))
 }
 
+@Test func twoLateSinceTheSameDayAreTakenByName() {
+    let sameDay = today.adding(days: -4)
+    let zoe = person(name: "Zoe Adeyemi", followUp: sameDay)
+    let amina = person(name: "Amina Okello", followUp: sameDay)
+    let days = CatchUp.days(for: [zoe, amina], today: today, isWeekend: weekend)
+    #expect(days[amina.id] == today)
+    #expect(days[zoe.id] == today.adding(days: 1))
+}
+
 @Test func deletedPeopleGetNoDayAndAreNotCounted() {
     let late = person(name: "Late", followUp: today.adding(days: -2))
     let deleted = person(name: "Deleted", followUp: today.adding(days: -9), deleted: now)
