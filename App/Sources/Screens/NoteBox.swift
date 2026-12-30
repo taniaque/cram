@@ -6,7 +6,8 @@ struct NoteBox: View {
     @Environment(WindowState.self) private var window
     let person: Person
     @Binding var focus: Bool
-    var onSave: () -> Void
+    /// Saving and Escape give the keyboard back to the list.
+    var onLeave: () -> Void
 
     @State private var savedEntry: Interaction.ID?
     @State private var savedMessage: String?
@@ -31,7 +32,7 @@ struct NoteBox: View {
                 .fixedSize(horizontal: false, vertical: true)
             NoteField(text: text, placeholder: "Coffee, wants the term sheet. Follow up in 2 weeks",
                       isFocused: $focus, label: "What happened with \(person.firstName)?",
-                      undoKey: person.id, ignoredPhrase: ignoredPhrase.wrappedValue, onEscape: { focus = false })
+                      undoKey: person.id, ignoredPhrase: ignoredPhrase.wrappedValue, onEscape: leave)
             HStack(alignment: .center, spacing: 16) {
                 FollowUpHint(text: text.wrappedValue,
                              notice: savedMessage.flatMap { savedEntry == nil ? nil : $0 },
@@ -67,9 +68,13 @@ struct NoteBox: View {
         guard let entry = model.log(value, for: person.id, ignoring: ignoredPhrase.wrappedValue) else { return }
         window.noteDrafts[person.id] = nil
         window.ignoredPhrases[person.id] = nil
-        focus = false
+        leave()
         savedEntry = entry
         savedMessage = model.notice?.text
-        onSave()
+    }
+
+    private func leave() {
+        focus = false
+        onLeave()
     }
 }

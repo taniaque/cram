@@ -16,12 +16,9 @@ struct NoteField: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            GrowingTextView(text: $text, isFocused: isFocused, undoKey: undoKey,
+            GrowingTextView(text: $text, isFocused: isFocused, label: label, undoKey: undoKey,
                             ignoredPhrase: ignoredPhrase, onEscape: onEscape)
-                .frame(minHeight: 56, maxHeight: 190)
-                .font(.note)
-                .foregroundStyle(Palette.ink)
-                .accessibilityLabel(label)
+                .frame(minHeight: 56, maxHeight: 190, alignment: .top)
             if text.isEmpty {
                 Text(placeholder)
                     .font(.note)
@@ -37,6 +34,7 @@ struct NoteField: View {
 private struct GrowingTextView: NSViewRepresentable {
     @Binding var text: String
     @Binding var isFocused: Bool
+    var label: String
     var undoKey: Person.ID?
     var ignoredPhrase: String?
     var onEscape: () -> Void
@@ -88,6 +86,8 @@ private struct GrowingTextView: NSViewRepresentable {
         coordinator.parent = self
         container.setFocus(isFocused)
         guard let editor = container.textView else { return }
+        // A label from SwiftUI would stay on the container, which VoiceOver never visits.
+        editor.setAccessibilityLabel(label)
         if editor.string != text {
             // Never assign over typing still on the stack: the next Command-Z would replay stale ranges.
             // A set within the same person (a saved note) clears it; a switch keeps each person's own stack.
@@ -144,6 +144,11 @@ private struct GrowingTextView: NSViewRepresentable {
             parent.text = editor.string
             container?.invalidateIntrinsicContentSize()
             container?.needsLayout = true
+        }
+
+        /// A note does not begin with a space, as when the name before it was "Amina: ".
+        func textView(_ view: NSTextView, shouldChangeTextIn range: NSRange, replacementString new: String?) -> Bool {
+            !(new == " " && view.string.isEmpty)
         }
 
         func undoManager(for view: NSTextView) -> UndoManager? { stack }

@@ -4,7 +4,7 @@ import Observation
 import SwiftUI
 
 enum WindowFocus: Hashable {
-    case sidebar, list, person, note, search
+    case sidebar, list, person, search
 }
 
 struct MainWindowView: View {
@@ -73,14 +73,7 @@ struct MainWindowView: View {
         }
         .onChange(of: window.focusRequest) { _, request in
             guard let request else { return }
-            switch request {
-            case .search:
-                focus = .search
-            case .note:
-                focus = .note
-            case .sidebar, .list, .person:
-                focus = request
-            }
+            focus = request
             window.focusRequest = nil
         }
     }

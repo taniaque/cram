@@ -50,9 +50,10 @@ final class CramUITests: XCTestCase {
         see("Follow up on Wednesday 13 January")
 
         app.typeKey(.return, modifierFlags: .command)
+        value(note, "")
+        scrollToHistory()
         see(coffee)
         see("Over a meal, 30 Dec, change the date")
-        value(note, "")
         value(sidebar("Today"), "2 people")
         gone(row("Amina Okello"))
 
@@ -68,9 +69,10 @@ final class CramUITests: XCTestCase {
         element("Ignore this date").click()
         see("No follow-up from this note")
         element("Save").click()
-        see(coffee)
         gone(element("Follow up on Wednesday 13 January"))
         value(note, "")
+        scrollToHistory()
+        see(coffee)
     }
 
     func testGotInTouchAndUndoInTheNotice() {
@@ -115,7 +117,6 @@ final class CramUITests: XCTestCase {
         app.typeKey("l", modifierFlags: [.shift, .command])
         see("Log a note")
         app.typeText("Mei Tanaka: Lunch at the market")
-        app.typeKey(.return, modifierFlags: [])
         value(app.textViews["Note"], "Lunch at the market")
         app.typeKey(.return, modifierFlags: .command)
         gone(element("Log a note"))
@@ -123,6 +124,7 @@ final class CramUITests: XCTestCase {
         app.typeKey("3", modifierFlags: .command)
         title("Everyone")
         row("Mei Tanaka").click()
+        scrollToHistory()
         see("Lunch at the market")
     }
 
@@ -159,6 +161,9 @@ final class CramUITests: XCTestCase {
         }
         app.typeKey(.downArrow, modifierFlags: [])
         selected(row("Jonas Lindqvist"))
+        let name = app.windows.staticTexts.matching(NSPredicate(format: "value == 'Jonas Lindqvist'")).firstMatch
+        see(name)
+        XCTAssertEqual(name.frame.minY - app.windows.firstMatch.frame.minY, 36, accuracy: 8, "The page starts at its top")
         app.typeKey(.upArrow, modifierFlags: [])
         selected(row("Amina Okello"))
         app.typeKey(.leftArrow, modifierFlags: [])
@@ -173,6 +178,7 @@ final class CramUITests: XCTestCase {
     }
 
     func testAnEntryIsCorrected() {
+        scrollToHistory()
         element("Call, change type").click()
         app.menuItems["Over a meal"].firstMatch.click()
         see("Over a meal, 6 Dec, change the date")
@@ -200,7 +206,7 @@ final class CramUITests: XCTestCase {
         sidebar("Advisers").rightClick()
         app.menuItems["Delete group"].firstMatch.click()
         see("Delete Advisers?")
-        app.buttons["Delete"].firstMatch.click()
+        app.sheets.buttons["Delete"].firstMatch.click()
         gone(sidebar("Advisers"))
         value(sidebar("Everyone"), "7 people")
     }
@@ -226,12 +232,18 @@ final class CramUITests: XCTestCase {
 
     /// A person in the list. Its words are the name, the organisation and when to talk next.
     private func row(_ name: String) -> XCUIElement {
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name + ", ")).firstMatch
+        app.buttons.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", name, name + ", ")).firstMatch
     }
 
-    /// Anything with these words: SwiftUI gives some of them as a label, some as a title or a value.
+    /// The history is drawn once it comes near the screen, and the screen of the build Mac is small.
+    private func scrollToHistory() {
+        app.windows["main"].scrollViews.element(boundBy: 2).scroll(byDeltaX: 0, deltaY: -900)
+    }
+
+    /// Anything with these words in a window: the menus hold some of them too.
+    /// SwiftUI gives some of them as a label, some as a title or a value.
     private func element(_ words: String) -> XCUIElement {
-        app.descendants(matching: .any).matching(NSPredicate(
+        app.windows.descendants(matching: .any).matching(NSPredicate(
             format: "label == %@ OR title == %@ OR value == %@ OR identifier == %@", words, words, words, words
         )).firstMatch
     }
@@ -253,7 +265,7 @@ final class CramUITests: XCTestCase {
     }
 
     private func value(_ found: XCUIElement, _ words: String, line: UInt = #line) {
-        wait(for: "value == '\(words)'", found, line: line)
+        wait(for: words.isEmpty ? "value == '' OR value == nil" : "value == '\(words)'", found, line: line)
     }
 
     private func title(_ words: String, line: UInt = #line) {

@@ -94,7 +94,7 @@ struct QuickLog: View {
                         NoteField(text: noteText, placeholder: "What happened?", isFocused: $noteFocused,
                                   ignoredPhrase: window.quickLogDraft.ignoredPhrase,
                                   onEscape: { dismiss() })
-                            .frame(minHeight: 140)
+                            .frame(minHeight: 140, alignment: .top)
                         FollowUpHint(text: window.quickLogDraft.note, notice: nil,
                                      ignoredPhrase: $window.quickLogDraft.ignoredPhrase)
                     }

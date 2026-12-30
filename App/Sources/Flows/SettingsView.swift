@@ -4,7 +4,6 @@ import SwiftUI
 
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
 
     @State private var runningJobs = 0
     @State private var restoreBackup: Backup?
@@ -96,7 +95,11 @@ struct SettingsView: View {
         }
         .frame(width: 460, height: 600)
         .background(Palette.background)
-        .onExitCommand { dismiss() }
+        // Escape reaches a shortcut wherever the keyboard is, and onExitCommand only a focused view.
+        .background {
+            Button("Close") { NSApp.keyWindow?.performClose(nil) }
+                .keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true)
+        }
         .confirmationDialog("Restore this backup?", isPresented: $showingRestore, titleVisibility: .visible) {
             Button("Restore backup") {
                 if let restoreBackup { model.restore(restoreBackup) }

@@ -3,6 +3,7 @@ import SwiftUI
 
 struct PersonPageView: View {
     @Environment(AppModel.self) private var model
+    @Environment(WindowState.self) private var window
     let person: Person?
     @FocusState.Binding var focus: WindowFocus?
 
@@ -29,19 +30,22 @@ struct PersonPageView: View {
     }
 
     private func page(_ person: Person, width: CGFloat) -> some View {
-        ScrollViewReader { proxy in
+        @Bindable var window = window
+        return ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 30) {
-                    PersonHeader(person: person).id(Self.top)
+                    PersonHeader(person: person)
                     // A calendar left open must never change the next person.
                     FollowUpLine(person: person).id(person.id)
-                    NoteBox(person: person, focus: noteFocus, onSave: {})
+                    NoteBox(person: person, focus: $window.noteFocused, onLeave: { focus = .list })
                     Brief(person: person)
                     HistoryList(person: person)
                 }
                 .padding(.top, 36)
                 .padding(.horizontal, max(28, min(56, (width - Metrics.readingWidth) / 2)))
                 .padding(.bottom, 48)
+                // With the space above the name, so that another person starts at the very top.
+                .id(Self.top)
                 .frame(maxWidth: Metrics.readingWidth, alignment: .leading)
                 .frame(maxWidth: .infinity)
             }
@@ -50,8 +54,4 @@ struct PersonPageView: View {
     }
 
     private static let top = "top"
-
-    private var noteFocus: Binding<Bool> {
-        Binding(get: { focus == .note }, set: { if $0 { focus = .note } else if focus == .note { focus = .list } })
-    }
 }

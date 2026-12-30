@@ -30,6 +30,9 @@ struct EditorRoute: Identifiable, Hashable {
 final class WindowState {
     var sheet: EditorRoute?
     var focusRequest: WindowFocus?
+    /// Whether the cursor stands in the note. The note is an AppKit text view, which SwiftUI's own
+    /// focus does not know, so asking SwiftUI to focus it would leave the cursor nowhere.
+    var noteFocused = false
     struct Draft: Codable {
         var person: Person?
         var personText = ""
@@ -154,7 +157,7 @@ struct ScreenCommands: Commands {
             }
             .disabled(lateCount < 2 || sheetOpen)
             Divider()
-            Button("Write a note") { window.focusRequest = .note }
+            Button("Write a note") { window.noteFocused = true }
                 .keyboardShortcut("l", modifiers: .command)
                 .disabled(model.selection == nil || sheetOpen)
         }

@@ -143,7 +143,7 @@ struct PeopleColumnView: View {
     private func writeNote() -> KeyPress.Result {
         guard focus == .list, let id = model.selection else { return .ignored }
         choose(id)
-        focus = .note
+        window.noteFocused = true
         return .handled
     }
 
