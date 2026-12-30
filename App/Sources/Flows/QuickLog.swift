@@ -12,7 +12,6 @@ struct QuickLog: View {
     @State private var savedMessage: String?
     @State private var closeTask: Task<Void, Never>?
     @State private var saving = false
-    @State private var showingDiscard = false
     @State private var noteFocused = false
     @FocusState private var focused: Field?
     private let close: (() -> Void)?
@@ -68,7 +67,7 @@ struct QuickLog: View {
         @Bindable var window = window
         VStack(spacing: 0) {
             SheetHeader(title: "Log a note", canSave: selected != nil && !noteEmpty && !saving && !model.isReadOnly,
-                        cancel: requestCancel, save: save)
+                        cancel: finish, save: save)
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     VStack(alignment: .leading, spacing: 6) {
@@ -110,7 +109,7 @@ struct QuickLog: View {
                         Text("Note").font(.small).foregroundStyle(Palette.secondary)
                         NoteField(text: noteText, placeholder: "What happened?", isFocused: $noteFocused,
                                   ignoredPhrase: window.quickLogDraft.ignoredPhrase,
-                                  onEscape: requestCancel)
+                                  onEscape: finish)
                             .frame(minHeight: 140, alignment: .top)
                         FollowUpHint(text: window.quickLogDraft.note, notice: nil,
                                      ignoredPhrase: $window.quickLogDraft.ignoredPhrase)
@@ -136,30 +135,10 @@ struct QuickLog: View {
         .onAppear {
             refreshMatches()
             if selected == nil { focused = .person } else { noteFocused = true }
-            parseStartingText()
-        }
-        .onChange(of: nameQuery) {
-            parseStartingText()
-            highlighted = 0
         }
         .onChange(of: model.library.people) { _, _ in refreshMatches() }
         .onDisappear { closeTask?.cancel() }
-        .onExitCommand { requestCancel() }
-        .confirmationDialog("Discard this note?", isPresented: $showingDiscard, titleVisibility: .visible) {
-            Button("Discard note", role: .destructive) { finish() }
-            Button("Keep editing", role: .cancel) {}
-        } message: {
-            Text("Your note has not been saved.")
-        }
-    }
-
-    /// Escape and Cancel leave a saved note where it is, and ask before losing a note that is not saved.
-    private func requestCancel() {
-        if noteEmpty && (savedMessage != nil || trimmedQuery.isEmpty) {
-            finish()
-        } else {
-            showingDiscard = true
-        }
+        .onExitCommand { finish() }
     }
 
     private var matchList: some View {
@@ -312,12 +291,7 @@ struct QuickLog: View {
         closeTask?.cancel()
         closeTask = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(900))
-            if noteEmpty {
-                finish()
-            } else {
-                // The owner has started another note; stay open so it is not lost.
-                saving = false
-            }
+            if Task.isCancelled { saving = false } else { finish() }
         }
     }
 }
