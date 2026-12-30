@@ -93,7 +93,7 @@ final class AppModel {
             let loaded = try folder.load()
             let model = AppModel(
                 library: Library(people: loaded.people, groups: loaded.groups),
-                saver: nil, today: CalendarDay.today
+                saver: nil, today: { CalendarDay.today() }
             )
             model.saver = LibrarySaver(folder: folder) { [weak model] message in
                 model?.alert = AppAlert(title: "Your library was not saved", message: message)
