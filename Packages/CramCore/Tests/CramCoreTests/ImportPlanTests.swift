@@ -1,0 +1,283 @@
+import Foundation
+import Testing
+@testable import CramCore
+
+@Suite struct ImportPlanTests {
+    private let now = Date(timeIntervalSince1970: 1_800_000_000)
+    private let created = Date(timeIntervalSince1970: 1_700_000_000)
+
+    @Test func newPeopleGetNoGroupOrFollowUp() {
+        let candidate = ImportCandidate(
+            name: "Amina Okello", role: "Director", organisation: "Baobab",
+            emails: ["amina@example.com"], phones: ["+44 20 7946 0958"],
+            linkedIn: "https://www.linkedin.com/in/amina"
+        )
+        let plan = ImportPlan(candidates: [candidate], existing: [])
+        guard case .new = plan.items[0].outcome else { Issue.record("Expected a new person"); return }
+
+        let saved = plan.apply([:], existing: [], now: now)
+        #expect(saved.count == 1)
+        #expect(saved[0].name == candidate.name)
+        #expect(saved[0].role == candidate.role)
+        #expect(saved[0].organisation == candidate.organisation)
+        #expect(saved[0].emails == candidate.emails)
+        #expect(saved[0].phones == candidate.phones)
+        #expect(saved[0].linkedIn == candidate.linkedIn)
+        #expect(saved[0].groupID == nil)
+        #expect(saved[0].followUp == nil)
+        #expect(saved[0].tags.isEmpty)
+        #expect(saved[0].caresAbout.isEmpty)
+        #expect(saved[0].promised.isEmpty)
+        #expect(saved[0].created == now)
+        #expect(saved[0].modified == now)
+    }
+
+    @Test func emailMatchFillsBlanksAndAddsContactsWithoutOverwriting() throws {
+        let groupID = UUID()
+        let original = Person(
+            name: "Amina Okello", role: "Owner's role",
+            emails: ["AMINA@example.com"], groupID: groupID, tags: ["energy"],
+            followUp: CalendarDay("2027-01-13"), caresAbout: "Forests", promised: "Send article",
+            created: created
+        )
+        let candidate = ImportCandidate(
+            name: "Amina Okello", role: "Director", organisation: "Baobab",
+            emails: ["amina@example.com", "other@example.com"], phones: ["+44 20 7946 0958"],
+            linkedIn: "https://www.linkedin.com/in/amina"
+        )
+        let plan = ImportPlan(candidates: [candidate], existing: [original])
+        guard case .same(let id) = plan.items[0].outcome else { Issue.record("Expected a certain match"); return }
+        #expect(id == original.id)
+
+        let saved = try #require(plan.apply([:], existing: [original], now: now).first)
+        #expect(saved.id == original.id)
+        #expect(saved.name == "Amina Okello")
+        #expect(saved.role == "Owner's role")
+        #expect(saved.organisation == "Baobab")
+        #expect(saved.emails == ["AMINA@example.com", "other@example.com"])
+        #expect(saved.phones == ["+44 20 7946 0958"])
+        #expect(saved.linkedIn == "https://www.linkedin.com/in/amina")
+        #expect(saved.groupID == groupID)
+        #expect(saved.tags == ["energy"])
+        #expect(saved.followUp == CalendarDay("2027-01-13"))
+        #expect(saved.caresAbout == "Forests")
+        #expect(saved.promised == "Send article")
+        #expect(saved.created == original.created)
+        #expect(saved.modified == now)
+    }
+
+    @Test func unchangedMatchReturnsNothing() {
+        let original = Person(
+            name: "Amina Okello", role: "Director", organisation: "Baobab",
+            emails: ["amina@example.com"], phones: ["+44 20 7946 0958"], created: created
+        )
+        let candidate = ImportCandidate(
+            name: "Amina Okello", emails: ["AMINA@EXAMPLE.COM"], phones: ["020 7946 0958"]
+        )
+        let plan = ImportPlan(candidates: [candidate], existing: [original])
+        guard case .unchanged(let id) = plan.items[0].outcome else {
+            Issue.record("Expected an unchanged match"); return
+        }
+        #expect(id == original.id)
+        #expect(plan.apply([:], existing: [original], now: now).isEmpty)
+    }
+
+    @Test(arguments: [
+        "http://www.linkedin.com/in/amina/",
+        "HTTPS://uk.linkedin.com/in/amina?trk=network",
+        "linkedin.com/in/amina",
+        "www.fr.linkedin.com/in/Amina/#about"
+    ])
+    func linkedInProfilesIgnorePresentation(profile: String) {
+        let original = Person(
+            name: "Amina Okello", linkedIn: "https://www.linkedin.com/in/amina", created: created
+        )
+        let candidate = ImportCandidate(name: "Amina Okello", linkedIn: profile)
+        let plan = ImportPlan(candidates: [candidate], existing: [original])
+        guard case .unchanged = plan.items[0].outcome else {
+            Issue.record("Expected an unchanged LinkedIn match"); return
+        }
+    }
+
+    @Test func phoneMatchingUsesLastNineDigitsAndSharedSurname() {
+        let original = Person(name: "Amina Okello", phones: ["+44 20 7946 0958"], created: created)
+        let same = ImportCandidate(name: "Amina Okello", phones: ["02079460958"])
+        let differentSurname = ImportCandidate(name: "Amina Smith", phones: ["02079460958"])
+        let tooShort = ImportCandidate(name: "Amina Smith", phones: ["1234"])
+
+        guard case .unchanged = ImportPlan(candidates: [same], existing: [original]).items[0].outcome else {
+            Issue.record("Expected a phone match"); return
+        }
+        guard case .new = ImportPlan(candidates: [differentSurname], existing: [original]).items[0].outcome else {
+            Issue.record("A family phone must not identify a different surname"); return
+        }
+        guard case .new = ImportPlan(candidates: [tooShort], existing: [original]).items[0].outcome else {
+            Issue.record("Short phone numbers must not match"); return
+        }
+    }
+
+    @Test func namesAndOrganisationsIgnoreCaseAccentsPunctuationAndEndings() {
+        let original = Person(name: "Élodie O'Neill", organisation: "Café & Co. Ltd", created: created)
+        let candidate = ImportCandidate(name: "elodie oneill", organisation: "CAFE")
+        guard case .unchanged = ImportPlan(candidates: [candidate], existing: [original]).items[0].outcome else {
+            Issue.record("Expected a name and organisation match"); return
+        }
+    }
+
+    @Test func sameNameWithDifferentOrMissingOrganisationIsPerhaps() {
+        let original = Person(name: "Amina Okello", organisation: "Baobab", created: created)
+        for organisation in ["Another organisation", "", "   "] {
+            let candidate = ImportCandidate(name: "Amina Okello", organisation: organisation)
+            guard case .perhaps(let id) = ImportPlan(candidates: [candidate], existing: [original]).items[0].outcome else {
+                Issue.record("Expected a possible match"); continue
+            }
+            #expect(id == original.id)
+        }
+        let noOrganisation = Person(name: "Amina Okello", created: created)
+        guard case .perhaps = ImportPlan(
+            candidates: [ImportCandidate(name: "Amina Okello")], existing: [noOrganisation]
+        ).items[0].outcome else {
+            Issue.record("A missing organisation should remain a possible match"); return
+        }
+    }
+
+    @Test(arguments: [("Dan", "Daniel"), ("Daniel", "Dan"), ("D", "Daniel"), ("Daniel", "D")])
+    func shortFirstNamesArePossibleMatches(first: String, second: String) {
+        let original = Person(name: "\(second) Okello", organisation: "Baobab", created: created)
+        let candidate = ImportCandidate(name: "\(first) Okello", organisation: "Baobab Ltd")
+        guard case .perhaps = ImportPlan(candidates: [candidate], existing: [original]).items[0].outcome else {
+            Issue.record("Expected a possible short-name match"); return
+        }
+        let notAPrefix = Person(name: "Da Okello", organisation: "Baobab", created: created)
+        guard case .new = ImportPlan(
+            candidates: [ImportCandidate(name: "Daniel Okello", organisation: "Baobab")],
+            existing: [notAPrefix]
+        ).items[0].outcome else {
+            Issue.record("A two-letter prefix is not a common short form"); return
+        }
+    }
+
+    @Test func twoCertainMatchesChooseTheStrongerAsPerhaps() {
+        let byEmail = Person(name: "Amina Okello", emails: ["amina@example.com"], created: created)
+        let byProfile = Person(
+            name: "Amina Other", linkedIn: "https://www.linkedin.com/in/amina", created: created
+        )
+        let candidate = ImportCandidate(
+            name: "Amina Okello", emails: ["AMINA@example.com"],
+            linkedIn: "http://uk.linkedin.com/in/amina/"
+        )
+        guard case .perhaps(let id) = ImportPlan(
+            candidates: [candidate], existing: [byEmail, byProfile]
+        ).items[0].outcome else {
+            Issue.record("Two certain matches must be ambiguous"); return
+        }
+        #expect(id == byEmail.id)
+    }
+
+    @Test func deletedPeopleAreIgnored() {
+        let deleted = Person(
+            name: "Amina Okello", emails: ["amina@example.com"], created: created, deleted: now
+        )
+        let candidate = ImportCandidate(name: "Amina Okello", emails: ["amina@example.com"])
+        let plan = ImportPlan(candidates: [candidate], existing: [deleted])
+        guard case .new = plan.items[0].outcome else {
+            Issue.record("Deleted people must not match"); return
+        }
+        #expect(plan.apply([0: .merge(deleted.id)], existing: [deleted], now: now).isEmpty)
+    }
+
+    @Test func certainImportDuplicatesBecomeOneStableItem() {
+        let first = ImportCandidate(name: "Amina Okello", emails: ["amina@example.com"])
+        let duplicate = ImportCandidate(
+            name: "Amina Okello", role: "Director", organisation: "Baobab",
+            emails: ["AMINA@example.com", "other@example.com"], phones: ["+44 20 7946 0958"]
+        )
+        let other = ImportCandidate(name: "Jonas Lindqvist")
+        let plan = ImportPlan(candidates: [first, duplicate, other], existing: [])
+        #expect(plan.items.map(\.id) == [0, 1])
+        #expect(plan.items[0].candidate.role == "Director")
+        #expect(plan.items[0].candidate.organisation == "Baobab")
+        #expect(plan.items[0].candidate.emails == ["amina@example.com", "other@example.com"])
+        #expect(plan.items[0].candidate.phones == ["+44 20 7946 0958"])
+        #expect(plan.items[1].candidate.name == "Jonas Lindqvist")
+    }
+
+    @Test func applyHonoursAddMergeAndSkipDecisions() throws {
+        let target = Person(
+            name: "Owner name", organisation: "Existing", emails: ["owner@example.com"], created: created
+        )
+        let candidates = [
+            ImportCandidate(name: "Amina Okello"),
+            ImportCandidate(name: "Jonas Lindqvist", role: "Engineer", emails: ["jonas@example.com"]),
+            ImportCandidate(name: "Mei Tanaka")
+        ]
+        let plan = ImportPlan(candidates: candidates, existing: [target])
+        let saved = plan.apply(
+            [1: .merge(target.id), 2: .skip, 99: .add], existing: [target], now: now
+        )
+        #expect(saved.count == 2)
+        #expect(saved[0].id == target.id)
+        #expect(saved[0].name == "Owner name")
+        #expect(saved[0].organisation == "Existing")
+        #expect(saved[0].role == "Engineer")
+        #expect(saved[0].emails == ["owner@example.com", "jonas@example.com"])
+        #expect(saved[0].modified == now)
+        #expect(saved[1].name == "Amina Okello")
+        #expect(saved.contains { $0.name == "Mei Tanaka" } == false)
+        #expect(try #require(saved.first).groupID == nil)
+    }
+
+    @Test func perhapsSkipsByDefaultAndCanBeMergedByDecision() {
+        let original = Person(name: "Amina Okello", organisation: "Baobab", created: created)
+        let candidate = ImportCandidate(name: "Amina Okello", emails: ["amina@example.com"])
+        let plan = ImportPlan(candidates: [candidate], existing: [original])
+        #expect(plan.apply([:], existing: [original], now: now).isEmpty)
+        let saved = plan.apply([0: .merge(original.id)], existing: [original], now: now)
+        #expect(saved.count == 1)
+        #expect(saved[0].emails == ["amina@example.com"])
+    }
+
+    @Test func severalImportsCanMergeIntoOneChangedPerson() {
+        let original = Person(name: "Amina Okello", organisation: "Baobab", created: created)
+        let candidates = [
+            ImportCandidate(name: "First name", emails: ["first@example.com"]),
+            ImportCandidate(name: "Second name", emails: ["second@example.com"])
+        ]
+        let plan = ImportPlan(candidates: candidates, existing: [original])
+        let saved = plan.apply(
+            [0: .merge(original.id), 1: .merge(original.id)], existing: [original], now: now
+        )
+        #expect(saved.count == 1)
+        #expect(saved[0].name == "Amina Okello")
+        #expect(saved[0].emails == ["first@example.com", "second@example.com"])
+        #expect(saved[0].modified == now)
+    }
+
+    @Test func largeImportMatchesThroughIndexes() {
+        let existing = (0..<5_000).map { index in
+            Person(
+                name: "Person \(index)", emails: ["person\(index)@example.com"], created: created
+            )
+        }
+        let candidates = (0..<5_000).map { index in
+            ImportCandidate(name: "Person \(index)", emails: ["PERSON\(index)@example.com"])
+        }
+        let plan = ImportPlan(candidates: candidates, existing: existing)
+        #expect(plan.items.count == 5_000)
+        #expect(plan.items.allSatisfy { item in
+            if case .unchanged = item.outcome { return true }
+            return false
+        })
+    }
+
+    @Test func oddInputDoesNotCrashOrCreateBlankContacts() {
+        let candidate = ImportCandidate(
+            name: "👩🏽‍💻 שלום", emails: ["", "  ", "SAME@example.com", "same@example.com"],
+            phones: ["", "abc", "+44 20 7946 0958", "02079460958"]
+        )
+        let saved = ImportPlan(candidates: [candidate], existing: []).apply([:], existing: [], now: now)
+        #expect(saved.count == 1)
+        #expect(saved[0].emails == ["SAME@example.com"])
+        #expect(saved[0].phones == ["+44 20 7946 0958"])
+    }
+}
