@@ -24,11 +24,11 @@ private func member(
 
 private func entry(
     relation: FamilyRelation = .child, name: String = "Leo", birthday: Birthday? = nil,
-    person: Person? = nil, through: Person? = nil
+    person: Person? = nil, through: Person? = nil, note: String = ""
 ) -> FamilyEntry {
     FamilyEntry(
         id: UUID(), owner: aminaID,
-        member: member(relation, name, personID: person?.id, birthday: birthday),
+        member: member(relation, name, personID: person?.id, birthday: birthday, note: note),
         relation: relation, person: person, name: name, through: through
     )
 }
@@ -207,36 +207,46 @@ private func entry(
     #expect(index.entries(for: UUID()).isEmpty)
 }
 
-@Test func partnerDeletedFallsBackToStoredNameAndLosesStepChildren() {
+@Test func libraryDeletionOfAPartnerWithAChildFallsBackToStoredNameAndLosesTheChild() {
     let amina = person(aminaID, "Amina Okello", family: [
         member(.partner, "Jonas Lindqvist", personID: jonasID),
     ])
-    let deletedJonas = person(jonasID, "", deleted: later)
-    let entries = FamilyIndex(people: [amina, deletedJonas]).entries(for: aminaID)
+    let jonas = person(jonasID, "Jonas Lindqvist", family: [member(.child, "Leo")])
+    var library = Library(people: [amina, jonas])
+    library.deletePerson(jonasID, now: later)
+
+    let entries = FamilyIndex(people: library.people).entries(for: aminaID)
     #expect(entries.count == 1)
-    #expect(entries[0].person == nil)
     #expect(entries[0].name == "Jonas Lindqvist")
+    #expect(entries[0].person == nil)
+    #expect(entries[0].member.personID == jonasID)
+    #expect(!entries.contains { $0.relation == .child })
 }
 
-@Test func partnerDeletedAndRestoredBehavesLikeBefore() {
+@Test func restoringAPartnerDeletedThroughTheLibraryBringsTheChildBack() {
     let amina = person(aminaID, "Amina Okello", family: [
         member(.partner, "Jonas Lindqvist", personID: jonasID),
     ])
-    let jonasFamily = [member(.child, "Leo", birthday: Birthday(day: 3, month: 11, year: 2025))]
+    let jonas = person(jonasID, "Jonas Lindqvist", family: [
+        member(.child, "Leo", birthday: Birthday(day: 3, month: 11, year: 2025)),
+    ])
+    let backup = Backup(created: fixed, people: [amina, jonas], groups: [])
+    var library = Library(people: [amina, jonas])
+    library.deletePerson(jonasID, now: later)
+    #expect(FamilyIndex(people: library.people).entries(for: aminaID).count == 1)
 
-    let whileDeleted = FamilyIndex(people: [amina]).entries(for: aminaID)
-    #expect(whileDeleted.count == 1)
-    #expect(whileDeleted[0].person == nil)
+    library.restore(backup, now: later)
 
-    let jonas = person(jonasID, "Jonas Lindqvist", family: jonasFamily)
-    let restored = FamilyIndex(people: [amina, jonas]).entries(for: aminaID)
-    #expect(restored.count == 2)
-    #expect(restored[0].relation == .partner)
-    #expect(restored[0].person?.id == jonasID)
-    let stepChild = restored.first { $0.name == "Leo" }
-    #expect(stepChild?.relation == .child)
-    #expect(stepChild?.through?.id == jonasID)
-    #expect(stepChild?.owner == jonasID)
+    let entries = FamilyIndex(people: library.people).entries(for: aminaID)
+    #expect(entries.count == 2)
+    #expect(entries[0].relation == .partner)
+    #expect(entries[0].person?.id == jonasID)
+    #expect(entries[0].name == "Jonas Lindqvist")
+    let child = entries.first { $0.name == "Leo" }
+    #expect(child?.relation == .child)
+    #expect(child?.member.birthday == Birthday(day: 3, month: 11, year: 2025))
+    #expect(child?.through?.id == jonasID)
+    #expect(child?.owner == jonasID)
 }
 
 @Test func circleOfThreeDoesNotLoop() {
@@ -358,6 +368,41 @@ private func entry(
     #expect(entries.first { $0.relation == .child }?.name == "Leo")
 }
 
+@Test func indexHandlesFiveThousandPeopleWithPartnersAndChildren() {
+    var people: [Person] = []
+    for household in 0..<2_500 {
+        let first = person(
+            UUID(uuidString: String(format: "BBBBBBBB-0000-0000-0000-%012d", household))!,
+            "Amina \(household)",
+            family: [
+                member(.partner, "Jonas \(household)", personID: UUID(uuidString: String(format: "BBBBBBBB-0000-0000-0000-%012d", household + 2_500))!),
+                member(.child, "Baby \(household)"),
+            ]
+        )
+        let second = person(
+            UUID(uuidString: String(format: "BBBBBBBB-0000-0000-0000-%012d", household + 2_500))!,
+            "Jonas \(household)", family: [member(.child, "Baby \(household)")]
+        )
+        people.append(contentsOf: [first, second])
+    }
+
+    let start = ContinuousClock.now
+    let index = FamilyIndex(people: people)
+    for household in 0..<2_500 {
+        let first = people[household * 2]
+        let second = people[household * 2 + 1]
+        for person in [first, second] {
+            let entries = index.entries(for: person.id)
+            #expect(entries.map(\.name) == [person == first ? "Jonas \(household)" : "Amina \(household)", "Baby \(household)"])
+            #expect(entries[0].relation == .partner)
+            #expect(entries[0].person?.id == (person == first ? second.id : first.id))
+            #expect(entries[1].relation == .child)
+            #expect(entries[1].through == nil)
+        }
+    }
+    #expect(ContinuousClock.now - start < .seconds(10))
+}
+
 // MARK: The quiet words
 
 @Test func detailsStartsWithRelationInLowerCase() {
@@ -416,6 +461,15 @@ private func entry(
     #expect(FamilyText.details(entry(birthday: acrossYear), today: day("2026-12-30")) == "child, 23 months, turns 2 on Saturday 2 January")
 }
 
+@Test func detailsForTwentyNinthOfFebruary() {
+    let leap = Birthday(day: 29, month: 2, year: 2000)!
+    #expect(FamilyText.details(entry(birthday: leap), today: day("2027-02-27")) == "child, 26 years old, turns 27 tomorrow")
+    #expect(FamilyText.details(entry(birthday: leap), today: day("2027-02-28")) == "child, 27 years old, turns 27 today")
+    #expect(FamilyText.details(entry(birthday: leap), today: day("2028-02-29")) == "child, 28 years old, turns 28 today")
+    let expected = Birthday(day: 29, month: 2, year: 2028)!
+    #expect(FamilyText.details(entry(birthday: expected), today: day("2027-01-06")) == "child, due on Tuesday 29 February 2028")
+}
+
 @Test func detailsWithoutYearSaysBirthday() {
     let noYear = Birthday(day: 9, month: 1)!
     #expect(FamilyText.details(entry(birthday: noYear), today: day("2027-01-06")) == "child, birthday on Saturday 9 January")
@@ -423,6 +477,17 @@ private func entry(
     #expect(FamilyText.details(entry(birthday: noYear), today: day("2027-01-09")) == "child, birthday today")
     let far = Birthday(day: 3, month: 3)!
     #expect(FamilyText.details(entry(birthday: far), today: day("2027-01-06")) == "child, birthday 3 March")
+}
+
+@Test func detailsDoesNotChangeWhenAMemberHasANote() {
+    let today = day("2027-01-06")
+    for note in ["Loves Lego", "Line one\r\nLine two 🙂"] {
+        #expect(FamilyText.details(entry(note: note), today: today)
+            == FamilyText.details(entry(), today: today))
+        let birthday = Birthday(day: 9, month: 1, year: 2025)!
+        #expect(FamilyText.details(entry(birthday: birthday, note: note), today: today)
+            == FamilyText.details(entry(birthday: birthday), today: today))
+    }
 }
 
 // MARK: Clearing and backups
@@ -473,13 +538,14 @@ private func entry(
 @Test func csvFamilyColumnListsOwnMembersAndLinks() {
     let amina = person(aminaID, "Amina Okello", family: [
         member(.child, "Leo", birthday: Birthday(day: 3, month: 11, year: 2025), note: "Loves Lego"),
+        member(.child, "Mei", birthday: Birthday(day: 3, month: 11)),
         member(.partner, "Jonas Lindqvist", personID: jonasID),
     ])
     let carla = person(carlaID, "Carla Diaz", family: [member(.parent, "Amina Okello", personID: aminaID)])
     let jonasWithChild = person(jonasID, "Jonas Lindqvist", family: [member(.child, "Bo")])
     let csv = CSVExport.people([amina, jonasWithChild, carla], groups: [])
     let aminaRow = csv.dropFirst("\u{FEFF}".count).components(separatedBy: "\r\n").first { $0.hasPrefix("Amina Okello,") }!
-    #expect(aminaRow.contains("Jonas Lindqvist (partner); Leo (child, 2025-11-03, Loves Lego); Carla Diaz (child)"))
+    #expect(aminaRow.contains("Jonas Lindqvist (partner); Leo (child, 2025-11-03, Loves Lego); Carla Diaz (child); Mei (child, --11-03)"))
     // The child seen through the partner is not in the owner's own column.
     #expect(!aminaRow.contains("Bo"))
 }
