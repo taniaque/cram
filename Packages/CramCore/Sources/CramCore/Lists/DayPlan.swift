@@ -4,7 +4,19 @@ import Foundation
 /// coming birthdays, a reason to write, and what was already done today.
 public struct DayPlan: Sendable {
     public struct Waiting: Identifiable, Equatable, Sendable {
+        public struct Last: Equatable, Sendable {
+            public let text: String
+            public let ago: String
+
+            public init(text: String, ago: String) {
+                self.text = text
+                self.ago = ago
+            }
+        }
+
         public let person: Person
+        /// The newest words worth showing, and when anything was last written.
+        public let last: Last?
         /// DueText.short words when the follow-up is late, nil when due today or here for a birthday only.
         public let late: String?
         /// Birthdays.today words for the birthdays today on this page, two joined with ", ".
@@ -12,8 +24,9 @@ public struct DayPlan: Sendable {
 
         public var id: Person.ID { person.id }
 
-        public init(person: Person, late: String?, birthday: String?) {
+        public init(person: Person, last: Last?, late: String?, birthday: String?) {
             self.person = person
+            self.last = last
             self.late = late
             self.birthday = birthday
         }
@@ -56,7 +69,7 @@ public struct DayPlan: Sendable {
 
     public struct Hello: Identifiable, Equatable, Sendable {
         public let person: Person
-        /// "A year ago", or "Last time, 3 Mar".
+        /// "A year ago", or "4 months ago".
         public let when: String
         /// What was written then, on one line. Empty when the entry says nothing.
         public let text: String
@@ -70,7 +83,7 @@ public struct DayPlan: Sendable {
         }
     }
 
-    public struct Done: Identifiable, Equatable, Sendable {
+    public struct InTouch: Identifiable, Equatable, Sendable {
         public let person: Person
         public let entry: Interaction
         /// "Next 13 Jan" from DueText.date, nil without a follow-up.
@@ -88,10 +101,9 @@ public struct DayPlan: Sendable {
     public let summary: String
     public let waiting: [Waiting]
     public let week: [Day]
-    public let promises: [Person]
     public let birthdays: [Coming]
     public let hellos: [Hello]
-    public let done: [Done]
+    public let inTouch: [InTouch]
 
     public init(people: [Person], today: CalendarDay) {
         let living = people.filter { $0.deleted == nil }
@@ -117,7 +129,12 @@ public struct DayPlan: Sendable {
                 late = nil
             }
             let birthday = entries.isEmpty ? nil : Self.birthdayWords(entries, today: today)
-            waiting.append(Waiting(person: person, late: late, birthday: birthday))
+            let last = person.history.first.map { entry in
+                Waiting.Last(
+                    text: person.history.first(where: { !Self.saysNothing($0) }).map { Self.oneLine($0.text) } ?? "",
+                    ago: DueText.ago(entry.day, today: today))
+            }
+            waiting.append(Waiting(person: person, last: last, late: late, birthday: birthday))
         }
         waiting.sort { a, b in
             let rankA = Self.waitingRank(a.person, today: today)
@@ -150,27 +167,6 @@ public struct DayPlan: Sendable {
                 birthdays: birthdays))
         }
 
-        // Open promises among those not waiting.
-        let waitingIDs = Set(waiting.map(\.person.id))
-        var promises = living.filter { !$0.promised.isEmpty && !waitingIDs.contains($0.id) }
-        promises.sort { a, b in
-            switch (a.followUp, b.followUp) {
-            case let (left?, right?):
-                if left != right { return left < right }
-            case (_?, nil): return true
-            case (nil, _?): return false
-            case (nil, nil): break
-            }
-            switch (a.history.first?.day, b.history.first?.day) {
-            case let (left?, right?):
-                if left != right { return left > right }
-            case (_?, nil): return true
-            case (nil, _?): return false
-            case (nil, nil): break
-            }
-            return Self.byName(a, b)
-        }
-
         // Birthdays from tomorrow to 14 days ahead.
         var coming: [(entry: BirthdayEntry, day: CalendarDay)] = []
         for entry in allEntries {
@@ -198,6 +194,7 @@ public struct DayPlan: Sendable {
 
         // A reason to write, unless the day already has enough on it.
         var hellos: [Hello] = []
+        let waitingIDs = Set(waiting.map(\.person.id))
         if waiting.count <= 3 {
             let candidates = living.filter { person in
                 guard person.followUp == nil, !waitingIDs.contains(person.id), let last = person.history.first
@@ -224,8 +221,8 @@ public struct DayPlan: Sendable {
                 return Self.byName(a.person, b.person)
             }
             for item in yearAgo {
-                let label = item.years == 1 ? "A year ago" : "\(item.years) years ago"
-                hellos.append(Hello(person: item.person, when: label, text: Self.oneLine(item.entry.text)))
+                hellos.append(Hello(person: item.person, when: DueText.ago(item.entry.day, today: today),
+                                    text: Self.oneLine(item.entry.text)))
             }
             // The silent longest, at most twenty, starting at another one each day.
             let yearAgoIDs = Set(yearAgo.map(\.person.id))
@@ -243,21 +240,21 @@ public struct DayPlan: Sendable {
                 silent = Array(silent[start...] + silent[..<start])
                 for person in silent {
                     let last = person.history[0]
-                    let when = DueText.date(last.day, today: today)
+                    let when = DueText.ago(last.day, today: today)
                     let words = Self.saysNothing(last) ? "" : Self.oneLine(last.text)
-                    hellos.append(Hello(person: person, when: "Last time, \(when)", text: words))
+                    hellos.append(Hello(person: person, when: when, text: words))
                 }
             }
         }
 
-        // What was already done today, the newest entry first.
-        var done: [Done] = []
+        // Who you were in touch with today, the newest entry first.
+        var inTouch: [InTouch] = []
         for person in living {
             guard let newest = person.history.first, newest.day == today else { continue }
             let next = person.followUp.map { "Next \(DueText.date($0, today: today))" }
-            done.append(Done(person: person, entry: newest, next: next))
+            inTouch.append(InTouch(person: person, entry: newest, next: next))
         }
-        done.sort { a, b in
+        inTouch.sort { a, b in
             if a.entry.created != b.entry.created { return a.entry.created > b.entry.created }
             return Self.byName(a.person, b.person)
         }
@@ -285,9 +282,9 @@ public struct DayPlan: Sendable {
                 }
                 summary = sentence + "."
             }
-        } else if !done.isEmpty {
-            let touched = done.count == 1 ? "one person" : "\(done.count) people"
-            summary = "That is everyone for today. You were in touch with \(touched)."
+        } else if !inTouch.isEmpty {
+            let touched = CountWords.people(inTouch.count).lowercased()
+            summary = "You were in touch with \(touched) today."
         } else {
             var sentence = "Nobody is waiting for you today."
             let upcoming = living.compactMap { person -> (person: Person, due: CalendarDay)? in
@@ -311,10 +308,9 @@ public struct DayPlan: Sendable {
         self.summary = summary
         self.waiting = waiting
         self.week = week
-        self.promises = promises
         self.birthdays = birthdays
         self.hellos = hellos
-        self.done = done
+        self.inTouch = inTouch
     }
 
     /// 0 late, 1 due today, 2 birthday only.

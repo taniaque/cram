@@ -4,6 +4,31 @@ public enum DueText {
     /// Cram speaks British English everywhere, whatever the Mac is set to.
     public static let english = Locale(identifier: "en_GB")
 
+    /// How long ago something happened, in the largest useful whole unit.
+    public static func ago(_ day: CalendarDay, today: CalendarDay) -> String {
+        let days = day.days(until: today)
+        if days <= 0 { return "Today" }
+        if days == 1 { return "Yesterday" }
+        if days < 14 { return "\(days) days ago" }
+        if days < 60 { return "\(days / 7) weeks ago" }
+        let months = self.months(from: day, to: today)
+        if months < 12 { return "\(max(2, months)) months ago" }
+        let years = self.years(from: day, to: today)
+        return years == 1 ? "A year ago" : "\(years) years ago"
+    }
+
+    private static func months(from day: CalendarDay, to today: CalendarDay) -> Int {
+        var months = (today.year - day.year) * 12 + today.month - day.month
+        if today.adding(months: -months) > day { months -= 1 }
+        return months
+    }
+
+    private static func years(from day: CalendarDay, to today: CalendarDay) -> Int {
+        var years = today.year - day.year
+        if today.adding(months: -12 * years) > day { years -= 1 }
+        return max(1, years)
+    }
+
     public static func short(_ due: CalendarDay, today: CalendarDay) -> String {
         let days = today.days(until: due)
         if days < 0 { return "\(amount(-days)) late" }
