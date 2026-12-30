@@ -260,7 +260,7 @@ struct ImportFlow: View {
         VStack(spacing: 12) {
             Image(systemName: "checkmark.circle.fill")
                 .font(.system(size: Metrics.circleLarge / 2))
-                .foregroundStyle(Palette.done)
+                .foregroundStyle(Palette.doneText)
                 .accessibilityHidden(true)
             Text(result).font(.listTitle).foregroundStyle(Palette.ink)
             Text("Your people and follow-ups are up to date.")

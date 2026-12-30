@@ -92,7 +92,7 @@ struct SettingsView: View {
                     if let backupMessage {
                         Text(backupMessage)
                             .font(.bodyText)
-                            .foregroundStyle(Palette.done)
+                            .foregroundStyle(Palette.doneText)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityLabel("Backup saved")
                     }

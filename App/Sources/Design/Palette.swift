@@ -15,6 +15,8 @@ enum Palette {
     static let action = contrastAware("action", light: 0x2563EB, dark: 0x8FB1FF, lightStrong: 0x1E40AF, darkStrong: 0xB3CCFF)
     static let actionFill = lightDark("actionFill", light: 0x2563EB, dark: 0x2563EB)
     static let done = lightDark("done", light: 0x0B7A5E, dark: 0x0B7A5E)
+    /// The same green for words, lighter on dark so they stay easy to read.
+    static let doneText = contrastAware("doneText", light: 0x0B7A5E, dark: 0x4CC9A4, lightStrong: 0x07573F, darkStrong: 0x8FE3CB)
     static let late = contrastAware("late", light: 0xC2321A, dark: 0xFF9279, lightStrong: 0x9E2410, darkStrong: 0xFFB8A6)
     static let amber = lightDark("amber", light: 0xD98A00, dark: 0xFFC53D)
     static let rose = lightDark("rose", light: 0xE0365E, dark: 0xFF6B8B)

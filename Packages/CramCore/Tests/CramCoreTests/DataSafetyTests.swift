@@ -158,7 +158,7 @@ func randomEditsSurviveSavingAndLoading(seed: Int) throws {
 
     // Restored into a library that already has some of the people, with older edits:
     // still one copy of each, and the later version wins.
-    let shared = library.allPeople.prefix(3).map { person -> Person in
+    let shared = library.people.prefix(3).map { person -> Person in
         var older = person
         older.role = "Older role"
         older.modified = start.addingTimeInterval(-3_600)
@@ -169,7 +169,7 @@ func randomEditsSurviveSavingAndLoading(seed: Int) throws {
     #expect(intoPartial.people.count == library.allPeople.count)
     #expect(Set(intoPartial.people.map(\.id)) == Set(library.allPeople.map(\.id)))
     let byID = Dictionary(uniqueKeysWithValues: intoPartial.people.map { ($0.id, $0) })
-    for person in library.allPeople.prefix(3) {
+    for person in library.people.prefix(3) {
         #expect(byID[person.id] == person)
     }
     #expect(intoPartial.groups == [group])

@@ -96,7 +96,7 @@ struct QuickLog: View {
                     if let savedMessage {
                         Text(savedMessage)
                             .font(.bodyText)
-                            .foregroundStyle(Palette.done)
+                            .foregroundStyle(Palette.doneText)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Text("Tip: start with a name, like “Amina: coffee, follow up in 2 weeks”.")
