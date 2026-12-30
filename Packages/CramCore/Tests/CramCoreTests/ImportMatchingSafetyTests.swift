@@ -172,6 +172,42 @@ import Testing
         #expect(ImportPlan(candidates: [candidate], existing: []).items.count == 1)
     }
 
+    @Test func equallyStrongMatchesPreferTheSameNameKeyThenOrganisationThenAge() throws {
+        let olderID = try #require(UUID(uuidString: "00000000-0000-0000-0000-000000000001"))
+        let newerID = try #require(UUID(uuidString: "00000000-0000-0000-0000-000000000002"))
+        let older = Person(id: olderID, name: "Jonah Reed", created: created)
+        let newer = Person(id: newerID, name: "Jonah Reed", created: created.addingTimeInterval(100))
+        let candidate = ImportCandidate(name: "Jonah Reed")
+        for people in [[newer, older], [older, newer]] {
+            guard case .perhaps(let id) = ImportPlan(candidates: [candidate], existing: people).items[0].outcome else {
+                Issue.record("Expected a possible match")
+                continue
+            }
+            #expect(id == olderID)
+        }
+
+        // The same name key wins over the oldest person.
+        let byName = Person(id: newerID, name: "Jonah Reed", created: created.addingTimeInterval(100))
+        let byOrganisation = Person(
+            id: olderID, name: "J. Reed", organisation: "Harbour", created: created
+        )
+        let named = ImportCandidate(name: "Jonah Reed", organisation: "Harbour")
+        guard case .perhaps(let id) = ImportPlan(candidates: [named], existing: [byOrganisation, byName]).items[0].outcome else {
+            Issue.record("Expected a possible match"); return
+        }
+        #expect(id == byName.id)
+
+        // The same organisation key comes before the oldest person.
+        let byNameOther = Person(id: newerID, name: "Jonah Reed", created: created.addingTimeInterval(100))
+        let byOrganisationOnly = Person(id: olderID, name: "J. Reed", organisation: "Harbour Ltd", created: created)
+        guard case .perhaps(let id) = ImportPlan(
+            candidates: [ImportCandidate(name: "Jo Reed", organisation: "Harbour")], existing: [byNameOther, byOrganisationOnly]
+        ).items[0].outcome else {
+            Issue.record("Expected a possible match"); return
+        }
+        #expect(id == byOrganisationOnly.id)
+    }
+
     @Test func equalMatchesChooseOldestThenLowestIDRegardlessOfInputOrder() throws {
         let olderID = try #require(UUID(uuidString: "00000000-0000-0000-0000-000000000001"))
         let newerID = try #require(UUID(uuidString: "00000000-0000-0000-0000-000000000002"))

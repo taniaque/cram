@@ -144,7 +144,7 @@ struct SidebarView: View {
         model.search = ""
         model.filter = filter
         model.pageInToday = nil
-        focus = .list
+        window.focusRequest = .list
     }
 
     private var destinations: some View {

@@ -24,11 +24,11 @@ jobs:
   mac:
     name: Mac app
     needs: core
-    # Either kind of Mac builds the app for both. Two of them, as the queue for one is often long.
+    # Every kind of Mac builds the app for both. Three of them, as the queue for one is often long.
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-26, macos-26-intel]
+        runner: [macos-26, macos-15, macos-26-intel]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 40
     steps:
@@ -48,6 +48,9 @@ jobs:
         with:
           path: ~/xcodegen
           key: xcodegen-1-${{ matrix.runner }}
+      # macOS 15 starts with an older Xcode.
+      - if: matrix.runner == 'macos-15'
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
       - run: scripts/build-mac.sh
         timeout-minutes: 18
       - run: mv out/Cram.zip "out/Cram-${{ matrix.runner }}.zip"
@@ -61,7 +64,9 @@ jobs:
         with:
           name: screenshots-${{ matrix.runner }}
           path: out/screenshots
-      - run: scripts/test-mac.sh
+      # On the Intel Macs the icon service of macOS never answers a test, and every click takes a minute.
+      - if: matrix.runner != 'macos-26-intel'
+        run: scripts/test-mac.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:

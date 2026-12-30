@@ -158,7 +158,7 @@ struct PersonIndex {
             )
         }
 
-        if let winner = best(certain) {
+        if let winner = best(certain, for: candidate) {
             if certain.count > 1 { return .perhaps(winner.id) }
             let person = existing[winner.match.position]
             // Filling a copy tells whether the candidate would add anything.
@@ -183,7 +183,7 @@ struct PersonIndex {
                 }
             }
         }
-        if let winner = best(possible) { return .perhaps(winner.id) }
+        if let winner = best(possible, for: candidate) { return .perhaps(winner.id) }
         return .new
     }
 
@@ -204,19 +204,39 @@ struct PersonIndex {
         matches[id] = (position, strength)
     }
 
-    private func best(_ matches: [Person.ID: Match]) -> (id: Person.ID, match: Match)? {
-        matches.min { first, second in
-            first.value.strength != second.value.strength
-                ? first.value.strength > second.value.strength
-                : first.value.position < second.value.position
+    private func best(_ matches: [Person.ID: Match], for candidate: ImportCandidate) -> (id: Person.ID, match: Match)? {
+        let parts = NameParts(name: candidate.name, organisation: candidate.organisation)
+        return matches.min { first, second in
+            if first.value.strength != second.value.strength {
+                return first.value.strength > second.value.strength
+            }
+            // Among equals: the one whose name key equals the candidate's, then the same organisation
+            // key, then the oldest person and lowest id.
+            let firstPerson = existing[first.value.position]
+            let secondPerson = existing[second.value.position]
+            let firstName = ImportKeys.nameKey(firstPerson.name) == parts.name
+            let secondName = ImportKeys.nameKey(secondPerson.name) == parts.name
+            if firstName != secondName { return firstName }
+            let firstOrganisation = ImportKeys.organisationKey(firstPerson.organisation) == parts.organisation
+            let secondOrganisation = ImportKeys.organisationKey(secondPerson.organisation) == parts.organisation
+            if firstOrganisation != secondOrganisation { return firstOrganisation }
+            return first.value.position < second.value.position
         }.map { ($0.key, $0.value) }
     }
 }
 
+/// One candidate as it stands after joining: the first of its group merged with the rest, and how many were joined.
+struct DeduplicatedCandidate {
+    let candidate: ImportCandidate
+    let entries: Int
+}
+
 /// Groups candidates that are duplicates of each other within one file, keeping the first of each group merged with the rest.
 enum CandidateDedup {
-    static func deduplicated(_ candidates: [ImportCandidate]) -> [ImportCandidate] {
-        guard candidates.count > 1 else { return candidates }
+    static func deduplicated(_ candidates: [ImportCandidate]) -> [DeduplicatedCandidate] {
+        guard candidates.count > 1 else {
+            return candidates.map { DeduplicatedCandidate(candidate: $0, entries: 1) }
+        }
         var parents = Array(candidates.indices)
         var sizes = Array(repeating: 1, count: candidates.count)
         var profiles = candidates.map(\.linkedIn)
@@ -257,7 +277,10 @@ enum CandidateDedup {
             let profile = ImportKeys.linkedInKey(candidate.linkedIn)
             if !profile.isEmpty { connect(.profile(profile), at: index) { ImportKeys.namesCouldMatch($0.name, $1.name) } }
             if !parts.name.isEmpty, !parts.organisation.isEmpty {
-                connect(.nameOrganisation(name: parts.name, organisation: parts.organisation), at: index) { _, _ in true }
+                connect(.nameOrganisation(name: parts.name, organisation: parts.organisation), at: index) {
+                    // Two birthdays are two people, a father and a son in one company.
+                    $0.birthday == nil || $1.birthday == nil || $0.birthday == $1.birthday
+                }
             }
             for key in phoneKeys(candidate.phones) {
                 connect(key, at: index) { first, second in
@@ -282,6 +305,6 @@ enum CandidateDedup {
                 order.append(group)
             }
         }
-        return order.compactMap { merged[$0] }
+        return order.map { DeduplicatedCandidate(candidate: merged[$0] ?? candidates[$0], entries: sizes[$0]) }
     }
 }

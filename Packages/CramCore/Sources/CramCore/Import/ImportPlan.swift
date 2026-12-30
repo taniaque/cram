@@ -34,6 +34,8 @@ public struct ImportPlan: Sendable {
         public let id: Int
         public let candidate: ImportCandidate
         public let outcome: Outcome
+        /// How many entries of the file were joined into this one, 1 when nothing was joined.
+        public let entries: Int
     }
 
     public enum Outcome: Hashable, Sendable {
@@ -47,12 +49,39 @@ public struct ImportPlan: Sendable {
         case add, merge(Person.ID, useFileDetails: Bool = false), skip
     }
 
+    /// Which of the four fields the review compares differ between a candidate and a person.
+    public enum Difference: Hashable, Sendable {
+        case role, organisation, linkedIn, birthday
+    }
+
+    /// The fields that both fill and do not agree on, so the owner can see them and "use the file" can take them.
+    public static func differences(_ candidate: ImportCandidate, _ person: Person) -> [Difference] {
+        func differ(_ first: String, _ second: String) -> Bool {
+            let first = first.trimmingCharacters(in: .whitespacesAndNewlines)
+            let second = second.trimmingCharacters(in: .whitespacesAndNewlines)
+            return !first.isEmpty && !second.isEmpty && first != second
+        }
+        var result: [Difference] = []
+        if differ(candidate.role, person.role) { result.append(.role) }
+        if differ(candidate.organisation, person.organisation) { result.append(.organisation) }
+        if ImportKeys.linkedInProfilesConflict(person.linkedIn, candidate.linkedIn) {
+            result.append(.linkedIn)
+        }
+        if let birthday = candidate.birthday, person.birthday != nil, person.birthday != birthday {
+            result.append(.birthday)
+        }
+        return result
+    }
+
     public init(candidates: [ImportCandidate], existing: [Person]) {
         let index = PersonIndex(existing: existing)
         // No name, no person: a candidate blank after trimming is left out, whatever the source.
-        let candidates = CandidateDedup.deduplicated(candidates.filter { !ImportKeys.isBlank($0.name) })
-        items = candidates.enumerated().map { position, candidate in
-            Item(id: position, candidate: candidate, outcome: index.outcome(for: candidate))
+        let groups = CandidateDedup.deduplicated(candidates.filter { !ImportKeys.isBlank($0.name) })
+        items = groups.enumerated().map { position, group in
+            Item(
+                id: position, candidate: group.candidate,
+                outcome: index.outcome(for: group.candidate), entries: group.entries
+            )
         }
     }
 
@@ -124,14 +153,15 @@ public struct ImportPlan: Sendable {
     ) -> Person {
         var result = person
         var changed = false
-        // Role and organisation change only when the review asks for the file's versions.
+        // Only what the review showed as different changes, and only when it asks for the file's versions.
         if useFileDetails {
-            if !ImportKeys.isBlank(candidate.role), candidate.role != result.role {
-                result.role = candidate.role
-                changed = true
-            }
-            if !ImportKeys.isBlank(candidate.organisation), candidate.organisation != result.organisation {
-                result.organisation = candidate.organisation
+            for difference in differences(candidate, person) {
+                switch difference {
+                case .role: result.role = candidate.role
+                case .organisation: result.organisation = candidate.organisation
+                case .linkedIn: result.linkedIn = candidate.linkedIn
+                case .birthday: result.birthday = candidate.birthday
+                }
                 changed = true
             }
         }

@@ -203,6 +203,7 @@ struct ScreenCommands: Commands {
         model.search = ""
         model.filter = filter
         model.pageInToday = nil
+        window.focusRequest = .list
     }
 
     private var selectedPerson: Person? {
