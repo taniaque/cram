@@ -14,6 +14,8 @@ enum Snapshots {
             ("composing", large, { SnapshotContent.mode(.composing) }),
             ("everyone", large, { SnapshotContent.mode(.everyone) }),
             ("search", large, { SnapshotContent.mode(.search) }),
+            ("search-notes", large, { SnapshotContent.mode(.searchNotes) }),
+            ("many-late", large, { SnapshotContent.mode(.manyLate) }),
             ("empty", large, { SnapshotContent.mode(.empty) }),
             ("caught-up", large, { SnapshotContent.mode(.caughtUp) }),
             ("long-list", large, { SnapshotContent.mode(.longList) }),
@@ -54,7 +56,7 @@ enum Snapshots {
     }
 }
 
-private enum SnapshotMode { case today, person, composing, everyone, search, empty, caughtUp, longList, notice }
+private enum SnapshotMode { case today, person, composing, everyone, search, searchNotes, manyLate, empty, caughtUp, longList, notice }
 
 private enum SnapshotContent {
     @MainActor
@@ -84,6 +86,18 @@ private enum SnapshotContent {
             model.filter = .everyone
         case .search:
             model.search = "ba"
+        case .searchNotes:
+            model.search = "growth"
+        case .manyLate:
+            var library = SampleData.library
+            let fixed = Date(timeIntervalSince1970: 1_800_000_000)
+            for (index, person) in library.people.enumerated() {
+                library.setFollowUp(SampleData.day.adding(days: -3 * (index + 1)), for: person.id, now: fixed)
+            }
+            let late = AppModel(library: library, saver: nil, today: { SampleData.day })
+            late.selection = library.people.first?.id
+            after { state.catchUpOpen = true }
+            return AnyView(MainWindowView().environment(late).environment(state))
         case .empty:
             let empty = AppModel(library: Library(), saver: nil, today: { SampleData.day })
             return AnyView(MainWindowView().environment(empty).environment(state))
