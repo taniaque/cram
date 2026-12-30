@@ -2,19 +2,25 @@ import Foundation
 
 public enum LinkedInExport {
     public enum Problem: Error, Equatable, LocalizedError {
-        case notText, noHeader, empty
+        case notText, noHeader, empty, cutOff
 
         public var errorDescription: String? {
             switch self {
             case .notText, .noHeader: "This file is not a LinkedIn connections file."
             case .empty: "This file has no people in it."
+            case .cutOff: "This file is cut off at the end. Download it from LinkedIn again."
             }
         }
     }
 
     public static func read(_ data: Data) throws -> [ImportCandidate] {
         let text = try decode(data)
-        let rows = CSV.parse(text)
+        let rows: [[String]]
+        do {
+            rows = try CSV.parse(text)
+        } catch is CSV.Error {
+            throw Problem.cutOff
+        }
         let requiredHeaders = ["firstname", "lastname"]
 
         for (rowIndex, row) in rows.enumerated() {

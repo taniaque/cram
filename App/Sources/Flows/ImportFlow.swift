@@ -36,7 +36,9 @@ struct ImportFlow: View {
 
     private enum Step: Equatable { case choose, review, done }
     enum Source: Equatable { case contacts, linkedIn }
-    private enum Problem: Equatable { case contactsDenied, contactsRestricted, contactsUnreadable, notLinkedIn, emptyFile, unreadable }
+    private enum Problem: Equatable {
+        case contactsDenied, contactsRestricted, contactsUnreadable, notLinkedIn, emptyFile, cutOff, unreadable
+    }
 
     init() {
         _step = State(initialValue: .choose)
@@ -453,6 +455,8 @@ struct ImportFlow: View {
                 await finishReading(candidates, source: .linkedIn, id: id)
             } catch LinkedInExport.Problem.empty {
                 if readID == id { problem = .emptyFile }
+            } catch LinkedInExport.Problem.cutOff {
+                if readID == id { problem = .cutOff }
             } catch LinkedInExport.Problem.notText, LinkedInExport.Problem.noHeader {
                 if readID == id { problem = .notLinkedIn }
             } catch {
@@ -505,6 +509,8 @@ struct ImportFlow: View {
             "This is not a LinkedIn Connections file. On LinkedIn, choose Settings › Data privacy › Get a copy of your data › Connections."
         case .emptyFile:
             "This file has no people in it. Choose a Connections file with at least one person."
+        case .cutOff:
+            "This file is cut off at the end. Download it from LinkedIn again."
         case .unreadable:
             "Cram could not read this file. Try choosing it again."
         }
