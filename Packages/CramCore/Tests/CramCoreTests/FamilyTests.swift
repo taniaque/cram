@@ -316,6 +316,60 @@ private func entry(
     #expect(entries.first { $0.name == "Bo" }?.through?.id == jonasID)
 }
 
+@Test func stepChildrenWithTheSameNameButDifferentBirthdaysBothAppear() throws {
+    let first = try #require(Birthday(day: 9, month: 1, year: 2024))
+    let second = try #require(Birthday(day: 10, month: 2, year: 2025))
+    let amina = person(aminaID, "Amina Okello", family: [
+        member(.partner, "Jonas Lindqvist", personID: jonasID),
+        member(.child, "Sam", birthday: first),
+    ])
+    let jonas = person(jonasID, "Jonas Lindqvist", family: [
+        member(.child, "sam", birthday: second),
+    ])
+    let entries = FamilyIndex(people: [amina, jonas]).entries(for: aminaID)
+    let sams = entries.filter { Text.folded($0.name) == "sam" }
+    #expect(sams.count == 2)
+    #expect(Set(sams.compactMap(\.member.birthday)) == [first, second])
+}
+
+@Test func stepChildrenWithCompatibleMissingBirthdaysAreStillOne() throws {
+    let withYear = try #require(Birthday(day: 9, month: 1, year: 2024))
+    let withoutYear = try #require(Birthday(day: 9, month: 1))
+    for (own, partner) in [(withYear, withoutYear), (withoutYear, withYear), (nil, withYear), (withYear, nil)] {
+        let amina = person(aminaID, "Amina Okello", family: [
+            member(.partner, "Jonas Lindqvist", personID: jonasID),
+            member(.child, "Sam", birthday: own),
+        ])
+        let jonas = person(jonasID, "Jonas Lindqvist", family: [
+            member(.child, "sam", birthday: partner),
+        ])
+        let sams = FamilyIndex(people: [amina, jonas]).entries(for: aminaID)
+            .filter { Text.folded($0.name) == "sam" }
+        #expect(sams.count == 1)
+    }
+}
+
+@Test func anIncomingLinkShowsTheLinkOwnersBirthdayNotThePagesPerson() throws {
+    let aminaBirthday = try #require(Birthday(day: 5, month: 5, year: 1990))
+    let jonasBirthday = try #require(Birthday(day: 3, month: 11, year: 1980))
+    let amina = Person(
+        id: aminaID, name: "Amina Okello", birthday: aminaBirthday,
+        family: [member(.partner, "Jonas Lindqvist", personID: jonasID)], created: fixed
+    )
+    let jonas = Person(
+        id: jonasID, name: "Jonas Lindqvist", birthday: jonasBirthday, created: fixed
+    )
+    let index = FamilyIndex(people: [amina, jonas])
+    let partner = try #require(index.entries(for: jonasID).first { $0.person?.id == aminaID })
+    #expect(partner.name == "Amina Okello")
+    #expect(partner.member.birthday == aminaBirthday)
+
+    let csv = CSVExport.people([amina, jonas], groups: [])
+    let jonasRow = csv.components(separatedBy: "\r\n").first { $0.hasPrefix("Jonas Lindqvist,") }
+    #expect(jonasRow?.contains("Amina Okello (partner, 1990-05-05)") == true)
+    #expect(jonasRow?.contains("1980-11-03)") == false)
+}
+
 @Test func twinsBothAppearOrderedByName() {
     let amina = person(aminaID, "Amina Okello", family: [
         member(.child, "Bo", birthday: Birthday(day: 10, month: 5, year: 2024)),
