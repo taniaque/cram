@@ -71,7 +71,7 @@ public struct Backup: Equatable, Sendable {
                 groupsByID[group.id] = group
             }
         }
-        let groupIDs = Set(groupsByID.keys)
+        let groupIDs = Set(groupsByID.values.filter { $0.deleted == nil }.map(\.id))
         let mergedPeople = peopleByID.values.map { person -> Person in
             var person = person
             if let groupID = person.groupID, !groupIDs.contains(groupID) { person.groupID = nil }

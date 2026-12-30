@@ -4,7 +4,9 @@ import Foundation
 public enum CSVExport {
     public static func people(_ people: [Person], groups: [PersonGroup]) -> String {
         let header = ["Name", "Role", "Organisation", "Emails", "Phones", "LinkedIn", "Group", "Tags", "Follow up", "Cares about", "You promised", "Last contact"]
-        let groupNames = Dictionary(uniqueKeysWithValues: groups.map { ($0.id, $0.name) })
+        let groupNames = Dictionary(groups.map { ($0.id, $0) }, uniquingKeysWith: { current, incoming in
+            incoming.modified > current.modified ? incoming : current
+        }).mapValues(\.name)
         let rows = people.filter { $0.deleted == nil }.sorted { nameFirst($0.name, $1.name) }.map { person -> [String] in
             [
                 person.name,
@@ -31,9 +33,19 @@ public enum CSVExport {
             person.history.map { (person, $0) }
         }.sorted { Interaction.newestFirst($0.1, $1.1) }
         let rows = entries.map { person, interaction in
-            [interaction.day.description, person.name, person.organisation, interaction.kind.rawValue, interaction.text]
+            [interaction.day.description, person.name, person.organisation, typeName(interaction.kind), interaction.text]
         }
         return csv(header: header, rows: rows)
+    }
+
+    private static func typeName(_ kind: InteractionKind) -> String {
+        switch kind {
+        case .call: "Call"
+        case .meal: "Meal"
+        case .email: "Email"
+        case .meeting: "Meeting"
+        case .note: "Note"
+        }
     }
 
     private static func csv(header: [String], rows: [[String]]) -> String {
