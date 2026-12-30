@@ -145,6 +145,10 @@ private enum SnapshotContent {
                 library.log("Coffee. Compared notes on the founders we both met at the summit.", for: jonas,
                             today: SampleData.day, followUp: nil, kind: .meal, now: fixed)
             }
+            if let mei = library.people.first(where: { $0.name == "Mei Tanaka" })?.id {
+                library.log("Call. Wished her a happy birthday.", for: mei,
+                            today: SampleData.day, followUp: nil, kind: .call, now: fixed)
+            }
             let done = AppModel(library: library, saver: nil, today: { SampleData.day })
             return AnyView(MainWindowView().environment(done).environment(state))
         }

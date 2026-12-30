@@ -114,7 +114,7 @@ struct SidebarView: View {
     private func moveFilter(_ amount: Int) {
         model.search = ""
         let all = filters
-        guard let current = all.firstIndex(of: model.filter) else { return }
+        guard let current = all.firstIndex(where: isShown) else { return }
         let next = max(0, min(all.count - 1, current + amount))
         if next != current { model.filter = all[next] }
     }

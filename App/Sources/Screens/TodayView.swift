@@ -13,18 +13,15 @@ struct TodayView: View {
     @State private var allBirthdays = false
     /// How often "Someone else" was asked for.
     @State private var skippedHellos = 0
-    /// Whose page was open, so that the screen comes back at their line.
-    @State private var lastPage: Person.ID?
+    /// The line a page was opened from, so that the screen comes back there.
+    @State private var lastLine: String?
 
     private var day: DayPlan { model.day }
 
     var body: some View {
         if let id = model.pageInToday, let person = model.library.person(id) {
             PersonPageView(person: person, focus: $focus, onBack: { model.pageInToday = nil })
-                .onAppear {
-                    lastPage = id
-                    focus = .person
-                }
+                .onAppear { focus = .person }
                 .onKeyPress(.escape) {
                     model.pageInToday = nil
                     return .handled
@@ -43,7 +40,7 @@ struct TodayView: View {
                         LibraryWelcome().frame(maxWidth: .infinity).padding(.top, 90)
                     } else {
                         sentence
-                        WeekStrip(openPage: openPage)
+                        WeekStrip(openPage: { openPage($0) })
                         talkTo
                         promises
                         birthdays
@@ -78,15 +75,15 @@ struct TodayView: View {
                 return .handled
             }
             .onChange(of: model.selection) { _, id in
-                if let id { proxy.scrollTo(id, anchor: nil) }
+                if let id { proxy.scrollTo(waitingLine(id), anchor: nil) }
             }
             .onChange(of: model.openInToday) { _, id in
                 if id == nil { window.noteFocused = false }
             }
             .onAppear {
                 if focus != .sidebar { focus = .list }
-                if let lastPage { proxy.scrollTo(lastPage, anchor: .center) }
-                lastPage = nil
+                if let lastLine { proxy.scrollTo(lastLine, anchor: .center) }
+                lastLine = nil
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -109,7 +106,7 @@ struct TodayView: View {
 
     private func openSelection(_ press: KeyPress) -> KeyPress.Result {
         guard focus == .list, let id = model.selection else { return .ignored }
-        if press.modifiers.contains(.command) { openPage(id) } else { unfold(id) }
+        if press.modifiers.contains(.command) { openPage(id, from: waitingLine(id)) } else { unfold(id) }
         return .handled
     }
 
@@ -124,8 +121,9 @@ struct TodayView: View {
 
     private var folding: Animation? { reduceMotion ? nil : .easeInOut(duration: 0.25) }
 
-    private func openPage(_ id: Person.ID) {
+    private func openPage(_ id: Person.ID, from line: String? = nil) {
         window.noteFocused = false
+        lastLine = line
         model.pageInToday = id
     }
 
@@ -172,7 +170,16 @@ struct TodayView: View {
         }
     }
 
-    private var shownWaiting: [DayPlan.Waiting] { allWaiting ? day.waiting : Array(day.waiting.prefix(7)) }
+    /// The first seven, or all when asked for or when a reminder unfolds a line further down.
+    private var shownWaiting: [DayPlan.Waiting] {
+        let first = Array(day.waiting.prefix(7))
+        guard !allWaiting, model.openInToday == nil || first.contains(where: { $0.id == model.openInToday })
+        else { return day.waiting }
+        return first
+    }
+
+    /// The same person can stand in several parts, so a line is named after its part too.
+    private func waitingLine(_ id: Person.ID) -> String { "waiting \(id)" }
 
     @ViewBuilder private var talkTo: some View {
         if !day.waiting.isEmpty {
@@ -180,8 +187,9 @@ struct TodayView: View {
                 ForEach(shownWaiting) { waiting in
                     WaitingLine(waiting: waiting, last: waiting.id == shownWaiting.last?.id,
                                 toggle: { model.openInToday == waiting.id ? close() : unfold(waiting.id) },
-                                openPage: { openPage(waiting.id) },
+                                openPage: { openPage(waiting.id, from: waitingLine(waiting.id)) },
                                 onLeaveNote: { focus = .list })
+                        .id(waitingLine(waiting.id))
                 }
                 showAll(day.waiting.count, over: 7, $allWaiting)
             }
@@ -200,7 +208,7 @@ struct TodayView: View {
                 ForEach(allPromises ? day.promises : Array(day.promises.prefix(5))) { person in
                     HStack(alignment: .top, spacing: 9) {
                         PromiseKeepButton(person: person).padding(.top, 9)
-                        line(person) {
+                        line(person, id: "promise \(person.id)") {
                             Text(person.promised).foregroundStyle(Palette.ink)
                                 .multilineTextAlignment(.leading).lineLimit(3)
                             Spacer(minLength: 8)
@@ -217,7 +225,7 @@ struct TodayView: View {
         if !day.birthdays.isEmpty {
             part("Birthdays") {
                 ForEach(allBirthdays ? day.birthdays : Array(day.birthdays.prefix(5))) { coming in
-                    line(coming.person) {
+                    line(coming.person, id: "birthday \(coming.id)") {
                         Text(coming.when).foregroundStyle(Palette.secondary)
                             .frame(width: 160, alignment: .leading)
                         (Text(coming.text).foregroundStyle(Palette.ink)
@@ -238,7 +246,7 @@ struct TodayView: View {
                     PersonCircle(initials: hello.person.initials,
                                  colour: model.library.group(hello.person.groupID)?.colour, size: 44)
                     VStack(alignment: .leading, spacing: 3) {
-                        PersonCardButton(person: hello.person, openProfile: { openPage(hello.person.id) }) {
+                        PersonCardButton(person: hello.person, openProfile: { openPage(hello.person.id, from: "hello") }) {
                             VStack(alignment: .leading, spacing: 3) {
                                 PersonName(person: hello.person)
                                 if !hello.text.isEmpty {
@@ -264,6 +272,7 @@ struct TodayView: View {
                     }
                 }
                 .padding(.top, 10)
+                .id("hello")
             }
         }
     }
@@ -272,7 +281,7 @@ struct TodayView: View {
         if !day.done.isEmpty {
             part("Done today") {
                 ForEach(day.done) { done in
-                    line(done.person, alignment: .center) {
+                    line(done.person, id: "done \(done.person.id)", alignment: .center) {
                         PersonCircle(initials: done.person.initials,
                                      colour: model.library.group(done.person.groupID)?.colour, size: 30)
                             .overlay(alignment: .bottomTrailing) { DoneBadge().offset(x: 4, y: 3) }
@@ -311,9 +320,10 @@ struct TodayView: View {
 
     /// One line that shows a person's card when clicked.
     private func line<Content: View>(
-        _ person: Person, alignment: VerticalAlignment = .firstTextBaseline, @ViewBuilder content: @escaping () -> Content
+        _ person: Person, id: String, alignment: VerticalAlignment = .firstTextBaseline,
+        @ViewBuilder content: @escaping () -> Content
     ) -> some View {
-        PersonCardButton(person: person, openProfile: { openPage(person.id) }) {
+        PersonCardButton(person: person, openProfile: { openPage(person.id, from: id) }) {
             HStack(alignment: alignment, spacing: 9) { content() }
                 .font(.bodyText)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -321,6 +331,7 @@ struct TodayView: View {
                 .contentShape(Rectangle())
                 .modifier(HoverSurface())
         }
+        .id(id)
     }
 
     @ViewBuilder private func showAll(_ count: Int, over limit: Int, _ all: Binding<Bool>) -> some View {
