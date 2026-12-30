@@ -54,6 +54,7 @@ struct TodayView: View {
                     }
                 }
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.3), value: day.waiting.map(\.id))
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.3), value: day.done.map(\.id))
                 .frame(maxWidth: Metrics.dayWidth)
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, 28)
@@ -183,12 +184,15 @@ struct TodayView: View {
                 ForEach(allPromises ? day.promises : Array(day.promises.prefix(5))) { person in
                     HStack(alignment: .top, spacing: 9) {
                         PromiseKeepButton(person: person).padding(.top, 1)
-                        line({ openPage(person.id) }) {
+                        PersonCardButton(person: person, openProfile: { openPage(person.id) }) {
                             Text(person.promised).foregroundStyle(Palette.ink)
                                 .multilineTextAlignment(.leading).lineLimit(3)
                             Spacer(minLength: 8)
                             Text(person.name).foregroundStyle(Palette.secondary).lineLimit(1).layoutPriority(1)
                         }
+                        .font(.bodyText)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .openingHover()
                     }
                     .padding(.vertical, 8)
                 }
@@ -201,13 +205,16 @@ struct TodayView: View {
         if !day.birthdays.isEmpty {
             part("Birthdays") {
                 ForEach(allBirthdays ? day.birthdays : Array(day.birthdays.prefix(5))) { coming in
-                    line({ openPage(coming.person.id) }) {
+                    PersonCardButton(person: coming.person, openProfile: { openPage(coming.person.id) }) {
                         Text(coming.when).foregroundStyle(Palette.secondary)
                             .frame(width: 160, alignment: .leading)
                         (Text(coming.text).foregroundStyle(Palette.ink)
                             + Text("  \(coming.detail)").foregroundStyle(Palette.secondary))
                             .multilineTextAlignment(.leading).lineLimit(2)
                     }
+                    .font(.bodyText)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .openingHover()
                     .padding(.vertical, 8)
                 }
                 showAll(day.birthdays.count, over: 5, $allBirthdays)
@@ -223,7 +230,7 @@ struct TodayView: View {
                     PersonCircle(initials: hello.person.initials,
                                  colour: model.library.group(hello.person.groupID)?.colour, size: 44)
                     VStack(alignment: .leading, spacing: 3) {
-                        Button { openPage(hello.person.id) } label: {
+                        PersonCardButton(person: hello.person, openProfile: { openPage(hello.person.id) }) {
                             VStack(alignment: .leading, spacing: 3) {
                                 PersonName(person: hello.person)
                                 if !hello.text.isEmpty {
@@ -235,7 +242,7 @@ struct TodayView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .openingHover()
                         HStack(spacing: 8) {
                             Button("In a week") {
                                 model.setFollowUp(model.today.adding(days: 7), for: hello.person.id)
@@ -257,11 +264,8 @@ struct TodayView: View {
         if !day.done.isEmpty {
             part("Done today") {
                 ForEach(day.done) { done in
-                    line({ openPage(done.person.id) }) {
-                        Image(systemName: "checkmark").font(.system(size: 13, weight: .bold))
-                            .foregroundStyle(Palette.doneText)
-                            .frame(width: 16)
-                            .accessibilityHidden(true)
+                    PersonCardButton(person: done.person, openProfile: { openPage(done.person.id) }) {
+                        DonePersonBadge(person: done.person)
                         Text(done.person.name).foregroundStyle(Palette.ink).lineLimit(1).layoutPriority(1)
                         Text(done.entry.text).foregroundStyle(Palette.secondary).lineLimit(1)
                         Spacer(minLength: 8)
@@ -269,7 +273,15 @@ struct TodayView: View {
                             Text(next).foregroundStyle(Palette.secondary).lineLimit(1).layoutPriority(1)
                         }
                     }
+                    .font(.bodyText)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .openingHover()
                     .padding(.vertical, 8)
+                    #if os(macOS)
+                    .transition(reduceMotion ? .opacity : AnyTransition.opacity.combined(with: .scale(scale: 0.96, anchor: .leading)))
+                    #else
+                    .transition(.opacity)
+                    #endif
                 }
             }
         }
@@ -291,17 +303,6 @@ struct TodayView: View {
             content()
         }
         .padding(.top, 36)
-    }
-
-    /// One line that opens a page when clicked.
-    private func line<Content: View>(_ action: @escaping () -> Void, @ViewBuilder content: () -> Content) -> some View {
-        Button(action: action) {
-            HStack(alignment: .firstTextBaseline, spacing: 9) { content() }
-                .font(.bodyText)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
     }
 
     @ViewBuilder private func showAll(_ count: Int, over limit: Int, _ all: Binding<Bool>) -> some View {
@@ -366,7 +367,7 @@ private struct WaitingLine: View {
                 VStack(alignment: .leading, spacing: 16) {
                     FollowUpLine(person: person, showsDay: false)
                     NoteBox(person: person, focus: $window.noteFocused, onLeave: onLeaveNote)
-                    Button("Open page", action: openPage)
+                    Button("Open full profile", action: openPage)
                         .buttonStyle(.plain).font(.small).foregroundStyle(Palette.action)
                 }
                 .padding(.leading, 58).padding(.bottom, 18)
@@ -421,6 +422,7 @@ private struct WaitingLine: View {
                     .padding(.horizontal, -10).padding(.vertical, 4)
             }
         }
+        .openingHover(when: !open && !selected)
         .contentShape(Rectangle())
         .onTapGesture(perform: toggle)
         .onDrag { CramDrag.start(person.id, as: CramDrag.person) }
@@ -430,6 +432,59 @@ private struct WaitingLine: View {
     private var label: String {
         [person.name, person.organisation, waiting.late ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")
     }
+}
+
+struct SparkScale: ViewModifier {
+    var scale: CGFloat
+    func body(content: Content) -> some View {
+        #if os(macOS)
+        content.scaleEffect(scale, anchor: .leading)
+        #else
+        content
+        #endif
+    }
+}
+
+private struct DonePersonBadge: View {
+    @Environment(AppModel.self) private var model
+    let person: Person
+
+    var body: some View {
+        PersonCircle(initials: person.initials, colour: model.library.group(person.groupID)?.colour, size: 30)
+            .overlay(alignment: .bottomTrailing) {
+                ZStack {
+                    Circle().fill(Palette.done)
+                    Image(systemName: "checkmark").font(.system(size: 8, weight: .bold)).foregroundStyle(.white)
+                }
+                .frame(width: 14, height: 14)
+                .overlay(Circle().strokeBorder(Palette.background, lineWidth: 2))
+                .offset(x: 3, y: 3)
+            }
+            .accessibilityHidden(true)
+    }
+}
+
+/// Hover sits outside the text, so a line never shifts under the pointer.
+private struct OpeningHover: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hovering = false
+    var enabled = true
+
+    func body(content: Content) -> some View {
+        content.background {
+            if enabled && hovering {
+                RoundedRectangle(cornerRadius: Metrics.rowRadius).fill(Palette.hover)
+                    .padding(.horizontal, -10)
+                    .allowsHitTesting(false)
+            }
+        }
+        .onHover { hovering = $0 && enabled }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: hovering)
+    }
+}
+
+extension View {
+    func openingHover(when enabled: Bool = true) -> some View { modifier(OpeningHover(enabled: enabled)) }
 }
 
 /// "Got in touch" as a round tick, filled under the pointer.

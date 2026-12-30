@@ -58,24 +58,27 @@ struct PersonHeader: View {
     }
 
     private var contactDetails: some View {
-        FlowLayout(spacing: 14) {
-            ForEach(Array(person.emails.prefix(2).enumerated()), id: \.offset) { _, email in
-                ContactDetail(text: email, url: ContactLinks.email(email), label: "Email \(email)")
+        ContactDetails(person: person, showsEdit: true)
+    }
+
+    private var subtitle: String {
+        [person.role, person.organisation].filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+}
+
+struct ContactDetails: View {
+    @Environment(WindowState.self) private var window
+    let person: Person
+    var showsEdit = true
+    var oneLine = false
+
+    var body: some View {
+        Group {
+            if oneLine {
+                HStack(spacing: 14) { details }
+            } else {
+                FlowLayout(spacing: 14) { details }
             }
-            ForEach(Array(person.phones.prefix(2).enumerated()), id: \.offset) { _, phone in
-                ContactDetail(text: phone, url: ContactLinks.phone(phone), label: "Call \(phone)")
-            }
-            if !person.linkedIn.isEmpty {
-                ContactDetail(text: "LinkedIn", url: ContactLinks.linkedIn(person.linkedIn),
-                              label: "Open LinkedIn profile", copyText: person.linkedIn)
-            }
-            let hidden = max(0, person.emails.count - 2) + max(0, person.phones.count - 2)
-            if hidden > 0 {
-                Button("\(hidden) more") { window.sheet = .person(person) }
-                    .foregroundStyle(Palette.action)
-            }
-            Button("Edit") { window.sheet = .person(person) }
-                .foregroundStyle(Palette.action)
         }
         .buttonStyle(.plain)
         .font(.small)
@@ -84,12 +87,30 @@ struct PersonHeader: View {
         .accessibilityElement(children: .contain)
     }
 
-    private var subtitle: String {
-        [person.role, person.organisation].filter { !$0.isEmpty }.joined(separator: ", ")
+    @ViewBuilder private var details: some View {
+        ForEach(Array(person.emails.prefix(2).enumerated()), id: \.offset) { _, email in
+            ContactDetail(text: email, url: ContactLinks.email(email), label: "Email \(email)")
+        }
+        ForEach(Array(person.phones.prefix(2).enumerated()), id: \.offset) { _, phone in
+            ContactDetail(text: phone, url: ContactLinks.phone(phone), label: "Call \(phone)")
+        }
+        if !person.linkedIn.isEmpty {
+            ContactDetail(text: "LinkedIn", url: ContactLinks.linkedIn(person.linkedIn),
+                          label: "Open LinkedIn profile", copyText: person.linkedIn)
+        }
+        if showsEdit {
+            let hidden = max(0, person.emails.count - 2) + max(0, person.phones.count - 2)
+            if hidden > 0 {
+                Button("\(hidden) more") { window.sheet = .person(person) }
+                    .foregroundStyle(Palette.action)
+            }
+            Button("Edit") { window.sheet = .person(person) }
+                .foregroundStyle(Palette.action)
+        }
     }
 }
 
-private struct ContactDetail: View {
+struct ContactDetail: View {
     @Environment(\.openURL) private var openURL
     @State private var hovering = false
     let text: String
@@ -121,7 +142,7 @@ private struct ContactDetail: View {
     }
 }
 
-private struct AnimatedCheckMark: View {
+struct AnimatedCheckMark: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var drawn = false
 
