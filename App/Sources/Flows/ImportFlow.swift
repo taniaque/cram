@@ -79,6 +79,7 @@ struct ImportFlow: View {
                 if step == .choose || step == .review {
                     Button(step == .review && hasReviewChanges ? "Leave review" : "Cancel") { requestLeave() }
                         .buttonStyle(.plain)
+                        .font(.bodyText)
                         .foregroundStyle(Palette.ink)
                 }
                 Spacer()
@@ -254,11 +255,11 @@ struct ImportFlow: View {
                         }
                         .font(.small)
                         .padding(.vertical, 5)
-                        .frame(maxWidth: 280, alignment: .trailing)
                     }
                     .menuStyle(.button)
                     .buttonStyle(.plain)
                     .menuIndicator(.hidden)
+                    .fixedSize()
                     Spacer()
                 }
             }
