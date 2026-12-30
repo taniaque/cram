@@ -46,8 +46,6 @@ struct TodayView: View {
                         inTouchToday
                     }
                 }
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.3),
-                           value: [day.waiting.map(\.id), day.inTouch.map(\.id)])
                 .frame(maxWidth: Metrics.dayWidth)
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, 28)
@@ -358,6 +356,7 @@ private struct PersonName: View {
 private struct WaitingLine: View {
     @Environment(AppModel.self) private var model
     @Environment(WindowState.self) private var window
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let waiting: DayPlan.Waiting
     let last: Bool
     let toggle: () -> Void
@@ -386,7 +385,7 @@ private struct WaitingLine: View {
         .overlay(alignment: .bottom) {
             if !last { Rectangle().fill(Palette.line).frame(height: 1) }
         }
-        .transition(.opacity)
+        .transition(reduceMotion ? .opacity : .opacity.animation(.easeOut(duration: 0.3).delay(0.25)))
     }
 
     private var summary: some View {
@@ -468,7 +467,6 @@ private struct HoverSurface: ViewModifier {
 /// "Got in touch" fills briefly, then the person moves to "In touch today".
 private struct GotInTouchButton: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let person: Person
     @State private var hovering = false
     @State private var touched = false
@@ -494,11 +492,8 @@ private struct GotInTouchButton: View {
 
     private func touch() {
         guard !touched else { return }
-        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) { touched = true }
-        // Not tied to this view, so the person is logged even when the line has left by then.
-        Task { [model, id = person.id] in
-            try? await Task.sleep(for: .milliseconds(reduceMotion ? 200 : 450))
-            model.gotInTouch(id)
-        }
+        touched = true
+        // The filled pill draws before the line leaves.
+        Task { [model, id = person.id] in model.gotInTouch(id) }
     }
 }

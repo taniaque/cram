@@ -1,3 +1,4 @@
+import Accessibility
 import CramCore
 import SwiftUI
 
@@ -68,9 +69,10 @@ struct NoteBox: View {
         guard let entry = model.log(value, for: person.id, ignoring: ignoredPhrase.wrappedValue) else { return }
         window.noteDrafts[person.id] = nil
         window.ignoredPhrases[person.id] = nil
-        leave()
         savedEntry = entry
         savedMessage = model.notice?.text
+        if let savedMessage { AccessibilityNotification.Announcement(savedMessage).post() }
+        leave()
     }
 
     private func leave() {

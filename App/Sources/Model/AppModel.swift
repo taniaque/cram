@@ -386,6 +386,7 @@ final class AppModel {
     }
 
     private func apply(_ target: Library, action: Change) {
+        notice = nil
         let before = library
         var updated = before
         updated.change(to: target, now: Date())
