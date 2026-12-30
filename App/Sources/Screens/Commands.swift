@@ -153,6 +153,7 @@ struct ScreenCommands: Commands {
                 window.catchUpOpen = true
             }
             .disabled(lateCount < 2 || sheetOpen)
+            Divider()
             Button("Write a note") { window.focusRequest = .note }
                 .keyboardShortcut("l", modifiers: .command)
                 .disabled(model.selection == nil || sheetOpen)
