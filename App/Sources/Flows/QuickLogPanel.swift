@@ -5,9 +5,13 @@ import SwiftUI
 /// rest of Cram to the front, so the app before it has the keyboard again afterwards.
 final class QuickLogPanel {
     private let model: AppModel
+    private let window: WindowState
     private var panel: NSPanel?
 
-    init(model: AppModel) { self.model = model }
+    init(model: AppModel, window: WindowState) {
+        self.model = model
+        self.window = window
+    }
 
     /// Opens an empty note, or brings the one that is still open to the front.
     func show() {
@@ -35,7 +39,9 @@ final class QuickLogPanel {
         panel.hidesOnDeactivate = false
         panel.level = .floating
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        let content = NSHostingView(rootView: QuickLog(close: { [weak self] in self?.close() }).environment(model))
+        let content = NSHostingView(rootView: QuickLog(close: { [weak self] in self?.close() })
+            .environment(model)
+            .environment(window))
         content.safeAreaRegions = []
         panel.contentView = content
         let mouse = NSEvent.mouseLocation

@@ -4,7 +4,8 @@ import SwiftUI
 @main
 struct CramApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-    @State private var window = WindowState(keepsDrafts: !CommandLine.arguments.contains("--sample"))
+    /// The same state the main window has, so a note begun in the panel is not lost.
+    private var window: WindowState { appDelegate.window }
 
     var body: some Scene {
         Window("Cram", id: "main") {
@@ -63,7 +64,8 @@ struct CramApp: App {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = AppModel.live()
-    private lazy var quickNote = QuickLogPanel(model: model)
+    let window = WindowState(keepsDrafts: !CommandLine.arguments.contains("--sample"))
+    private lazy var quickNote = QuickLogPanel(model: model, window: window)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         guard !CommandLine.arguments.contains("--snapshots") else { return }

@@ -96,6 +96,15 @@ struct QuickLog: View {
                                 Rectangle().fill(focused == .person ? Palette.action : Palette.line).frame(height: 1)
                             }
                         if showMatches { matchList }
+                        if selected != nil {
+                            HStack {
+                                Spacer()
+                                Button("Show") { showSelected() }
+                                    .buttonStyle(.plain)
+                                    .font(.small)
+                                    .foregroundStyle(Palette.action)
+                            }
+                        }
                     }
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Note").font(.small).foregroundStyle(Palette.secondary)
@@ -200,6 +209,16 @@ struct QuickLog: View {
             }
         }
         .overlay(alignment: .top) { Divider() }
+    }
+
+    /// Opens the chosen person in the main window, as the sheet does, and closes this note. The
+    /// words typed so far stay in the draft, so the shortcut brings them back.
+    private func showSelected() {
+        guard let selected else { return }
+        model.search = ""
+        model.open(selected.id)
+        model.showWindow?()
+        finish()
     }
 
     private func refreshMatches() {

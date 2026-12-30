@@ -253,6 +253,20 @@ final class AppModel {
         say(.changeFollowUp, followUp: day)
     }
 
+    /// Opens a person's page in the main window, as the family rows and the search do, also when
+    /// Today is showing: their page then replaces the day, and Back returns to it.
+    func open(_ id: Person.ID) {
+        if filter == .today {
+            pageInToday = id
+            return
+        }
+        selection = id
+        let visible = list.sections(filter, search: search)
+        if !visible.contains(where: { $0.people.contains { $0.id == id } }) {
+            filter = .everyone
+        }
+    }
+
     func setKind(_ kind: InteractionKind, interaction: Interaction.ID, person: Person.ID) {
         guard !isReadOnly else { refuseChange(); return }
         let now = Date()
