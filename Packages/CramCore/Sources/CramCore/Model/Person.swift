@@ -14,6 +14,8 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
     public var linkedIn: String
     /// An unreadable one reads as nil, and a deleted record is cleared of it.
     public var birthday: Birthday?
+    /// A small square picture. An unreadable one reads as nil, and a deleted record is cleared of it.
+    public var photo: Data?
     /// A person is in one group at most. The group gives their circle its colour.
     public var groupID: PersonGroup.ID?
     public var tags: [String]
@@ -32,7 +34,7 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
     public init(
         id: UUID = UUID(), name: String, role: String = "", organisation: String = "",
         emails: [String] = [], phones: [String] = [], linkedIn: String = "",
-        birthday: Birthday? = nil,
+        birthday: Birthday? = nil, photo: Data? = nil,
         groupID: PersonGroup.ID? = nil, tags: [String] = [], followUp: CalendarDay? = nil,
         caresAbout: String = "", promised: String = "", family: [FamilyMember] = [],
         history: [Interaction] = [],
@@ -46,6 +48,7 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
         self.phones = phones
         self.linkedIn = linkedIn
         self.birthday = birthday
+        self.photo = photo
         self.groupID = groupID
         self.tags = tags
         self.followUp = followUp
@@ -69,6 +72,7 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
         linkedIn = try container.decodeIfPresent(String.self, forKey: .linkedIn) ?? ""
         // An unreadable birthday reads as nil.
         birthday = (try? container.decodeIfPresent(Birthday.self, forKey: .birthday)) ?? nil
+        photo = (try? container.decodeIfPresent(Data.self, forKey: .photo)) ?? nil
         groupID = try container.decodeIfPresent(UUID.self, forKey: .groupID)
         tags = try container.decodeIfPresent([String].self, forKey: .tags) ?? []
         followUp = try container.decodeIfPresent(CalendarDay.self, forKey: .followUp)
@@ -87,7 +91,7 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, role, organisation, emails, phones, linkedIn, birthday, groupID, tags, followUp
+        case id, name, role, organisation, emails, phones, linkedIn, birthday, photo, groupID, tags, followUp
         case caresAbout, promised, family, history, created, modified, deleted
     }
 

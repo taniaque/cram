@@ -171,6 +171,9 @@ protocol ImportFields {
     var organisation: String { get set }
     var linkedIn: String { get set }
     var birthday: Birthday? { get set }
+    /// A photo from the file replaces this one, because Contacts is its only source and newer is
+    /// better. A candidate without a photo never removes one.
+    var photo: Data? { get set }
     var emails: [String] { get set }
     var phones: [String] { get set }
 }
@@ -202,6 +205,10 @@ extension ImportFields {
         }
         if birthday == nil, candidate.birthday != nil {
             birthday = candidate.birthday
+            changed = true
+        }
+        if let photo = candidate.photo, photo != self.photo {
+            self.photo = photo
             changed = true
         }
         let emailCount = emails.count
