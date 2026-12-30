@@ -201,7 +201,8 @@ private func entry(
     #expect(carlasEntries.count == 1)
     #expect(carlasEntries[0].person?.id == aminaID)
     #expect(carlasEntries[0].relation == .parent)
-    #expect(carlasEntries[0].member.birthday == Birthday(day: 1, month: 5, year: 1970))
+    // A linked contact shows their own birthday; Amina has none, so the stored one is not shown.
+    #expect(carlasEntries[0].member.birthday == nil)
 
     #expect(index.entries(for: UUID()).isEmpty)
 }
