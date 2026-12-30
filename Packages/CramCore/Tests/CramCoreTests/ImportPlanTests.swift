@@ -157,6 +157,83 @@ import Testing
         }
     }
 
+    @Test(arguments: ["email", "linkedIn"])
+    func sharedAddressesDoNotIdentifyClearlyDifferentPeople(kind: String) throws {
+        func candidate(_ name: String) -> ImportCandidate {
+            kind == "email"
+                ? ImportCandidate(name: name, emails: ["info@harbour.example"])
+                : ImportCandidate(name: name, linkedIn: "https://www.linkedin.com/in/shared")
+        }
+        let mei = candidate("Mei Tanaka")
+        let rafael = candidate("Rafael Costa")
+        let plan = ImportPlan(candidates: [mei, rafael], existing: [])
+        #expect(plan.items.count == 2)
+        #expect(plan.items.allSatisfy { if case .new = $0.outcome { return true }; return false })
+
+        let original = Person(
+            name: "Mei Tanaka",
+            emails: kind == "email" ? ["INFO@harbour.example"] : [],
+            linkedIn: kind == "linkedIn" ? "https://uk.linkedin.com/in/shared/" : "",
+            created: created
+        )
+        let rafaelPlan = ImportPlan(candidates: [rafael], existing: [original])
+        guard case .new = rafaelPlan.items[0].outcome else {
+            Issue.record("A shared address with a different name must not be certain"); return
+        }
+        let meiPlan = ImportPlan(candidates: [mei], existing: [original])
+        guard case .unchanged = meiPlan.items[0].outcome else {
+            Issue.record("The owner of a shared address should still match"); return
+        }
+    }
+
+    @Test(arguments: [
+        ("Mei Tanaka", "Mei Costa"),
+        ("Mei Tanaka", "Rafael Tanaka"),
+        ("Mei Tanaka", "Mei"),
+        ("Mei Tanaka", "M Tanaka"),
+        ("Mei Tanaka", "Tanaka"),
+        ("Mei", "Rafael Costa"),
+        ("M Tanaka", "Rafael Costa")
+    ])
+    func sharedAddressesAllowCompatibleNames(first: String, second: String) {
+        let original = Person(name: first, emails: ["shared@example.com"], created: created)
+        let candidate = ImportCandidate(name: second, emails: ["SHARED@example.com"])
+        guard case .unchanged = ImportPlan(candidates: [candidate], existing: [original]).items[0].outcome else {
+            Issue.record("Expected compatible names to match through a shared email"); return
+        }
+    }
+
+    @Test func sharedAddressChainChecksEachLink() throws {
+        let first = ImportCandidate(name: "Mei Tanaka", emails: ["shared@example.com"])
+        let second = ImportCandidate(
+            name: "Rafael Costa", emails: ["shared@example.com"], phones: ["+44 20 7946 0958"]
+        )
+        let third = ImportCandidate(name: "Rafael Costa", phones: ["020 7946 0958"])
+        let plan = ImportPlan(candidates: [first, second, third], existing: [])
+        #expect(plan.items.map(\.id) == [0, 1])
+        let merged = try #require(plan.items.last)
+        #expect(merged.candidate.name == "Rafael Costa")
+        #expect(merged.candidate.emails == ["shared@example.com"])
+        #expect(merged.candidate.phones == ["+44 20 7946 0958"])
+    }
+
+    @Test func linkedInProfilesDecodePercentEncodedAccents() {
+        let original = Person(
+            name: "Élodie Åberg", linkedIn: "https://www.linkedin.com/in/élodie-åberg", created: created
+        )
+        for profile in [
+            "https://uk.linkedin.com/in/%C3%89lodie-%C3%A5berg/?trk=network",
+            "https://www.linkedin.com/in/%c3%a9lodie-%c3%85berg#about"
+        ] {
+            let candidate = ImportCandidate(name: "Élodie Åberg", linkedIn: profile)
+            guard case .unchanged = ImportPlan(
+                candidates: [candidate], existing: [original]
+            ).items[0].outcome else {
+                Issue.record("Expected encoded and unencoded profiles to match"); continue
+            }
+        }
+    }
+
     @Test func twoCertainMatchesChooseTheStrongerAsPerhaps() {
         let byEmail = Person(name: "Amina Okello", emails: ["amina@example.com"], created: created)
         let byProfile = Person(
