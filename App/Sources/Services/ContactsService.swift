@@ -53,7 +53,7 @@ nonisolated final class ContactsService: @unchecked Sendable {
             emails: contact.emailAddresses.map { $0.value as String },
             phones: contact.phoneNumbers.map { $0.value.stringValue },
             linkedIn: linkedIn(in: contact),
-            birthday: Birthday(contact.birthday)
+            birthday: contact.birthday.flatMap { Birthday($0) }
         )
     }
 

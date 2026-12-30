@@ -111,7 +111,7 @@ struct PersonEditor: View {
                     duplicateNotice
 
                     BirthdayField(day: $birthdayDay, month: $birthdayMonth, year: $birthdayYear, onSubmit: save)
-                    if impossibleBirthday {
+                    if !typedBirthday.exists {
                         Text("That day does not exist.").font(.small).foregroundStyle(Palette.late)
                     }
 
@@ -198,7 +198,7 @@ struct PersonEditor: View {
 
     private var header: some View {
         SheetHeader(title: isNew ? "New person" : "Edit person",
-                    canSave: !sanitisedName.isEmpty && !impossibleBirthday,
+                    canSave: !sanitisedName.isEmpty && typedBirthday.exists,
                     cancel: requestCancel, save: save)
     }
 
@@ -328,40 +328,18 @@ struct PersonEditor: View {
         }
     }
 
-    /// True when any of the three birthday fields holds something; all empty means unknown.
-    private var birthdayFieldsFilled: Bool {
-        !birthdayDay.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || birthdayMonth != 0
-            || !birthdayYear.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    private var typedBirthday: (birthday: Birthday?, exists: Bool) {
+        BirthdayField.read(day: birthdayDay, month: birthdayMonth, year: birthdayYear, today: model.today)
     }
 
-    /// The birthday the three fields stand for, nil when empty or impossible.
-    private var parsedBirthday: Birthday? {
-        guard birthdayFieldsFilled else { return nil }
-        let dayText = birthdayDay.trimmingCharacters(in: .whitespacesAndNewlines)
-        let yearText = birthdayYear.trimmingCharacters(in: .whitespacesAndNewlines)
-        let yearValue = Int(yearText)
-        let yearCounts = yearValue.map { (1850...(model.today.year + 1)).contains($0) } ?? yearText.isEmpty
-        // A day needs its month and a month its day; "25" is not a year.
-        guard let day = Int(dayText), (1...12).contains(birthdayMonth), yearCounts,
-              let parsed = Birthday(day: day, month: birthdayMonth, year: yearValue) else { return nil }
-        return parsed
-    }
-
-    /// An impossible or half date: something is typed, but no birthday comes out of it.
-    private var impossibleBirthday: Bool {
-        birthdayFieldsFilled && parsedBirthday == nil
-    }
-
-    /// True when the three fields no longer stand for the original birthday, impossible ones included.
     private var birthdayChanged: Bool {
-        if birthdayFieldsFilled { return parsedBirthday != original?.birthday }
-        return original?.birthday != nil
+        !typedBirthday.exists || typedBirthday.birthday != original?.birthday
     }
 
     private func save() {
-        guard !sanitisedName.isEmpty, !impossibleBirthday else { return }
+        guard !sanitisedName.isEmpty, typedBirthday.exists else { return }
         draft.name = sanitisedName
-        draft.birthday = parsedBirthday
+        draft.birthday = typedBirthday.birthday
         draft.role = cleaned(draft.role)
         draft.organisation = cleaned(draft.organisation)
         draft.linkedIn = cleaned(draft.linkedIn)
@@ -451,7 +429,7 @@ struct PersonEditor: View {
 
     private var hasChanges: Bool {
         guard let original else {
-            return !draft.name.isEmpty || hasDetailsBesidesName || birthdayFieldsFilled
+            return !draft.name.isEmpty || hasDetailsBesidesName || birthdayChanged
         }
         return draft.name != original.name || draft.role != original.role
             || draft.organisation != original.organisation || draft.linkedIn != original.linkedIn

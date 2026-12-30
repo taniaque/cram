@@ -343,19 +343,10 @@ struct FamilyEditor: View {
         }
         let cleanName = name.split(whereSeparator: \.isWhitespace).joined(separator: " ")
         guard !cleanName.isEmpty else { return }
-        let dayText = day.trimmingCharacters(in: .whitespacesAndNewlines)
-        let yearText = year.trimmingCharacters(in: .whitespacesAndNewlines)
-        let yearValue = Int(yearText)
-        let yearCounts = yearValue.map { (1850...(model.today.year + 1)).contains($0) } ?? yearText.isEmpty
-        var birthday: Birthday?
-        if !dayText.isEmpty || month != 0 || !yearText.isEmpty {
-            // A day needs its month and a month its day; "25" is not a year.
-            guard let day = Int(dayText), (1...12).contains(month), yearCounts,
-                  let parsed = Birthday(day: day, month: month, year: yearValue) else {
-                impossibleDate = true
-                return
-            }
-            birthday = parsed
+        let typed = BirthdayField.read(day: day, month: month, year: year, today: model.today)
+        guard typed.exists else {
+            impossibleDate = true
+            return
         }
         // A linked contact has their own page, so no birthday or note is kept on the member.
         let linked = linkedID != nil
@@ -364,7 +355,7 @@ struct FamilyEditor: View {
         guard var record = model.library.person(entry?.owner ?? page.id) else { close(); return }
         let updated = FamilyMember(
             id: entry?.member.id ?? UUID(), relation: relation, personID: linkedID ?? deletedLink, name: cleanName,
-            birthday: linked ? nil : birthday,
+            birthday: linked ? nil : typed.birthday,
             note: linked ? "" : note.replacingOccurrences(of: "\r\n", with: "\n")
                 .trimmingCharacters(in: .whitespacesAndNewlines)
         )
@@ -392,6 +383,21 @@ struct FamilyEditor: View {
 /// The three small fields for a birthday: day, month menu and year. Empty means unknown. Used by the
 /// family editor and the person editor.
 struct BirthdayField: View {
+    /// What the fields say. `exists` is false for half a date and for a day that never comes.
+    static func read(
+        day: String, month: Int, year: String, today: CalendarDay
+    ) -> (birthday: Birthday?, exists: Bool) {
+        let day = day.trimmingCharacters(in: .whitespacesAndNewlines)
+        let year = year.trimmingCharacters(in: .whitespacesAndNewlines)
+        if day.isEmpty, month == 0, year.isEmpty { return (nil, true) }
+        let number = Int(year)
+        // "25" is not a year.
+        let yearCounts = number.map { (1850...(today.year + 1)).contains($0) } ?? year.isEmpty
+        guard yearCounts, let day = Int(day),
+              let birthday = Birthday(day: day, month: month, year: number) else { return (nil, false) }
+        return (birthday, true)
+    }
+
     @Binding var day: String
     @Binding var month: Int
     @Binding var year: String

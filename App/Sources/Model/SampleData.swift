@@ -130,7 +130,7 @@ enum SampleData {
         }
         return Person(
             id: UUID(uuidString: uuid)!, name: name, role: role, organisation: organisation,
-            groupID: group, followUp: day.adding(days: days), birthday: birthday,
+            birthday: birthday, groupID: group, followUp: day.adding(days: days),
             caresAbout: caresAbout, promised: promised, family: family, history: entries,
             created: date(daysAgo: (history.last?.daysAgo ?? 0) + 1),
             modified: date(daysAgo: history.first?.daysAgo ?? 0)
