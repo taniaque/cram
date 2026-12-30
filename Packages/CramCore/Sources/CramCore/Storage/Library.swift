@@ -140,8 +140,9 @@ public struct Library: Sendable, Equatable {
     }
 
     public mutating func gotInTouch(_ id: Person.ID, today: CalendarDay, now: Date) {
-        guard person(id) != nil else { return }
-        log("Got in touch.", for: id, today: today, followUp: today.adding(months: 1), kind: .note, now: now, kindIsChosen: false)
+        guard let person = person(id) else { return }
+        let followUp = person.isQuiet ? nil : today.adding(months: 1)
+        log("Got in touch.", for: id, today: today, followUp: followUp, kind: .note, now: now, kindIsChosen: false)
     }
 
     public mutating func log(
@@ -174,8 +175,17 @@ public struct Library: Sendable, Equatable {
     }
 
     /// After a note without a date a follow-up that is due moves on by a month, a later one stays.
+    /// A quiet person's due or missing follow-up stays empty instead.
     private static func nextFollowUp(_ person: Person, today: CalendarDay) -> CalendarDay? {
-        person.followUp.map { $0 <= today ? today.adding(months: 1) : $0 }
+        if person.isQuiet, person.followUp.map({ $0 <= today }) != false { return nil }
+        return person.followUp.map { $0 <= today ? today.adding(months: 1) : $0 }
+    }
+
+    public mutating func setQuiet(_ quiet: Bool, for id: Person.ID, now: Date) {
+        guard var person = peopleByID[id], person.deleted == nil, person.isQuiet != quiet else { return }
+        person.isQuiet = quiet
+        if quiet { person.followUp = nil }
+        put(person, now: now)
     }
 
     public mutating func setFollowUp(_ day: CalendarDay?, for id: Person.ID, now: Date) {

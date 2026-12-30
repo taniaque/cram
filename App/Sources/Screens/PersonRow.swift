@@ -117,6 +117,9 @@ struct PersonContextMenu: ViewModifier {
             Button("In a week") { model.setFollowUp(model.today.adding(days: 7), for: person.id) }
             Button("In a month") { model.setFollowUp(model.today.adding(months: 1), for: person.id) }
             Button("In 3 months") { model.setFollowUp(model.today.adding(months: 3), for: person.id) }
+            Button(person.isQuiet ? "Suggest again" : "Don’t suggest") {
+                model.setQuiet(!person.isQuiet, for: person.id)
+            }
             Divider()
             Picker("Group", selection: Binding(
                 get: { person.groupID }, set: { model.setGroup($0, for: person.id) }

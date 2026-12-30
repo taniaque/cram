@@ -229,6 +229,22 @@ final class CramUITests: XCTestCase {
         value(sidebar("Upcoming"), "3 people")
     }
 
+    func testDontSuggestKeepsDanielOutOfWorthAHelloUntilUndone() {
+        app.typeKey("3", modifierFlags: .command)
+        title("Everyone")
+        row("Daniel Mensah").click()
+        scrollTo("Set a follow-up")
+        element("Set a follow-up").click()
+        see(inPopover("Don’t suggest"))
+        inPopover("Don’t suggest").click()
+        see("Not suggested")
+        app.typeKey("1", modifierFlags: .command)
+        title("Wednesday 30 December")
+        gone(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Daniel Mensah")).firstMatch)
+        app.typeKey("z", modifierFlags: .command)
+        see(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Daniel Mensah")).firstMatch)
+    }
+
     func testAnIgnoredDateIsNotUsed() {
         row("Amina Okello").click()
         see(note)

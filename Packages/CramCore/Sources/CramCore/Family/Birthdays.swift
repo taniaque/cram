@@ -26,7 +26,7 @@ public enum Birthdays {
         let living = people.filter { $0.deleted == nil }
         let livingByID = Dictionary(living.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var entries: [BirthdayEntry] = []
-        for person in living {
+        for person in living where !person.isQuiet {
             if let birthday = person.birthday {
                 entries.append(BirthdayEntry(
                     person: person, member: nil, name: person.name, birthday: birthday))
@@ -48,13 +48,13 @@ public enum Birthdays {
         var linkedWithBirthday: Set<Person.ID> = []
         for person in living {
             for member in person.family {
-                guard let personID = member.personID, let contact = livingByID[personID],
-                      contact.birthday != nil
-                else { continue }
-                linkedWithBirthday.insert(personID)
+                guard let personID = member.personID, let contact = livingByID[personID] else { continue }
+                // A quiet contact's own or stored birthday is never suggested, on either page.
+                if contact.isQuiet { linkedWithBirthday.insert(personID) }
+                if contact.birthday != nil { linkedWithBirthday.insert(personID) }
             }
         }
-        for person in living {
+        for person in living where !person.isQuiet {
             for member in person.family {
                 guard let birthday = member.birthday else { continue }
                 if let personID = member.personID, linkedWithBirthday.contains(personID) { continue }

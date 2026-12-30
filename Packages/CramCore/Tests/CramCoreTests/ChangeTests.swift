@@ -81,6 +81,13 @@ private let british = Locale(identifier: "en_GB")
     #expect(Change.moveGroups.notice(today: today) == nil)
 }
 
+@Test func stoppingAndRestartingSuggestionsSayTheirPiece() {
+    #expect(Change.stopSuggesting.actionName == "Don’t suggest")
+    #expect(Change.stopSuggesting.notice(today: today) == "Not suggested any more.")
+    #expect(Change.suggestAgain.actionName == "Suggest again")
+    #expect(Change.suggestAgain.notice(today: today) == "Suggested again.")
+}
+
 @Test func anImportCountsOnePersonAndMany() {
     #expect(Change.importPeople.notice(today: today, imported: 1) == "Imported 1 person.")
     #expect(Change.importPeople.notice(today: today, imported: 2) == "Imported 2 people.")

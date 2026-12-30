@@ -17,7 +17,7 @@ extension PeopleFilter {
 }
 
 public enum DueSection: Int, CaseIterable, Sendable {
-    case late, today, nextTwoWeeks, later, noDate
+    case late, today, nextTwoWeeks, later, noDate, quiet
 
     public var title: String {
         switch self {
@@ -26,6 +26,7 @@ public enum DueSection: Int, CaseIterable, Sendable {
         case .nextTwoWeeks: return "Next two weeks"
         case .later: return "Later"
         case .noDate: return "No date yet"
+        case .quiet: return "Not suggested"
         }
     }
 }
@@ -93,7 +94,7 @@ public struct PeopleList: Sendable {
                 else if days >= -14 { section = .nextTwoWeeks }
                 else { section = .later }
             } else {
-                section = .noDate
+                section = entry.person.isQuiet ? .quiet : .noDate
             }
             sections[section, default: []].append(entry.person)
         }

@@ -15,7 +15,7 @@ public struct LibraryFolder: Sendable {
 
         let decoder = RecordCoding.decoder
         var unreadable: [String] = []
-        var version = 1
+        var version: Int?
         if files.fileExists(atPath: metadataURL.path) {
             if let data = try? Data(contentsOf: metadataURL) {
                 do {
@@ -27,9 +27,15 @@ public struct LibraryFolder: Sendable {
             } else {
                 unreadable.append(metadataURL.lastPathComponent)
             }
-            if version > 1 { throw LibraryError.newerVersion(version) }
+            if let version {
+                if version > Self.formatVersion { throw LibraryError.newerVersion(version) }
+                // An older library opens as it is and is stamped with the current version.
+                if version < Self.formatVersion {
+                    try write(Metadata(version: Self.formatVersion), to: metadataURL)
+                }
+            }
         } else {
-            try write(Metadata(version: 1), to: metadataURL)
+            try write(Metadata(version: Self.formatVersion), to: metadataURL)
         }
 
         try makeRecordFolders()
@@ -72,9 +78,9 @@ public struct LibraryFolder: Sendable {
             let version = try RecordCoding.decoder.decode(
                 Metadata.self, from: Data(contentsOf: metadataURL)
             ).version
-            guard version <= 1 else { throw LibraryError.newerVersion(version) }
+            guard version <= Self.formatVersion else { throw LibraryError.newerVersion(version) }
         } else {
-            try write(Metadata(version: 1), to: metadataURL)
+            try write(Metadata(version: Self.formatVersion), to: metadataURL)
         }
         try makeRecordFolders()
     }
@@ -155,6 +161,10 @@ public struct LibraryFolder: Sendable {
         }
         try files.moveItem(at: file, to: candidate)
     }
+
+    /// The stored format this Cram writes. An older library opens and is raised to it; a newer
+    /// one is refused.
+    private static let formatVersion = 2
 
     private struct Metadata: Codable {
         var version: Int

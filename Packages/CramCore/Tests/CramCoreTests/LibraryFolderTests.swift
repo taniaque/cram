@@ -17,7 +17,7 @@ private func remove(_ folder: LibraryFolder) {
     try? FileManager.default.removeItem(at: folder.url)
 }
 
-@Test func missingFolderIsCreatedWithVersionOne() throws {
+@Test func missingFolderIsCreatedWithTheCurrentVersion() throws {
     let folder = temporaryFolder()
     defer { remove(folder) }
     #expect(!FileManager.default.fileExists(atPath: folder.url.path))
@@ -28,7 +28,29 @@ private func remove(_ folder: LibraryFolder) {
     #expect(FileManager.default.fileExists(atPath: folder.url.path))
     let data = try Data(contentsOf: folder.url.appendingPathComponent("library.json"))
     let metadata = try JSONSerialization.jsonObject(with: data) as? [String: Int]
-    #expect(metadata == ["version": 1])
+    #expect(metadata == ["version": 2])
+}
+
+@Test func versionOneOpensAndIsRaisedToTheCurrentVersion() throws {
+    let folder = temporaryFolder()
+    defer { remove(folder) }
+    _ = try folder.load()
+    let id = UUID()
+    let record = """
+        {"id": "\(id.uuidString)", "name": "Daniel Mensah", "followUp": "2027-01-13",
+        "created": "2026-09-21T14:13:20.000Z", "modified": "2026-09-21T14:13:20.000Z"}
+        """
+    try Data(record.utf8).write(to: folder.url.appendingPathComponent("People/\(id.uuidString).json"))
+    try Data(#"{"version": 1}"#.utf8).write(to: folder.url.appendingPathComponent("library.json"))
+
+    let result = try folder.load()
+    #expect(result.unreadable.isEmpty)
+    #expect(result.people.first?.name == "Daniel Mensah")
+    #expect(result.people.first?.followUp == day("2027-01-13"))
+    #expect(result.people.first?.isQuiet == false)
+    let data = try Data(contentsOf: folder.url.appendingPathComponent("library.json"))
+    let metadata = try JSONSerialization.jsonObject(with: data) as? [String: Int]
+    #expect(metadata == ["version": 2])
 }
 
 @Test func everyFieldSurvivesARoundTripIncludingDeletedRecords() throws {

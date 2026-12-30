@@ -20,6 +20,8 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
     public var groupID: PersonGroup.ID?
     public var tags: [String]
     public var followUp: CalendarDay?
+    /// The owner keeps this person and their history, but Cram makes no suggestions about them.
+    public var isQuiet: Bool
     public var caresAbout: String
     public var promised: String
     /// The family members on this person's record.
@@ -39,7 +41,7 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
         emails: [String] = [], phones: [String] = [], linkedIn: String = "",
         birthday: Birthday? = nil, photo: Data? = nil,
         groupID: PersonGroup.ID? = nil, tags: [String] = [], followUp: CalendarDay? = nil,
-        caresAbout: String = "", promised: String = "", family: [FamilyMember] = [],
+        isQuiet: Bool = false, caresAbout: String = "", promised: String = "", family: [FamilyMember] = [],
         metThrough: PersonLink? = nil,
         history: [Interaction] = [],
         created: Date = Date(), modified: Date? = nil, deleted: Date? = nil
@@ -56,6 +58,7 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
         self.groupID = groupID
         self.tags = tags
         self.followUp = followUp
+        self.isQuiet = isQuiet
         self.caresAbout = caresAbout
         self.promised = promised
         self.family = family
@@ -81,6 +84,7 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
         groupID = try container.decodeIfPresent(UUID.self, forKey: .groupID)
         tags = try container.decodeIfPresent([String].self, forKey: .tags) ?? []
         followUp = try container.decodeIfPresent(CalendarDay.self, forKey: .followUp)
+        isQuiet = (try? container.decodeIfPresent(Bool.self, forKey: .quiet)) ?? false
         caresAbout = try container.decodeIfPresent(String.self, forKey: .caresAbout) ?? ""
         promised = try container.decodeIfPresent(String.self, forKey: .promised) ?? ""
         // A missing list reads as []; one damaged member is skipped, never fatal.
@@ -97,8 +101,33 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
         deleted = try container.decodeIfPresent(Date.self, forKey: .deleted)
     }
 
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(name, forKey: .name)
+        try container.encode(role, forKey: .role)
+        try container.encode(organisation, forKey: .organisation)
+        try container.encode(emails, forKey: .emails)
+        try container.encode(phones, forKey: .phones)
+        try container.encode(linkedIn, forKey: .linkedIn)
+        try container.encode(birthday, forKey: .birthday)
+        try container.encode(photo, forKey: .photo)
+        try container.encode(groupID, forKey: .groupID)
+        try container.encode(tags, forKey: .tags)
+        try container.encode(followUp, forKey: .followUp)
+        try container.encode(isQuiet, forKey: .quiet)
+        try container.encode(caresAbout, forKey: .caresAbout)
+        try container.encode(promised, forKey: .promised)
+        try container.encode(family, forKey: .family)
+        try container.encode(metThrough, forKey: .metThrough)
+        try container.encode(history, forKey: .history)
+        try container.encode(created, forKey: .created)
+        try container.encode(modified, forKey: .modified)
+        try container.encode(deleted, forKey: .deleted)
+    }
+
     private enum CodingKeys: String, CodingKey {
-        case id, name, role, organisation, emails, phones, linkedIn, birthday, photo, groupID, tags, followUp
+        case id, name, role, organisation, emails, phones, linkedIn, birthday, photo, groupID, tags, followUp, quiet
         case caresAbout, promised, family, metThrough, history, created, modified, deleted
     }
 
