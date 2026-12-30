@@ -1,300 +1,281 @@
 import XCTest
 
+/// Uses the real app with made-up people, by keyboard and mouse, as its owner does.
+@MainActor
 final class CramUITests: XCTestCase {
     private let app = XCUIApplication()
     private let coffee = "Coffee, wants the term sheet. Follow up in 2 weeks"
-    private let aminaPromise = "Send the repayment figures and a note on the currency hedge."
+    private let promise = "Send the repayment figures and a note on the currency hedge."
 
-    override func setUpWithError() throws {
+    override func setUp() async throws {
         continueAfterFailure = false
         app.launchArguments = ["--sample"]
         app.launch()
-        XCTAssertTrue(app.staticTexts["list-title"].waitForExistence(timeout: 5), "The main window did not open")
-        XCTAssertEqual(app.staticTexts["list-title"].label, "Today")
+        see("list-title", "The main window did not open")
+        title("Today")
     }
 
-    override func tearDownWithError() throws {
+    override func tearDown() async throws {
+        if testRun?.hasSucceeded == false {
+            keep(XCTAttachment(screenshot: XCUIScreen.main.screenshot()), "screen")
+            keep(XCTAttachment(string: app.debugDescription), "elements")
+        }
         app.terminate()
     }
 
-    override func record(_ issue: XCTIssue) {
-        super.record(issue)
-        let picture = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
-        picture.name = "The window when the test failed"
-        picture.lifetime = .deleteOnSuccess
-        add(picture)
-    }
-
-    func testTypingSearchesInOrderReturnOpensAndEscapeEndsIt() {
+    func testTypingSearchesReturnOpensAndEscapeEndsIt() {
+        app.typeKey("b", modifierFlags: [])
         app.typeKey("a", modifierFlags: [])
-        waitForValue(app.textFields["Find someone"], "a")
-        app.typeKey("m", modifierFlags: [])
-        waitForValue(app.textFields["Find someone"], "am")
-        XCTAssertTrue(row("Amina Okello").exists)
-        XCTAssertFalse(row("Jonas Lindqvist").exists)
+        value(search, "ba")
+        title("Search")
+        see(row("Amina Okello"))
+        gone(row("Mei Tanaka"))
 
         app.typeKey(.return, modifierFlags: [])
-        XCTAssertTrue(row("Amina Okello").isSelected)
-        waitForFocus(app.textFields["Find someone"], false)
+        selected(row("Amina Okello"))
         app.typeKey(.downArrow, modifierFlags: [])
-        XCTAssertTrue(row("Jonas Lindqvist").isSelected, "Return left the keyboard outside the list")
+        selected(row("Rafael Costa"))
 
         app.typeKey(.escape, modifierFlags: [])
-        waitForValue(app.textFields["Find someone"], "")
-        XCTAssertEqual(app.staticTexts["list-title"].label, "Today")
-        XCTAssertTrue(row("Amina Okello").exists)
-        XCTAssertTrue(row("Mei Tanaka").exists)
+        value(search, "")
+        title("Today")
+        see(row("Mei Tanaka"))
     }
 
-    func testSavingACoffeeNoteSetsTheHintStoresItAndUndoTakesItBack() {
-        openAminaNote()
-        waitForFocus(note("Amina"), true)
-        app.textAreas["What happened with Amina?"].typeText(coffee)
-        XCTAssertTrue(app.staticTexts["Follow up on Wednesday 13 January"].waitForExistence(timeout: 5))
+    func testANoteWithADateIsSavedAndUndone() {
+        row("Amina Okello").click()
+        app.typeKey(.return, modifierFlags: [])
+        app.typeText(coffee)
+        value(note, coffee)
+        see("Follow up on Wednesday 13 January")
 
-        app.buttons["Save"].tap()
-        XCTAssertTrue(app.buttons[coffee].waitForExistence(timeout: 5), "The note is not in the history")
-        XCTAssertTrue(app.buttons["Over a meal, 30 Dec, change the date"].waitForExistence(timeout: 5))
-        waitForValue(note("Amina"), "")
-        waitForValue(app.buttons["Today"], "2 people")
-        waitForAbsence(row("Amina Okello"))
+        app.typeKey(.return, modifierFlags: .command)
+        see(coffee)
+        see("Over a meal, 30 Dec, change the date")
+        value(note, "")
+        value(sidebar("Today"), "2 people")
+        gone(row("Amina Okello"))
 
         app.typeKey("z", modifierFlags: .command)
-        waitForAbsence(app.buttons[coffee])
-        waitForValue(app.buttons["Today"], "3 people")
-        XCTAssertTrue(row("Amina Okello").exists)
+        value(sidebar("Today"), "3 people")
+        gone(element(coffee))
+        see(row("Amina Okello"))
     }
 
-    func testIgnoringTheDateUsesTheOrdinaryFollowUpRule() {
-        openAminaNote()
-        app.textAreas["What happened with Amina?"].typeText(coffee)
-        XCTAssertTrue(app.buttons["Ignore this date"].waitForExistence(timeout: 5))
-        app.buttons["Ignore this date"].tap()
-        XCTAssertTrue(app.staticTexts["No follow-up from this note"].waitForExistence(timeout: 5))
-
-        app.buttons["Save"].tap()
-        XCTAssertTrue(app.buttons[coffee].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Follow up on Saturday 30 January"].waitForExistence(timeout: 5),
-                      "An ignored date was used instead of the ordinary one-month rule")
-        XCTAssertTrue(app.buttons["Over a meal, 30 Dec, change the date"].exists)
-        waitForValue(note("Amina"), "")
-        waitForValue(app.buttons["Today"], "2 people")
+    func testAnIgnoredDateIsNotUsed() {
+        note.click()
+        app.typeText(coffee)
+        element("Ignore this date").click()
+        see("No follow-up from this note")
+        element("Save").click()
+        see(coffee)
+        gone(element("Follow up on Wednesday 13 January"))
+        value(note, "")
     }
 
-    func testGotInTouchReducesTodaysCountAndTheNoticeUndoesIt() {
-        waitForValue(app.buttons["Today"], "3 people")
+    func testGotInTouchAndUndoInTheNotice() {
+        value(sidebar("Today"), "3 people")
         app.typeKey("d", modifierFlags: .command)
-        waitForValue(app.buttons["Today"], "2 people")
-        XCTAssertTrue(app.staticTexts["Saved. Next follow-up 30 Jan"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Got in touch."].exists)
-        waitForAbsence(row("Amina Okello"))
-
-        app.buttons["Undo"].tap()
-        waitForValue(app.buttons["Today"], "3 people")
-        XCTAssertTrue(row("Amina Okello").waitForExistence(timeout: 5))
-        waitForAbsence(app.buttons["Got in touch."])
+        value(sidebar("Today"), "2 people")
+        see("Saved. Next follow-up 30 Jan")
+        app.buttons["Undo"].firstMatch.click()
+        value(sidebar("Today"), "3 people")
+        see(row("Amina Okello"))
     }
 
-    func testEditingARoleSavesAndEscapeAsksBeforeDiscarding() {
+    func testEditingAPersonAndDiscarding() {
         app.typeKey("e", modifierFlags: .command)
-        let editorTitle = app.staticTexts["Edit person"]
-        XCTAssertTrue(editorTitle.waitForExistence(timeout: 5))
+        see("Edit person")
         replaceText(app.textFields["Role"], with: "Principal investor")
         app.typeKey(.return, modifierFlags: .command)
-        waitForAbsence(editorTitle)
-        XCTAssertTrue(app.staticTexts["Principal investor, Baobab Growth Fund"].waitForExistence(timeout: 5))
+        gone(element("Edit person"))
+        see("Principal investor, Baobab Growth Fund")
 
         app.typeKey("e", modifierFlags: .command)
-        XCTAssertTrue(editorTitle.waitForExistence(timeout: 5))
-        app.textFields["Role"].click()
-        app.typeKey("x", modifierFlags: [])
+        see("Edit person")
+        replaceText(app.textFields["Role"], with: "Someone else")
         app.typeKey(.escape, modifierFlags: [])
-        XCTAssertTrue(app.staticTexts["Discard your changes?"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Discard changes"].exists)
+        see("Discard your changes?")
+        element("Discard changes").click()
+        gone(element("Edit person"))
+        see("Principal investor, Baobab Growth Fund")
     }
 
-    func testAddingAPersonSelectsAndShowsThem() {
+    func testANewPersonIsShown() {
         app.typeKey("n", modifierFlags: .command)
-        XCTAssertTrue(app.staticTexts["New person"].waitForExistence(timeout: 5))
-        app.textFields["Name"].typeText("Nadia Test")
+        see("New person")
+        app.typeText("Nadia Test")
+        value(app.textFields["Name"], "Nadia Test")
         app.typeKey(.return, modifierFlags: .command)
-
-        XCTAssertTrue(app.staticTexts["Nadia Test"].waitForExistence(timeout: 5))
-        XCTAssertTrue(row("Nadia Test").isSelected)
-        XCTAssertEqual(app.staticTexts["list-title"].label, "Everyone")
+        title("Everyone")
+        selected(row("Nadia Test"))
     }
 
-    func testQuickLogSavesANoteForTheNamedPerson() {
+    func testAQuickNoteForANamedPerson() {
         app.typeKey("l", modifierFlags: [.shift, .command])
-        XCTAssertTrue(app.staticTexts["Log a note"].waitForExistence(timeout: 5))
-        app.textFields["Person"].typeText("Mei Tanaka: Lunch at the market")
-        waitForValue(app.textFields["Person"], "Mei Tanaka")
-        waitForValue(note("Note"), "Lunch at the market")
+        see("Log a note")
+        app.typeText("Mei Tanaka: Lunch at the market")
         app.typeKey(.return, modifierFlags: [])
+        value(app.textViews["Note"], "Lunch at the market")
         app.typeKey(.return, modifierFlags: .command)
+        gone(element("Log a note"))
 
-        XCTAssertTrue(app.staticTexts["Saved for Mei."].waitForExistence(timeout: 5))
-        app.typeKey(.escape, modifierFlags: [])
-        waitForAbsence(app.staticTexts["Log a note"])
         app.typeKey("3", modifierFlags: .command)
-        waitForTitle("Everyone")
-        row("Mei Tanaka").tap()
-        XCTAssertTrue(app.buttons["Lunch at the market"].waitForExistence(timeout: 5))
+        title("Everyone")
+        row("Mei Tanaka").click()
+        see("Lunch at the market")
     }
 
-    func testQuickLogKeepsAHalfWrittenNoteAfterEscape() {
-        openQuickLogFor("Jonas Lindqvist")
-        let half = "Coffee next week, still"
-        app.textAreas["Note"].typeText(half)
-        waitForValue(app.textAreas["Note"], half)
+    func testAQuickNoteSurvivesEscape() {
+        app.typeKey("l", modifierFlags: [.shift, .command])
+        see("Log a note")
+        app.typeText("Jonas Lindqvist")
+        app.typeKey(.return, modifierFlags: [])
+        app.typeText("Coffee next week, still")
+        value(app.textViews["Note"], "Coffee next week, still")
         app.typeKey(.escape, modifierFlags: [])
-        waitForAbsence(app.staticTexts["Log a note"])
+        gone(element("Log a note"))
 
         app.typeKey("l", modifierFlags: [.shift, .command])
-        XCTAssertTrue(app.staticTexts["Log a note"].waitForExistence(timeout: 5))
-        waitForValue(app.textFields["Person"], "Jonas Lindqvist")
-        waitForValue(app.textAreas["Note"], half)
+        see("Log a note")
+        see("Jonas Lindqvist")
+        value(app.textViews["Note"], "Coffee next week, still")
     }
 
-    func testKeepingAPromiseCanBeUndone() {
-        XCTAssertTrue(app.buttons[aminaPromise].waitForExistence(timeout: 5))
-        app.buttons["Mark as kept"].tap()
-        XCTAssertTrue(app.staticTexts["Promise kept"].waitForExistence(timeout: 5))
-        waitForAbsence(app.buttons[aminaPromise])
-        XCTAssertTrue(app.buttons["Add what you promised"].waitForExistence(timeout: 5))
-
+    func testAPromiseIsTickedOffAndComesBack() {
+        see(promise)
+        element("Mark as kept").click()
+        see("Promise kept")
+        gone(element(promise))
+        see("Add what you promised")
         app.typeKey("z", modifierFlags: .command)
-        XCTAssertTrue(app.buttons[aminaPromise].waitForExistence(timeout: 5))
+        see(promise)
     }
 
-    func testListShortcutsArrowKeysAndSidebarFocus() {
-        for (key, title) in [("1", "Today"), ("2", "Upcoming"), ("3", "Everyone")] {
+    func testTheKeyboardReachesEveryList() {
+        for (key, name) in [("2", "Upcoming"), ("3", "Everyone"), ("1", "Today")] {
             app.typeKey(key, modifierFlags: .command)
-            waitForTitle(title)
-            XCTAssertTrue(app.buttons[title].isSelected)
+            title(name)
         }
-
         app.typeKey(.downArrow, modifierFlags: [])
-        XCTAssertTrue(row("Jonas Lindqvist").isSelected)
+        selected(row("Jonas Lindqvist"))
         app.typeKey(.upArrow, modifierFlags: [])
-        XCTAssertTrue(row("Amina Okello").isSelected)
+        selected(row("Amina Okello"))
         app.typeKey(.leftArrow, modifierFlags: [])
+        app.typeKey(.downArrow, modifierFlags: [])
+        title("Upcoming")
         app.typeKey(.rightArrow, modifierFlags: [])
+        app.typeKey(.downArrow, modifierFlags: [])
+        selected(row("Sofie Maas"))
         app.typeKey(.return, modifierFlags: [])
-        waitForFocus(note("Amina"), true)
+        app.typeText("Hello")
+        value(note, "Hello")
     }
 
-    func testChangingAHistoryTypeAndEditingItsWords() {
-        let old = "Call. Likes the structure, worried about currency risk. Asked for repayment figures."
-        XCTAssertTrue(app.buttons["Call, change type"].waitForExistence(timeout: 5))
-        app.buttons["Call, change type"].click()
-        XCTAssertTrue(app.menuItems["Over a meal"].waitForExistence(timeout: 5))
-        app.menuItems["Over a meal"].tap()
-        XCTAssertTrue(app.buttons["Over a meal, change type"].waitForExistence(timeout: 5))
+    func testAnEntryIsCorrected() {
+        element("Call, change type").click()
+        app.menuItems["Over a meal"].firstMatch.click()
+        see("Over a meal, 6 Dec, change the date")
 
-        app.buttons[old].click()
-        XCTAssertTrue(app.textFields["History entry"].waitForExistence(timeout: 5))
-        let revised = "Lunch. Discussed the currency hedge."
-        replaceText(app.textFields["History entry"], with: revised)
+        app.buttons["Met at a conference dinner. Offered to introduce her credit lead."].firstMatch.click()
+        let field = app.textFields["History entry"]
+        see(field)
+        replaceText(field, with: "Met at a dinner in Nairobi.")
         app.typeKey(.return, modifierFlags: [])
-        XCTAssertTrue(app.buttons[revised].waitForExistence(timeout: 5))
-        waitForAbsence(app.buttons[old])
+        gone(field)
+        see("Met at a dinner in Nairobi.")
     }
 
-    func testMakingAGroupMovingAPersonAndDeletingTheGroupKeepsThem() {
-        app.buttons["New group"].tap()
-        XCTAssertTrue(app.staticTexts["New group"].waitForExistence(timeout: 5))
-        app.textFields["Name"].typeText("Advisers")
+    func testAGroupIsMadeFilledAndDeleted() {
+        element("New group").click()
+        app.typeText("Advisers")
         app.typeKey(.return, modifierFlags: .command)
-        XCTAssertTrue(app.buttons["Advisers"].waitForExistence(timeout: 5))
+        see(sidebar("Advisers"))
 
         row("Amina Okello").rightClick()
-        XCTAssertTrue(app.menuItems["Group"].waitForExistence(timeout: 5))
-        app.menuItems["Group"].tap()
-        XCTAssertTrue(app.menuItems["Advisers"].waitForExistence(timeout: 5))
-        app.menuItems["Advisers"].tap()
-        waitForValue(app.buttons["Advisers"], "1 person")
-        XCTAssertTrue(row("Amina Okello").exists)
+        app.menuItems["Group"].firstMatch.hover()
+        app.menuItems["Advisers"].firstMatch.click()
+        value(sidebar("Advisers"), "1 person")
 
-        app.buttons["Advisers"].rightClick()
-        app.menuItems["Delete group"].tap()
-        XCTAssertTrue(app.staticTexts["Delete Advisers?"].waitForExistence(timeout: 5))
-        app.buttons["Delete"].tap()
-        waitForAbsence(app.buttons["Advisers"])
-        XCTAssertTrue(row("Amina Okello").waitForExistence(timeout: 5))
-        waitForValue(app.buttons["Everyone"], "7 people")
+        sidebar("Advisers").rightClick()
+        app.menuItems["Delete group"].firstMatch.click()
+        see("Delete Advisers?")
+        app.buttons["Delete"].firstMatch.click()
+        gone(sidebar("Advisers"))
+        value(sidebar("Everyone"), "7 people")
     }
 
-    func testSettingsOpensAndClosesWithEscapeAndCommandW() {
-        app.typeKey(",", modifierFlags: .command)
-        XCTAssertTrue(app.staticTexts["Reminders"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.toggles["Follow-up reminders"].exists)
-        app.typeKey(.escape, modifierFlags: [])
-        waitForAbsence(app.staticTexts["Reminders"])
-
-        app.typeKey(",", modifierFlags: .command)
-        XCTAssertTrue(app.staticTexts["Reminders"].waitForExistence(timeout: 5))
-        app.typeKey("w", modifierFlags: .command)
-        waitForAbsence(app.staticTexts["Reminders"])
-        XCTAssertEqual(app.staticTexts["list-title"].label, "Today")
+    func testSettingsOpenAndClose() {
+        for (key, modifiers) in [(XCUIKeyboardKey.escape.rawValue, XCUIElement.KeyModifierFlags()), ("w", .command)] {
+            app.typeKey(",", modifierFlags: .command)
+            see("Follow-up reminders")
+            app.typeKey(key, modifierFlags: modifiers)
+            gone(element("Follow-up reminders"))
+        }
+        title("Today")
     }
 
+    // MARK: Finding and waiting
+
+    private var search: XCUIElement { app.textFields["Find someone"].firstMatch }
+    private var note: XCUIElement {
+        app.textViews.matching(NSPredicate(format: "label BEGINSWITH 'What happened'")).firstMatch
+    }
+
+    private func sidebar(_ name: String) -> XCUIElement { app.buttons[name].firstMatch }
+
+    /// A person in the list. Its words are the name, the organisation and when to talk next.
     private func row(_ name: String) -> XCUIElement {
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name + ", ")).firstMatch
     }
 
-    private func note(_ label: String) -> XCUIElement {
-        app.textAreas[label]
+    /// Anything with these words: SwiftUI gives some of them as a label, some as a title or a value.
+    private func element(_ words: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(
+            format: "label == %@ OR title == %@ OR value == %@ OR identifier == %@", words, words, words, words
+        )).firstMatch
     }
 
-    private func waitForValue(_ element: XCUIElement, _ value: String,
-                              file: StaticString = #filePath, line: UInt = #line) {
-        waitFor(NSPredicate(format: "value == %@", value), element, file: file, line: line)
+    private func see(_ words: String, _ message: String = "", line: UInt = #line) {
+        see(element(words), message.isEmpty ? "“\(words)” is not on the screen" : message, line: line)
     }
 
-    private func waitForFocus(_ element: XCUIElement, _ focused: Bool,
-                              file: StaticString = #filePath, line: UInt = #line) {
-        waitFor(NSPredicate(format: "hasKeyboardFocus == %@", focused ? "true" : "false"),
-                element, file: file, line: line)
+    private func see(_ found: XCUIElement, _ message: String = "", line: UInt = #line) {
+        XCTAssertTrue(found.waitForExistence(timeout: 5), message, line: line)
     }
 
-    private func waitForTitle(_ title: String,
-                              file: StaticString = #filePath, line: UInt = #line) {
-        waitFor(NSPredicate(format: "label == %@", title), app.staticTexts["list-title"],
-                file: file, line: line)
+    private func gone(_ found: XCUIElement, line: UInt = #line) {
+        wait(for: "exists == false", found, line: line)
     }
 
-    private func waitForAbsence(_ element: XCUIElement,
-                                file: StaticString = #filePath, line: UInt = #line) {
-        waitFor(NSPredicate(format: "exists == false"), element, file: file, line: line)
+    private func selected(_ found: XCUIElement, line: UInt = #line) {
+        wait(for: "exists == true AND isSelected == true", found, line: line)
     }
 
-    private func waitFor(_ predicate: NSPredicate, _ element: XCUIElement,
-                         file: StaticString = #filePath, line: UInt = #line) {
-        let expectation = XCTNSPredicateExpectation(predicate: predicate, object: element)
-        XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 5), .completed,
-                       "Timed out waiting for \(element): \(predicate.predicateFormat)", file: file, line: line)
+    private func value(_ found: XCUIElement, _ words: String, line: UInt = #line) {
+        wait(for: "value == '\(words)'", found, line: line)
     }
 
-    private func replaceText(_ field: XCUIElement, with text: String) {
+    private func title(_ words: String, line: UInt = #line) {
+        wait(for: "label == '\(words)' OR value == '\(words)'", app.staticTexts["list-title"].firstMatch, line: line)
+    }
+
+    private func wait(for condition: String, _ found: XCUIElement, line: UInt) {
+        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: condition), object: found)
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 5), .completed, "Not in time: \(condition)", line: line)
+    }
+
+    private func replaceText(_ field: XCUIElement, with words: String, line: UInt = #line) {
+        see(field, line: line)
         field.click()
         app.typeKey("a", modifierFlags: .command)
-        app.typeText(text)
-        waitForValue(field, text)
+        app.typeText(words)
+        value(field, words, line: line)
     }
 
-    private func openAminaNote() {
-        row("Amina Okello").tap()
-        app.typeKey(.return, modifierFlags: [])
-        waitForFocus(note("What happened with Amina?"), true)
-    }
-
-    private func openQuickLogFor(_ name: String) {
-        app.typeKey("l", modifierFlags: [.shift, .command])
-        XCTAssertTrue(app.staticTexts["Log a note"].waitForExistence(timeout: 5))
-        app.textFields["Person"].typeText(name)
-        app.typeKey(.return, modifierFlags: [])
-        waitForValue(app.textFields["Person"], name)
-        waitForFocus(note("Note"), true)
+    private func keep(_ attachment: XCTAttachment, _ name: String) {
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
     }
 }

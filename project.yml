@@ -44,18 +44,16 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.taniaque.cram.ui-tests
         GENERATE_INFOPLIST_FILE: YES
         TEST_TARGET_NAME: Cram
-        CODE_SIGN_STYLE: Manual
-        CODE_SIGN_IDENTITY: "-"
+        # XCTestCase does not belong to the main actor; the test class itself does.
+        SWIFT_VERSION: "5.0"
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
 schemes:
+  Cram:
+    build:
+      targets: {Cram: all}
   CramUITests:
     build:
-      targets:
-        Cram:
-          buildFor: [testing]
-        CramUITests:
-          buildFor: [testing]
-    run:
-      targets:
-        CramUITests: {}
-      environment:
-        TEST_TARGET_NAME: Cram
+      targets: {Cram: all, CramUITests: [test]}
+    test:
+      config: Debug
+      targets: [CramUITests]

@@ -60,10 +60,10 @@ jobs:
         with:
           name: screenshots-${{ matrix.runner }}
           path: out/screenshots
-      - run: bash scripts/test-mac.sh
+      - run: scripts/test-mac.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
-          name: ui-test-failures-${{ matrix.runner }}
-          path: out/screenshots/failures
+          name: failures-${{ matrix.runner }}
+          path: out/failures
           if-no-files-found: ignore
