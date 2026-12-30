@@ -14,7 +14,7 @@ public struct Backup: Equatable, Sendable {
 
     /// JSON with sorted keys, dates in ISO 8601 exact to the millisecond.
     public func data() throws -> Data {
-        return try RecordCoding.encoder.encode(Contents(created: created, people: people, groups: groups))
+        return try RecordCoding.compactEncoder.encode(Contents(created: created, people: people, groups: groups))
     }
 
     public init(data: Data) throws {
@@ -92,7 +92,7 @@ public struct Backup: Equatable, Sendable {
     private struct Contents: Codable {
         static let format = "cram-backup"
         var format = Self.format
-        var version = 2
+        var version = Backup.formatVersion
         var created: Date
         var people: [Person]
         var groups: [PersonGroup]
@@ -109,7 +109,7 @@ public struct Backup: Equatable, Sendable {
             let container = try decoder.container(keyedBy: CodingKeys.self)
             guard (try? container.decode(String.self, forKey: .format)) == Self.format else { throw BackupError.notABackup }
             let version = try container.decode(Int.self, forKey: .version)
-            guard version <= 2 else { throw BackupError.newerVersion(version) }
+            guard version <= Backup.formatVersion else { throw BackupError.newerVersion(version) }
             self.version = version
             created = try container.decode(Date.self, forKey: .created)
             people = try container.decode([Person].self, forKey: .people)
