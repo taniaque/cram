@@ -8,7 +8,12 @@ struct PeopleColumnView: View {
     @FocusState.Binding var focus: WindowFocus?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var searching: Bool { !model.search.isEmpty }
+    /// Under Reduce Motion rows fade in and out instead of sliding to their new place.
+    private var rowTransition: AnyTransition {
+        reduceMotion ? .opacity.animation(.easeOut(duration: 0.15)) : .identity
+    }
+
+    private var searching: Bool { !model.search.trimmingCharacters(in: .whitespaces).isEmpty }
     private var sections: [PeopleSection] { model.list.sections(model.filter, search: model.search) }
     private var rows: [ListRow] {
         sections.flatMap { section in
@@ -45,6 +50,7 @@ struct PeopleColumnView: View {
                             case .heading(let section):
                                 SectionHeading(title: section.title, late: section == .late)
                                     .padding(.top, 16)
+                                    .transition(rowTransition)
                             case .person(let person):
                                 PersonRowView(person: person, late: person.followUp.map { $0 < model.today } == true, focus: $focus)
                                     .accessibilityElement(children: .ignore)
@@ -61,12 +67,12 @@ struct PeopleColumnView: View {
                                         Button("In a month") { model.setFollowUp(model.today.adding(months: 1), for: person.id) }
                                         Button("In 3 months") { model.setFollowUp(model.today.adding(months: 3), for: person.id) }
                                     }
+                                    .transition(rowTransition)
                             }
                         }
                     }
                     .padding(.horizontal, 10).padding(.bottom, 24)
-                    .animation(reduceMotion ? .easeOut(duration: 0.15)
-                               : .spring(response: 0.35, dampingFraction: 0.85),
+                    .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.85),
                                value: rows.map(\.id))
                     if rows.isEmpty { emptyContent }
                 }
@@ -96,6 +102,12 @@ struct PeopleColumnView: View {
         .background(Palette.background)
         .overlay(alignment: .trailing) { Rectangle().fill(Palette.line).frame(width: 1) }
         .focusSection()
+        .onKeyPress(.escape) {
+            guard !model.search.isEmpty else { return .ignored }
+            model.search = ""
+            focus = .list
+            return .handled
+        }
     }
 
     private var emptyContent: some View {
