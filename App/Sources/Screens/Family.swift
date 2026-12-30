@@ -1,3 +1,4 @@
+import Accessibility
 import CramCore
 import SwiftUI
 
@@ -455,6 +456,9 @@ struct BirthdayHint: View {
     var body: some View {
         if !BirthdayField.read(day: day, month: month, year: year, today: model.today).exists {
             Text(words).font(.small).foregroundStyle(words == Self.never ? Palette.late : Palette.secondary)
+                .onChange(of: words, initial: true) { _, words in
+                    if words == Self.never { AccessibilityNotification.Announcement(words).post() }
+                }
         }
     }
 

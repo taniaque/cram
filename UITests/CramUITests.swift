@@ -627,6 +627,31 @@ final class CramUITests: XCTestCase {
         see(linked("Mei Tanaka"))
     }
 
+    func testEscapeLeavesTheImport() {
+        app.menuBarItems["File"].firstMatch.click()
+        app.menuItems["Import…"].firstMatch.click()
+        see("Bring in the people you already know")
+        app.typeKey(.escape, modifierFlags: [])
+        gone(element("Bring in the people you already know"))
+    }
+
+    func testTabLeavesALongText() {
+        app.typeKey("n", modifierFlags: .command)
+        see("New person")
+        let cares = app.textViews["Cares about"], promised = app.textViews["You promised"]
+        see(cares)
+        app.sheets.firstMatch.scrollViews.firstMatch.scroll(byDeltaX: 0, deltaY: -500)
+        cares.click()
+        app.typeText("Open archives")
+        app.typeKey(.tab, modifierFlags: [])
+        app.typeText("Old maps")
+        value(promised, "Old maps")
+        value(cares, "Open archives")
+        app.typeKey(.tab, modifierFlags: .shift)
+        app.typeText("!")
+        value(cares, "Open archives!")
+    }
+
     func testSettingsOpenAndClose() {
         for (key, modifiers) in [(XCUIKeyboardKey.escape.rawValue, XCUIElement.KeyModifierFlags()), ("w", .command)] {
             app.typeKey(",", modifierFlags: .command)

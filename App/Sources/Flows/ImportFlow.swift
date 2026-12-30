@@ -105,7 +105,13 @@ struct ImportFlow: View {
         }
         .frame(width: 640, height: 560)
         .background(Palette.background)
-        .onExitCommand { requestLeave() }
+        // Escape reaches a shortcut wherever the keyboard is, and onExitCommand only a focused view.
+        .background {
+            Button("Cancel") {
+                if searchFocused, !search.isEmpty { search = "" } else { requestLeave() }
+            }
+            .keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true)
+        }
         .onChange(of: decisions, initial: true) { old, _ in
             refreshSummary()
             refreshDetails(since: old)
@@ -233,13 +239,6 @@ struct ImportFlow: View {
                     .background(Palette.field, in: RoundedRectangle(cornerRadius: Metrics.fieldRadius))
                     .overlay(RoundedRectangle(cornerRadius: Metrics.fieldRadius)
                         .strokeBorder(searchFocused ? Palette.action : Palette.line))
-                    .onKeyPress(.escape) {
-                        if !search.isEmpty {
-                            search = ""
-                            return .handled
-                        }
-                        return .ignored
-                    }
                 HStack(spacing: 8) {
                     Text("Group for new people").font(.small).foregroundStyle(Palette.secondary)
                     Menu {
@@ -632,6 +631,19 @@ private struct ImportReview: View {
             .foregroundStyle(Palette.secondary)
     }
 
+    private func answer(
+        _ title: String, chosen: Bool, label: String, action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                if chosen { Image(systemName: "checkmark").font(.system(size: 11, weight: .semibold)) }
+                Text(title)
+            }
+        }
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(chosen ? .isSelected : [])
+    }
+
     private func perhapsRow(_ item: ImportPlan.Item, peopleByID: [Person.ID: Person]) -> some View {
         let id: Person.ID?
         if case .perhaps(let value) = item.outcome { id = value } else { id = nil }
@@ -644,8 +656,14 @@ private struct ImportReview: View {
                 Text("Same person?").font(.bodyStrong)
                 Spacer()
                 if let id {
-                    Button("Yes, combine") { decisions[item.id] = .merge(id) }
-                    Button("No, add as new") { decisions[item.id] = .add }
+                    let name = peopleByID[id]?.name ?? item.candidate.name
+                    answer("Yes, combine", chosen: decisions[item.id] == .merge(id), label: "Yes, combine with \(name)") {
+                        decisions[item.id] = .merge(id)
+                    }
+                    answer("No, add as new", chosen: decisions[item.id] == .add,
+                           label: "No, add \(item.candidate.name) as new") {
+                        decisions[item.id] = .add
+                    }
                 }
             }
             .font(.small)
@@ -800,7 +818,20 @@ private struct ImportReview: View {
                 .buttonStyle(.plain)
                 .font(.small)
                 .foregroundStyle(usesFile ? Palette.doneText : Palette.action)
+                .accessibilityLabel("\(usesFile ? "Uses" : "Use") the file’s \(differenceWords(differences)) for \(person.name)")
         }
+    }
+
+    private func differenceWords(_ differences: [ImportPlan.Difference]) -> String {
+        let words = differences.map {
+            switch $0 {
+            case .role: "role"
+            case .organisation: "organisation"
+            case .linkedIn: "LinkedIn profile"
+            case .birthday: "birthday"
+            }
+        }
+        return words.formatted(.list(type: .and).locale(DueText.english))
     }
 
     private func candidateName(_ candidate: ImportCandidate) -> some View {

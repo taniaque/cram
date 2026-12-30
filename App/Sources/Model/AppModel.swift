@@ -1,3 +1,4 @@
+import Accessibility
 import AppKit
 import CramCore
 import Foundation
@@ -443,6 +444,8 @@ final class AppModel {
 
     private func apply(_ target: Library, action: Change) {
         notice = nil
+        let verb = undoManager?.isUndoing == true ? "Undone" : "Redone"
+        AccessibilityNotification.Announcement("\(verb): \(action.actionName)").post()
         let before = library
         var updated = before
         updated.change(to: target, now: Date())

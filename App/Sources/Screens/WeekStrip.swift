@@ -10,6 +10,7 @@ struct WeekStrip: View {
     @State private var dropTarget: CalendarDay?
     @State private var hoveredDay: CalendarDay?
     @State private var hoveredPerson: Person.ID?
+    @State private var showingMore: CalendarDay?
 
     private var motion: Animation? { reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.7) }
 
@@ -25,8 +26,7 @@ struct WeekStrip: View {
     private func column(_ day: DayPlan.Day) -> some View {
         let isToday = day.day == model.today
         let hovered = hoveredDay == day.day
-        // A seventh of the width holds three circles, or two with both a count and a present.
-        let shown = day.people.count > 3 && !day.birthdays.isEmpty ? 2 : 3
+        let shown = visibleCount(for: day)
         return VStack(alignment: .leading, spacing: 2) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(day.weekday).font(.small)
@@ -37,19 +37,25 @@ struct WeekStrip: View {
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(label(for: day))
-            .accessibilityActions {
-                // The first ones have a circle of their own.
-                ForEach(day.people.dropFirst(shown)) { person in
-                    Button("Open \(person.name)") { openPage(person.id) }
-                }
-            }
             HStack(spacing: 5) {
                 HStack(spacing: hovered ? -3 : -10) {
                     ForEach(day.people.prefix(shown)) { circle($0) }
                 }
                 if day.people.count > shown {
-                    Text("+\(day.people.count - shown)").font(.small).foregroundStyle(Palette.secondary).fixedSize()
-                        .accessibilityHidden(true)
+                    Button {
+                        showingMore = day.day
+                    } label: {
+                        Text("+\(day.people.count - shown)")
+                            .font(.small).foregroundStyle(Palette.secondary).fixedSize()
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("\(day.people.count - shown) more on \(DueText.dateWithWeekday(day.day, today: model.today))")
+                    .popover(isPresented: Binding(
+                        get: { showingMore == day.day },
+                        set: { if !$0 { showingMore = nil } }
+                    ), arrowEdge: .bottom) {
+                        others(Array(day.people.dropFirst(shown)))
+                    }
                 }
                 if !day.birthdays.isEmpty {
                     Image(systemName: "gift").font(.system(size: 13, weight: .medium)).foregroundStyle(Palette.rose)
@@ -71,7 +77,7 @@ struct WeekStrip: View {
             if inside { hoveredDay = day.day } else if hoveredDay == day.day { hoveredDay = nil }
         }
         .onDrop(of: [CramDrag.person], delegate: DayDrop(model: model, day: day.day, target: $dropTarget))
-        .help(label(for: day))
+        .help(tooltip(for: day))
     }
 
     private func circle(_ person: Person) -> some View {
@@ -89,12 +95,47 @@ struct WeekStrip: View {
         .onDrag { CramDrag.start(person.id, as: CramDrag.person) }
     }
 
-    /// "Saturday 2 January, Priti Sharma, 1 birthday".
+    private func others(_ people: [Person]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(people) { person in
+                Button {
+                    showingMore = nil
+                    openPage(person.id)
+                } label: {
+                    HStack(spacing: 8) {
+                        PersonCircle(person: person, size: 26)
+                        Text(person.name).font(.bodyText).foregroundStyle(Palette.ink)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(16)
+        .popoverSurface()
+    }
+
+    /// A seventh of the width holds three circles, or two with both a count and a present.
+    private func visibleCount(for day: DayPlan.Day) -> Int {
+        day.people.count > 3 && !day.birthdays.isEmpty ? 2 : 3
+    }
+
+    /// The circles speak their own names; the day speaks only what has no circle.
     private func label(for day: DayPlan.Day) -> String {
-        let birthdays = day.birthdays.count
-        return ([DueText.dateWithWeekday(day.day, today: model.today)] + day.people.map(\.name)
-            + (birthdays == 0 ? [] : ["\(birthdays) \(birthdays == 1 ? "birthday" : "birthdays")"]))
+        ([DueText.dateWithWeekday(day.day, today: model.today)] + birthdayWords(for: day)
+            + day.people.dropFirst(visibleCount(for: day)).map(\.name))
             .joined(separator: ", ")
+    }
+
+    /// The tooltip keeps every name, including the circles.
+    private func tooltip(for day: DayPlan.Day) -> String {
+        ([DueText.dateWithWeekday(day.day, today: model.today)] + day.people.map(\.name) + birthdayWords(for: day))
+            .joined(separator: ", ")
+    }
+
+    private func birthdayWords(for day: DayPlan.Day) -> [String] {
+        let birthdays = day.birthdays.count
+        return birthdays == 0 ? [] : ["\(birthdays) \(birthdays == 1 ? "birthday" : "birthdays")"]
     }
 }
 
