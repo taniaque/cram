@@ -170,8 +170,12 @@ final class CramUITests: XCTestCase {
         see(brief)
         let before = brief.frame.minY
         app.typeKey(.pageDown, modifierFlags: [])
-        let moved = NSPredicate { _, _ in brief.frame.minY < before }
-        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: moved, object: nil)], timeout: 5), .completed)
+        var now = before
+        for _ in 0..<20 where now >= before {
+            usleep(200_000)
+            now = brief.frame.minY
+        }
+        XCTAssertLessThan(now, before)
     }
 
     func testAHelloCardSetsAFollowUpAndLeavesWorthAHello() {
