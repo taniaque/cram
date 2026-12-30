@@ -211,6 +211,74 @@ final class CramUITests: XCTestCase {
         value(sidebar("Everyone"), "7 people")
     }
 
+    func testAFamilyMemberIsAddedFoundAndRemoved() {
+        let familyNote = "Loves painting"
+        row("Amina Okello").click()
+        scrollToFamily()
+        element("Add family").click()
+        see(familyElement("Name"))
+        let name = familyField("Name")
+        name.click()
+        app.typeText("Nia")
+        app.typeKey(.return, modifierFlags: [])
+        gone(familyField("Name"))
+        let added = familyLine("Nia, child")
+        see(added)
+
+        added.click()
+        see(familyElement("Name"))
+        let note = familyField("Note")
+        note.click()
+        app.typeText(familyNote)
+        familyElement("Save").click()
+        gone(familyField("Name"))
+        see(row("Nia"))
+        XCTAssertTrue(row("Nia").label.contains(familyNote), "The note belongs to Nia's family line")
+
+        search.click()
+        app.typeText("Nia")
+        value(search, "Nia")
+        title("Search")
+        let notesHeading = element("In your notes")
+        see(notesHeading)
+        let amina = row("Amina Okello")
+        see(amina)
+        XCTAssertGreaterThan(amina.frame.minY, notesHeading.frame.maxY, "Amina is listed under her notes")
+
+        amina.click()
+        scrollToFamily()
+        row("Nia").click()
+        see(familyElement("Name"))
+        familyElement("Remove").click()
+        gone(row("Nia"))
+
+        app.typeKey("z", modifierFlags: .command)
+        see(row("Nia"))
+        XCTAssertTrue(row("Nia").label.contains(familyNote), "Undo brings back Nia's note too")
+    }
+
+    func testAContactAsFamilyOpensTheirPage() {
+        row("Amina Okello").click()
+        scrollToFamily()
+        element("Add family").click()
+        see(familyElement("Name"))
+        let name = familyField("Name")
+        name.click()
+        app.typeText("Jon")
+        app.typeKey(.downArrow, modifierFlags: [])
+        app.typeKey(.return, modifierFlags: [])
+        value(name, "Jonas Lindqvist")
+        gone(familyField("Note"))
+        app.typeKey(.return, modifierFlags: [])
+        gone(familyField("Name"))
+
+        familyLine("Jonas Lindqvist, child").click()
+        selected(row("Jonas Lindqvist"))
+        see("What happened with Jonas?")
+        scrollToFamily()
+        see(familyLine("Amina Okello, parent"))
+    }
+
     func testSettingsOpenAndClose() {
         for (key, modifiers) in [(XCUIKeyboardKey.escape.rawValue, XCUIElement.KeyModifierFlags()), ("w", .command)] {
             app.typeKey(",", modifierFlags: .command)
@@ -238,6 +306,34 @@ final class CramUITests: XCTestCase {
     /// The history is drawn once it comes near the screen, and the screen of the build Mac is small.
     private func scrollToHistory() {
         app.windows["main"].scrollViews.element(boundBy: 2).scroll(byDeltaX: 0, deltaY: -900)
+    }
+
+    private func scrollToFamily() {
+        let add = element("Add family")
+        see(add)
+        if !add.isHittable {
+            app.windows["main"].scrollViews.element(boundBy: 2).scroll(byDeltaX: 0, deltaY: -400)
+        }
+    }
+
+    /// A family line is a button whose combined label holds its name, relation and note.
+    private func familyLine(_ label: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label == %@", label)).firstMatch
+    }
+
+    /// A family popover can be its own window or a child of the main window.
+    private func familyElement(_ words: String) -> XCUIElement {
+        let predicate = NSPredicate(
+            format: "label == %@ OR title == %@ OR value == %@ OR identifier == %@", words, words, words, words
+        )
+        let inPopover = app.popovers.descendants(matching: .any).matching(predicate).firstMatch
+        return inPopover.waitForExistence(timeout: 5) ? inPopover : element(words)
+    }
+
+    private func familyField(_ label: String) -> XCUIElement {
+        let popover = app.popovers.firstMatch
+        let fields = popover.exists ? popover.textFields : app.textFields
+        return fields[label].firstMatch
     }
 
     /// Anything with these words in a window: the menus hold some of them too.
