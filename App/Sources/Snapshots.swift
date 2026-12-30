@@ -81,7 +81,8 @@ private enum SnapshotContent {
         var library = SampleData.library
         guard var amina = library.people.first(where: { $0.name == "Amina Okello" }) else { return library }
         amina.photo = amina.photo.flatMap { NSImage(data: $0)?.tiffRepresentation }.flatMap(PhotoData.square)
-        library.put(amina, now: amina.modified)
+        // A second later, so that a circle drawn before keeps no older picture.
+        library.put(amina, now: amina.modified.addingTimeInterval(1))
         return library
     }()
 
