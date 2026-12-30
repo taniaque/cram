@@ -378,8 +378,6 @@ final class AppModel {
             notice = Notice(text: text, showsInWindow: showsInWindow)
         }
     }
-        }
-    }
 
     @discardableResult
     private func change(_ action: Change, _ mutation: (inout Library) -> Void) -> Bool {

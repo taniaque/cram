@@ -11,7 +11,6 @@ struct FollowUpLine: View {
     private var late: Bool { person.followUp.map { $0 < model.today } == true }
 
     var body: some View {
-    var body: some View {
         Group {
             if showsDay {
                 ViewThatFits(in: .horizontal) {

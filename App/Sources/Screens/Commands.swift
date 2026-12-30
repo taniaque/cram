@@ -250,5 +250,4 @@ struct ScreenCommands: Commands {
     private var lateCount: Int {
         model.day.waiting.filter { $0.late != nil }.count
     }
-    }
 }

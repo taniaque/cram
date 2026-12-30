@@ -303,3 +303,47 @@ private func person(
     let jonasLine = try #require(lines.first { $0.hasPrefix("Jonas Lindqvist,") })
     #expect(jonasLine.components(separatedBy: ",")[10] == "")
 }
+
+@Test func spreadOutAndADragMoveOnlyTheFollowUpAndLeaveTheRhythm() {
+    let id = UUID()
+    let threeMonths = Rhythm(count: 3, unit: .months)
+    var library = Library(people: [person(id, followUp: day("2027-01-01"), rhythm: threeMonths)])
+    _ = library.takeChanges()
+    // The spread of late people, as "Spread out" does it.
+    library.setFollowUps([id: day("2027-01-20")], now: later)
+    #expect(library.person(id)?.followUp == day("2027-01-20"))
+    #expect(library.person(id)?.rhythm == threeMonths)
+    // A drag onto a day in the week, as the week strip does it.
+    library.setFollowUp(day("2027-01-25"), for: id, now: later)
+    #expect(library.person(id)?.followUp == day("2027-01-25"))
+    #expect(library.person(id)?.rhythm == threeMonths)
+}
+
+@Test func aBirthdayDoesNotChangeTheRhythm() throws {
+    let id = UUID()
+    let threeMonths = Rhythm(count: 3, unit: .months)
+    var library = Library(people: [
+        Person(
+            id: id, name: "Amina Okello", birthday: Birthday(day: 3, month: 11, year: 2025),
+            followUp: day("2027-04-30"), rhythm: threeMonths, created: created, modified: created
+        ),
+    ])
+    _ = library.takeChanges()
+    // The birthday arrives on the Today screen; nothing about the person changes but the day.
+    _ = DayPlan(people: library.people, today: day("2026-11-03"))
+    #expect(library.person(id)?.rhythm == threeMonths)
+    #expect(library.person(id)?.followUp == day("2027-04-30"))
+    // A family member without a page of their own is not a person and has no rhythm.
+    let withFamily = Person(
+        id: UUID(), name: "Jonas Lindqvist", rhythm: threeMonths,
+        family: [FamilyMember(relation: .child, name: "Leo")], created: created, modified: created
+    )
+    #expect(FamilyIndex(people: [withFamily]).entries(for: withFamily.id).first?.person == nil)
+    #expect(withFamily.rhythm == threeMonths)
+}
+
+@Test func theNoticeAfterGotInTouchNamesTheDayTheRhythmPlanned() {
+    let followUp = day("2027-04-30")
+    #expect(Change.gotInTouch.notice(today: day("2027-01-31"), followUp: followUp)
+        == "Saved. Next follow-up 30 Apr")
+}
