@@ -135,13 +135,7 @@ struct PeopleColumnView: View {
         }
         .task(id: searchesAsked) {
             guard searchesAsked > 0 else { return }
-            focus = .search
-            // On the way from Today the field is just coming up and may not take the first wish.
-            for _ in 0..<50 {
-                try? await Task.sleep(for: .milliseconds(20))
-                if Task.isCancelled || (focus == .search && SearchTyping.editor != nil) { return }
-                focus = .search
-            }
+            await SearchHandover.finish { focus = .search }
         }
         .onKeyPress(.escape) {
             guard !model.search.isEmpty else { return .ignored }
@@ -371,38 +365,57 @@ private struct TypeToSearch: ViewModifier {
               press.modifiers.isDisjoint(with: [.command, .control, .option] as EventModifiers)
         else { return .ignored }
         model.search += press.characters
+        SearchHandover.begin(typingInto: model)
         window.focusRequest = .search
-        Task { await SearchTyping.handOver(to: model) }
         return .handled
     }
 }
 
-/// From the first letter typed in a list until the search field has the keyboard.
-private enum SearchTyping {
-    static var editor: NSTextView? {
-        guard let editor = NSApp.keyWindow?.firstResponder as? NSTextView, editor.isFieldEditor else { return nil }
-        return editor
-    }
+/// While the search field is on its way to the keyboard: a moment, on Today a little longer because
+/// the whole list comes up first. It lasts a second at most and ends with a click or a shortcut.
+private enum SearchHandover {
+    private static var monitor: Any?
+    private static var model: AppModel?
 
-    /// The field takes a moment to come up, on Today a little longer, and then selects all its text,
-    /// so that the next letter would replace the first. Until the cursor stands behind the text, the
-    /// letters go straight into the search and none is lost.
-    static func handOver(to model: AppModel) async {
-        let monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            guard event.modifierFlags.isDisjoint(with: [.command, .control, .option]),
-                  let typed = event.characters, !typed.isEmpty, typed.unicodeScalars.allSatisfy(isWritten)
+    /// The field selects all its text when it gets the keyboard, so the next letter would replace the
+    /// first. Until the cursor stands behind the text, letters go straight into the search.
+    static func begin(typingInto search: AppModel? = nil) {
+        guard monitor == nil else { return }
+        model = search
+        let ends = Date(timeIntervalSinceNow: 1)
+        monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown]) { event in
+            guard event.type == .keyDown, Date() < ends,
+                  event.modifierFlags.isDisjoint(with: [.command, .control, .option])
+            else { end(); return event }
+            guard let model, let typed = event.characters, !typed.isEmpty,
+                  typed.unicodeScalars.allSatisfy(isWritten)
             else { return event }
             model.search += typed
             return nil
         }
-        defer { if let monitor { NSEvent.removeMonitor(monitor) } }
-        for _ in 0..<100 {
-            if let editor, editor.string == model.search {
+    }
+
+    /// Asks for the field until it has the keyboard; one that is just coming up may not take the first wish.
+    static func finish(asking: () -> Void) async {
+        begin()
+        for _ in 0..<50 where monitor != nil {
+            asking()
+            try? await Task.sleep(for: .milliseconds(20))
+            if Task.isCancelled { return }
+            guard let editor = NSApp.keyWindow?.firstResponder as? NSTextView, editor.isFieldEditor else { continue }
+            if let model {
+                guard editor.string == model.search else { continue }
                 editor.setSelectedRange(NSRange(location: editor.string.utf16.count, length: 0))
-                return
             }
-            try? await Task.sleep(for: .milliseconds(10))
+            break
         }
+        end()
+    }
+
+    private static func end() {
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        monitor = nil
+        model = nil
     }
 
     /// Neither Return, Escape and Delete nor the arrows, which AppKit keeps in the private area.
