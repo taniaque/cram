@@ -56,12 +56,12 @@ public struct FamilyIndex: Sendable {
         var children: [FamilyEntry] = []
 
         // a. The person's own list. A linked contact gives today's name and their own birthday;
-        // otherwise the stored ones stay.
+        // without one of their own the stored birthday and note stay.
         for member in person.family {
             guard member.personID != id else { continue }
             let linked = member.personID.flatMap { peopleByID[$0] }
             var shown = member
-            if let linked { shown.birthday = linked.birthday }
+            if let linked, let birthday = linked.birthday { shown.birthday = birthday }
             let entry = FamilyEntry(
                 id: member.id, owner: id, member: shown, relation: member.relation,
                 person: linked, name: linked?.name ?? member.name
@@ -78,7 +78,7 @@ public struct FamilyIndex: Sendable {
         for (owner, member) in linksTo[id] ?? [] {
             guard owner.id != id, !contactIDs.contains(owner.id) else { continue }
             var shown = member
-            shown.birthday = owner.birthday
+            if let birthday = owner.birthday { shown.birthday = birthday }
             let entry = FamilyEntry(
                 id: member.id, owner: owner.id, member: shown, relation: member.relation.inverse,
                 person: owner, name: owner.name
@@ -103,7 +103,7 @@ public struct FamilyIndex: Sendable {
                 let name = linked?.name ?? member.name
                 if let personID = member.personID, contactIDs.contains(personID) { continue }
                 var shown = member
-                if let linked { shown.birthday = linked.birthday }
+                if let linked, let birthday = linked.birthday { shown.birthday = birthday }
                 let entry = FamilyEntry(
                     id: member.id, owner: partner.id, member: shown, relation: .child,
                     person: linked, name: name, through: partner

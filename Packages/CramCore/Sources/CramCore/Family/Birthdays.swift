@@ -18,9 +18,10 @@ public struct BirthdayEntry: Hashable, Sendable {
 }
 
 public enum Birthdays {
-    /// Living contacts with a birthday, and members who are no living contact and have one.
-    /// The same baby typed on the pages of two partners counts once, with the person whose name
-    /// sorts first.
+    /// Living contacts with a birthday of their own, and members with a stored birthday whose
+    /// contact is living but has none of their own, or no living contact at all. The same baby
+    /// typed on the pages of two partners, or stored for the same linked contact on two pages,
+    /// counts once, with the person whose name sorts first.
     public static func all(_ people: [Person]) -> [BirthdayEntry] {
         let living = people.filter { $0.deleted == nil }
         let livingByID = Dictionary(living.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -43,16 +44,26 @@ public enum Birthdays {
             partnerPairs.contains(Self.pair(first, second))
         }
         var members: [BirthdayEntry] = []
+        // A linked contact with a birthday of their own counts as a contact, not as a member.
+        var linkedWithBirthday: Set<Person.ID> = []
+        for person in living {
+            for member in person.family {
+                guard let personID = member.personID, let contact = livingByID[personID],
+                      contact.birthday != nil
+                else { continue }
+                linkedWithBirthday.insert(personID)
+            }
+        }
         for person in living {
             for member in person.family {
                 guard let birthday = member.birthday else { continue }
-                let isContact = member.personID.map { livingByID[$0] != nil } ?? false
-                guard !isContact else { continue }
+                if let personID = member.personID, linkedWithBirthday.contains(personID) { continue }
                 members.append(BirthdayEntry(
                     person: person, member: member, name: member.name, birthday: birthday))
             }
         }
-        // The same baby on both partners' pages counts once, under the name that sorts first.
+        // The same baby on both partners' pages, or stored for the same linked contact on two
+        // pages, counts once, under the name that sorts first.
         var unique: [BirthdayEntry] = []
         // Only names on the same day of the year are compared, so a large library stays quick.
         var positions: [Int: [Int]] = [:]
@@ -60,8 +71,12 @@ public enum Birthdays {
             let day = entry.birthday.month * 100 + entry.birthday.day
             let twin = positions[day, default: []].first { position in
                 let other = unique[position]
-                return !entry.name.isEmpty && Text.folded(other.name) == Text.folded(entry.name)
-                    && partners(other.person.id, entry.person.id)
+                guard !entry.name.isEmpty && Text.folded(other.name) == Text.folded(entry.name)
+                else { return false }
+                if let first = other.member?.personID, let second = entry.member?.personID, first == second {
+                    return Self.compatible(other.birthday, entry.birthday)
+                }
+                return partners(other.person.id, entry.person.id)
                     && Self.compatible(other.birthday, entry.birthday)
             }
             if let twin {

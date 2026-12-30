@@ -190,7 +190,8 @@ private func entry(
     let carlaEntry = aminasEntries.first { $0.person?.id == carlaID }
     #expect(carlaEntry?.relation == .child)
     #expect(carlaEntry?.owner == carlaID)
-    #expect(carlaEntry?.member.birthday == nil)
+    // The linked contact has no birthday of their own, so the stored one is the one shown.
+    #expect(carlaEntry?.member.birthday == Birthday(day: 1, month: 5, year: 1970))
 
     let jonasEntries = index.entries(for: jonasID)
     #expect(jonasEntries.count == 1)
@@ -201,8 +202,8 @@ private func entry(
     #expect(carlasEntries.count == 1)
     #expect(carlasEntries[0].person?.id == aminaID)
     #expect(carlasEntries[0].relation == .parent)
-    // A linked contact shows their own birthday; Amina has none, so the stored one is not shown.
-    #expect(carlasEntries[0].member.birthday == nil)
+    // A linked contact shows their own birthday, else the stored one; Amina has none.
+    #expect(carlasEntries[0].member.birthday == Birthday(day: 1, month: 5, year: 1970))
 
     #expect(index.entries(for: UUID()).isEmpty)
 }
@@ -455,6 +456,44 @@ private func entry(
         }
     }
     #expect(ContinuousClock.now - start < .seconds(10))
+}
+
+@Test func aLinkedMemberWithoutAContactBirthdayKeepsTheStoredBirthdayAndNote() throws {
+    let jonasBirthday = try #require(Birthday(day: 3, month: 11, year: 1980))
+    let stored = try #require(Birthday(day: 1, month: 5, year: 1970))
+    let amina = Person(
+        id: aminaID, name: "Amina Okello", family: [
+            member(.partner, "Jonas Lindqvist", personID: jonasID, birthday: stored, note: "Met at work"),
+        ], created: fixed
+    )
+    let jonas = Person(id: jonasID, name: "Jonas Lindqvist", created: fixed)
+    let index = FamilyIndex(people: [amina, jonas])
+    let partner = try #require(index.entries(for: aminaID).first { $0.person?.id == jonasID })
+    // The contact is living but has no birthday of his own: the stored one is shown.
+    #expect(partner.member.birthday == stored)
+    #expect(partner.member.note == "Met at work")
+    // The other way round the owner has a birthday, which wins over the stored one.
+    let withBirthday = Person(
+        id: jonasID, name: "Jonas Lindqvist", birthday: jonasBirthday,
+        family: [member(.partner, "Amina Okello", personID: aminaID, birthday: stored)], created: fixed
+    )
+    let both = FamilyIndex(people: [amina, withBirthday])
+    #expect(both.entries(for: aminaID).first { $0.person?.id == jonasID }?.member.birthday == jonasBirthday)
+    // Amina has no birthday of her own, so the stored one on the link is shown from her side too.
+    #expect(both.entries(for: jonasID).first { $0.person?.id == aminaID }?.member.birthday == stored)
+
+    // A child of a partner whose contact is living and has no birthday keeps the stored one too.
+    let leo = person(leoID, "Leo Example")
+    let father = person(jonasID, "Jonas Lindqvist", family: [
+        member(.child, "Leo", personID: leoID, birthday: stored, note: "Loves Lego"),
+    ])
+    let mother = person(aminaID, "Amina Okello", family: [
+        member(.partner, "Jonas Lindqvist", personID: jonasID),
+    ])
+    let through = FamilyIndex(people: [mother, father, leo]).entries(for: aminaID)
+    let child = try #require(through.first { $0.name == "Leo Example" })
+    #expect(child.member.birthday == stored)
+    #expect(child.member.note == "Loves Lego")
 }
 
 // MARK: The quiet words

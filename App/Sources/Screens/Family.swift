@@ -145,17 +145,15 @@ struct FamilyEditor: View {
         self.entry = entry
         self.onClose = onClose
         let member = entry?.member
-        // A linked contact has their own page, so the fields start empty: their birthday and note
-        // must not appear on someone else when the link is dropped.
-        let linked = entry?.person != nil
-        // A linked contact gives today's name in the field.
+        // A linked contact has their own page, so the fields stay hidden; the stored birthday and
+        // note are kept as they are, never cleared by opening or saving the editor.
         _name = State(initialValue: entry?.name ?? "")
         _linkedID = State(initialValue: entry?.person?.id)
         _relation = State(initialValue: entry?.relation ?? .child)
-        _day = State(initialValue: linked ? "" : member?.birthday.map { String($0.day) } ?? "")
-        _month = State(initialValue: linked ? 0 : member?.birthday?.month ?? 0)
-        _year = State(initialValue: linked ? "" : member?.birthday?.year.map { String($0) } ?? "")
-        _note = State(initialValue: linked ? "" : member?.note ?? "")
+        _day = State(initialValue: member?.birthday.map { String($0.day) } ?? "")
+        _month = State(initialValue: member?.birthday?.month ?? 0)
+        _year = State(initialValue: member?.birthday?.year.map { String($0) } ?? "")
+        _note = State(initialValue: member?.note ?? "")
     }
 
     /// True when the record belongs to the other person, as Jonas on Sofie's page.
@@ -317,11 +315,7 @@ struct FamilyEditor: View {
     private func choose(_ candidate: Person) {
         name = candidate.name
         linkedID = candidate.id
-        // A contact has their own page, so the birthday and note disappear.
-        day = ""
-        month = 0
-        year = ""
-        note = ""
+        // The fields stay hidden for a linked contact; what was stored for the member stays.
         highlighted = -1
     }
 
@@ -350,16 +344,19 @@ struct FamilyEditor: View {
             impossibleDate = true
             return
         }
-        // A linked contact has their own page, so no birthday or note is kept on the member.
-        let linked = linkedID != nil
         // The link to a deleted contact stays, because undo can bring them back.
         let deletedLink = cleanName == entry?.name ? entry?.member.personID : nil
         guard var record = model.library.person(entry?.owner ?? page.id) else { close(); return }
+        // A linked member keeps the birthday and note stored with them; only the fields are hidden.
+        let linked = linkedID != nil
+        let stored = entry?.member
         let updated = FamilyMember(
             id: entry?.member.id ?? UUID(), relation: relation, personID: linkedID ?? deletedLink, name: cleanName,
-            birthday: linked ? nil : typed.birthday,
-            note: linked ? "" : note.replacingOccurrences(of: "\r\n", with: "\n")
-                .trimmingCharacters(in: .whitespacesAndNewlines)
+            birthday: linked ? stored?.birthday : typed.birthday,
+            note: linked
+                ? stored?.note ?? ""
+                : note.replacingOccurrences(of: "\r\n", with: "\n")
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
         )
         if let entry, let index = record.family.firstIndex(where: { $0.id == entry.id }) {
             record.family[index] = updated
