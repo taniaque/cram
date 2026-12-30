@@ -34,6 +34,18 @@ struct PersonRowView: View {
 
     private var selected: Bool { model.selection == person.id }
 
+    /// The birthday words for the Today filter, nil otherwise; a hit from the notes keeps its own line.
+    private var birthdayLine: String? {
+        guard model.filter == .today else { return nil }
+        return model.list.birthday(for: person.id)
+    }
+
+    /// Someone who is in Today only for a birthday says so instead of a future date.
+    private var dueText: String? {
+        if model.filter == .today, model.list.isHereForBirthday(person.id) { return "Today" }
+        return person.followUp.map { DueText.short($0, today: model.today) }
+    }
+
     var body: some View {
         Button(action: openPerson) {
             HStack(spacing: 10) {
@@ -45,14 +57,16 @@ struct PersonRowView: View {
                             + Text(snippet.hit).foregroundStyle(Palette.ink)
                             + Text(snippet.after).foregroundStyle(Palette.secondary))
                             .font(.small).lineLimit(1).truncationMode(.tail)
+                    } else if let birthday = birthdayLine {
+                        Text(birthday).font(.small).foregroundStyle(Palette.ink).lineLimit(1)
                     } else if !person.organisation.isEmpty {
                         Text(person.organisation).font(.small).foregroundStyle(Palette.secondary).lineLimit(1)
                     }
                 }
                 .layoutPriority(1)
                 Spacer(minLength: 4)
-                if let due = person.followUp {
-                    Text(DueText.short(due, today: model.today))
+                if let due = dueText {
+                    Text(due)
                         .font(.tiny).foregroundStyle(late ? Palette.late : Palette.secondary)
                         .lineLimit(1)
                         .layoutPriority(2)

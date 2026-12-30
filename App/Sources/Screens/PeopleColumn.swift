@@ -308,10 +308,16 @@ struct PeopleColumnView: View {
         var parts = [person.name]
         if let snippet {
             parts.append(snippet.text)
+        } else if model.filter == .today, let birthday = model.list.birthday(for: person.id) {
+            parts.append(birthday)
         } else if !person.organisation.isEmpty {
             parts.append(person.organisation)
         }
-        if let due = person.followUp { parts.append(DueText.short(due, today: model.today)) }
+        if model.filter == .today, model.list.isHereForBirthday(person.id) {
+            parts.append("Today")
+        } else if let due = person.followUp {
+            parts.append(DueText.short(due, today: model.today))
+        }
         return parts.joined(separator: ", ")
     }
 }

@@ -143,14 +143,17 @@ struct FamilyEditor: View {
         self.entry = entry
         self.onClose = onClose
         let member = entry?.member
+        // A linked contact has their own page, so the fields start empty: their birthday and note
+        // must not appear on someone else when the link is dropped.
+        let linked = entry?.person != nil
         // A linked contact gives today's name in the field.
         _name = State(initialValue: entry?.name ?? "")
         _linkedID = State(initialValue: entry?.person?.id)
         _relation = State(initialValue: entry?.relation ?? .child)
-        _day = State(initialValue: member?.birthday.map { String($0.day) } ?? "")
-        _month = State(initialValue: member?.birthday?.month ?? 0)
-        _year = State(initialValue: member?.birthday?.year.map { String($0) } ?? "")
-        _note = State(initialValue: member?.note ?? "")
+        _day = State(initialValue: linked ? "" : member?.birthday.map { String($0.day) } ?? "")
+        _month = State(initialValue: linked ? 0 : member?.birthday?.month ?? 0)
+        _year = State(initialValue: linked ? "" : member?.birthday?.year.map { String($0) } ?? "")
+        _note = State(initialValue: linked ? "" : member?.note ?? "")
     }
 
     /// True when the record belongs to the other person, as Jonas on Sofie's page.
@@ -171,7 +174,10 @@ struct FamilyEditor: View {
             }
             relationMenu
             if linkedID == nil {
-                birthdayFields
+                BirthdayField(day: $day, month: $month, year: $year, onSubmit: submit)
+                    .onChange(of: day) { _, _ in impossibleDate = false }
+                    .onChange(of: month) { _, _ in impossibleDate = false }
+                    .onChange(of: year) { _, _ in impossibleDate = false }
                 if impossibleDate {
                     Text("That day does not exist.").font(.small).foregroundStyle(Palette.late)
                 }
@@ -306,65 +312,6 @@ struct FamilyEditor: View {
         }
     }
 
-    private var birthdayFields: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Birthday").font(.small).foregroundStyle(Palette.secondary)
-            HStack(spacing: 10) {
-                smallField("Day", text: $day, placeholder: "Day")
-                monthMenu
-                smallField("Year", text: $year, placeholder: "Year")
-            }
-            .onChange(of: day) { _, _ in impossibleDate = false }
-            .onChange(of: month) { _, _ in impossibleDate = false }
-            .onChange(of: year) { _, _ in impossibleDate = false }
-            .padding(.bottom, 5)
-            .overlay(alignment: .bottom) { Rectangle().fill(Palette.line).frame(height: 1) }
-        }
-    }
-
-    private func smallField(_ label: String, text: Binding<String>, placeholder: String) -> some View {
-        TextField(placeholder, text: text)
-            .textFieldStyle(.plain)
-            .font(.bodyText)
-            .foregroundStyle(Palette.ink)
-            .frame(width: 62)
-            .accessibilityLabel(label)
-            .onSubmit { submit() }
-    }
-
-    private var monthMenu: some View {
-        Menu {
-            Picker("Month", selection: $month) {
-                Text("Month").tag(0)
-                ForEach(Array(Self.monthNames.enumerated()), id: \.offset) { index, name in
-                    Text(name).tag(index + 1)
-                }
-            }
-            .pickerStyle(.inline)
-            .labelsHidden()
-        } label: {
-            HStack(spacing: 8) {
-                Text(month == 0 ? "Month" : Self.monthNames[month - 1])
-                    .foregroundStyle(Palette.ink)
-                    .lineLimit(1).truncationMode(.tail)
-                Image(systemName: "chevron.up.chevron.down").font(.tiny).accessibilityHidden(true)
-            }
-            .font(.bodyText)
-            .padding(.vertical, 6)
-            .overlay(alignment: .bottom) { Rectangle().fill(Palette.line).frame(height: 1) }
-        }
-        .menuStyle(.button)
-        .buttonStyle(.plain)
-        .menuIndicator(.hidden)
-        .accessibilityLabel("Month, \(month == 0 ? "Month" : Self.monthNames[month - 1])")
-    }
-
-    private static let monthNames: [String] = {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.locale = Locale(identifier: "en_GB")
-        return calendar.monthSymbols
-    }()
-
     private func choose(_ candidate: Person) {
         name = candidate.name
         linkedID = candidate.id
@@ -440,4 +387,69 @@ struct FamilyEditor: View {
         text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
             .lowercased()
     }
+}
+
+/// The three small fields for a birthday: day, month menu and year. Empty means unknown. Used by the
+/// family editor and the person editor.
+struct BirthdayField: View {
+    @Binding var day: String
+    @Binding var month: Int
+    @Binding var year: String
+    let onSubmit: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Birthday").font(.small).foregroundStyle(Palette.secondary)
+            HStack(spacing: 10) {
+                smallField("Day", text: $day, placeholder: "Day")
+                monthMenu
+                smallField("Year", text: $year, placeholder: "Year")
+            }
+            .padding(.bottom, 5)
+            .overlay(alignment: .bottom) { Rectangle().fill(Palette.line).frame(height: 1) }
+        }
+    }
+
+    private func smallField(_ label: String, text: Binding<String>, placeholder: String) -> some View {
+        TextField(placeholder, text: text)
+            .textFieldStyle(.plain)
+            .font(.bodyText)
+            .foregroundStyle(Palette.ink)
+            .frame(width: 62)
+            .accessibilityLabel(label)
+            .onSubmit { onSubmit() }
+    }
+
+    private var monthMenu: some View {
+        Menu {
+            Picker("Month", selection: $month) {
+                Text("Month").tag(0)
+                ForEach(Array(Self.monthNames.enumerated()), id: \.offset) { index, name in
+                    Text(name).tag(index + 1)
+                }
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+        } label: {
+            HStack(spacing: 8) {
+                Text(month == 0 ? "Month" : Self.monthNames[month - 1])
+                    .foregroundStyle(Palette.ink)
+                    .lineLimit(1).truncationMode(.tail)
+                Image(systemName: "chevron.up.chevron.down").font(.tiny).accessibilityHidden(true)
+            }
+            .font(.bodyText)
+            .padding(.vertical, 6)
+            .overlay(alignment: .bottom) { Rectangle().fill(Palette.line).frame(height: 1) }
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .accessibilityLabel("Month, \(month == 0 ? "Month" : Self.monthNames[month - 1])")
+    }
+
+    private static let monthNames: [String] = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.locale = Locale(identifier: "en_GB")
+        return calendar.monthSymbols
+    }()
 }
