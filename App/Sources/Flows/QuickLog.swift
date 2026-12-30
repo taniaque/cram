@@ -7,6 +7,7 @@ struct QuickLog: View {
 
     @State private var personQuery = ""
     @State private var selectedPerson: Person.ID?
+    @State private var newPerson: Person?
     @State private var note = ""
     @State private var highlighted = 0
     @State private var savedMessage: String?
@@ -19,10 +20,25 @@ struct QuickLog: View {
 
     init() {}
 
-    private var selected: Person? { selectedPerson.flatMap { model.library.person($0) } }
-    private var matches: [Person] { matches(for: personQuery) }
-    private var showMatches: Bool { selected == nil && !personQuery.trimmingCharacters(in: .whitespaces).isEmpty }
+    private var selected: Person? {
+        if let newPerson { return newPerson }
+        return selectedPerson.flatMap { model.library.person($0) }
+    }
+    private var matches: [Person] { matches(for: nameQuery) }
+    private var showMatches: Bool { selected == nil && !trimmedQuery.isEmpty }
     private var trimmedQuery: String { personQuery.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var noteEmpty: Bool { note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    /// "Amina: coffee" in the person field means the name "Amina" and a note "coffee".
+    private var splitQuery: (name: String, note: String)? {
+        guard note.isEmpty, let colon = personQuery.firstIndex(of: ":") else { return nil }
+        let name = String(personQuery[..<colon]).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return nil }
+        let body = String(personQuery[personQuery.index(after: colon)...])
+            .replacingOccurrences(of: "\r\n", with: "\n")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return (name, body)
+    }
+    private var nameQuery: String { splitQuery?.name ?? trimmedQuery }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -37,7 +53,7 @@ struct QuickLog: View {
                 Button("Save") { save() }
                     .buttonStyle(DoneButtonStyle())
                     .keyboardShortcut(.return, modifiers: .command)
-                    .disabled(selected == nil || note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || saving)
+                    .disabled(selected == nil || noteEmpty || saving)
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 14)
@@ -81,7 +97,6 @@ struct QuickLog: View {
                             .font(.bodyText)
                             .foregroundStyle(Palette.done)
                             .fixedSize(horizontal: false, vertical: true)
-                            .accessibilityLabel("Saved")
                     }
                     Text("Tip: start with a name, like “Amina: coffee, follow up in 2 weeks”.")
                         .font(.small)
@@ -92,7 +107,7 @@ struct QuickLog: View {
             .scrollIndicators(.visible)
         }
         .frame(width: 520)
-        .frame(minHeight: 420)
+        .frame(minHeight: 420, maxHeight: 540)
         .background(Palette.background)
         .onAppear {
             focused = .person
@@ -100,14 +115,13 @@ struct QuickLog: View {
         }
         .onChange(of: personQuery) {
             parseStartingText()
-            if let selectedPerson, personQuery != model.library.person(selectedPerson)?.name {
-                self.selectedPerson = nil
+            if let selected, personQuery != selected.name {
+                selectedPerson = nil
+                newPerson = nil
             }
             highlighted = 0
         }
-        .onExitCommand {
-            if savedMessage != nil { dismiss() } else { requestCancel() }
-        }
+        .onExitCommand { requestCancel() }
         .confirmationDialog("Discard this note?", isPresented: $showingDiscard, titleVisibility: .visible) {
             Button("Discard note", role: .destructive) { dismiss() }
             Button("Keep editing", role: .cancel) {}
@@ -117,19 +131,18 @@ struct QuickLog: View {
     }
 
     private func requestCancel() {
-        if savedMessage != nil { dismiss(); return }
-        if !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !trimmedQuery.isEmpty {
-            showingDiscard = true
-        } else {
+        if noteEmpty && (savedMessage != nil || trimmedQuery.isEmpty) {
             dismiss()
+        } else {
+            showingDiscard = true
         }
     }
 
     private var matchList: some View {
         VStack(alignment: .leading, spacing: 0) {
             if matches.isEmpty {
-                if !trimmedQuery.isEmpty {
-                    Button("Add \(trimmedQuery)") { addPerson() }
+                if !nameQuery.isEmpty {
+                    Button("Add \(nameQuery)") { addPerson() }
                         .buttonStyle(.plain)
                         .foregroundStyle(Palette.action)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -185,14 +198,11 @@ struct QuickLog: View {
     }
 
     private func parseStartingText() {
-        guard note.isEmpty, let colon = personQuery.firstIndex(of: ":") else { return }
-        let name = String(personQuery[..<colon]).trimmingCharacters(in: .whitespacesAndNewlines)
-        let body = String(personQuery[personQuery.index(after: colon)...])
-            .replacingOccurrences(of: "\r\n", with: "\n")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty, let person = matches(for: name).first else { return }
+        guard let split = splitQuery else { return }
+        let found = matches(for: split.name)
+        // One match picks itself; several stay open so the owner chooses.
+        guard found.count == 1, let person = found.first else { return }
         choose(person)
-        note = body
     }
 
     private func chooseFirst() {
@@ -200,7 +210,10 @@ struct QuickLog: View {
     }
 
     private func choose(_ person: Person) {
+        let split = splitQuery
         selectedPerson = person.id
+        newPerson = nil
+        if let split { note = split.note }
         personQuery = person.name
         noteFocused = true
     }
@@ -211,28 +224,47 @@ struct QuickLog: View {
     }
 
     private func addPerson() {
-        guard !trimmedQuery.isEmpty else { return }
-        let person = Person(name: trimmedQuery)
-        model.save(person)
-        selectedPerson = person.id
+        guard !nameQuery.isEmpty else { return }
+        let split = splitQuery
+        let person = Person(name: nameQuery)
+        // Saved in save() together with the note, so cancelling leaves no bare person behind.
+        newPerson = person
+        if let split { note = split.note }
         personQuery = person.name
         noteFocused = true
     }
 
     private func save() {
-        guard !saving, let selected, !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        guard !saving, let selected, !noteEmpty else { return }
         saving = true
-        model.log(note, for: selected.id)
+        if let newPerson {
+            // The person and their first note are one change, so one undo takes both back.
+            model.undoManager?.beginUndoGrouping()
+            model.save(newPerson)
+            model.log(note, for: newPerson.id)
+            model.undoManager?.endUndoGrouping()
+            selectedPerson = newPerson.id
+            self.newPerson = nil
+        } else {
+            model.log(note, for: selected.id)
+        }
         var message = "Saved for \(selected.firstName)."
         if let day = model.library.person(selected.id)?.followUp {
             message += " Next follow-up \(DueText.date(day, today: model.today))"
         }
         savedMessage = message
+        AccessibilityNotification.Announcement(message).perform()
+        note = ""
         focused = nil
         noteFocused = false
         Task {
             try? await Task.sleep(for: .milliseconds(900))
-            dismiss()
+            if noteEmpty {
+                dismiss()
+            } else {
+                // The owner has started another note; stay open so it is not lost.
+                saving = false
+            }
         }
     }
 }
