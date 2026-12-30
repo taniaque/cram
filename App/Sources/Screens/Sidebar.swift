@@ -81,8 +81,8 @@ struct SidebarView: View {
         .typeToSearch(focus: $focus)
         .onKeyPress(.upArrow) { moveFilter(-1); return .handled }
         .onKeyPress(.downArrow) { moveFilter(1); return .handled }
-        .onKeyPress(.rightArrow) { focus = .list; return .handled }
-        .onKeyPress(.return) { focus = .list; return .handled }
+        .onKeyPress(.rightArrow) { moveToPage(); return .handled }
+        .onKeyPress(.return) { moveToPage(); return .handled }
         .accessibilityElement(children: .contain)
         .confirmationDialog(deleteGroupTitle, isPresented: Binding(
             get: { window.groupToDelete != nil },
@@ -96,6 +96,10 @@ struct SidebarView: View {
         } message: {
             Text("The people stay in Everyone. You can undo this until you quit.")
         }
+    }
+
+    private func moveToPage() {
+        focus = model.filter == .today && model.pageInToday != nil ? .person : .list
     }
 
     private func moveGroup(_ group: PersonGroup, by amount: Int) {

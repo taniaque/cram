@@ -1,3 +1,4 @@
+import AppKit
 import CramCore
 import SwiftUI
 
@@ -46,6 +47,8 @@ struct TodayView: View {
                         inTouchToday
                     }
                 }
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.3).delay(0.25),
+                           value: [day.waiting.map(\.id), day.inTouch.map(\.id)])
                 .frame(maxWidth: Metrics.dayWidth)
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, 28)
@@ -76,6 +79,15 @@ struct TodayView: View {
             .onChange(of: model.openInToday) { _, id in
                 if id == nil { window.noteFocused = false }
             }
+            .onChange(of: model.leftWaiting) {
+                guard let left = model.leftWaiting, left.wasOpen, focus == .list || focus == .person else { return }
+#if os(macOS)
+                guard NSApp.isActive else { return }
+#endif
+                guard NSApp.keyWindow != nil, !(NSApp.keyWindow?.firstResponder is NSTextView) else { return }
+                window.noteFocused = false
+                focus = .list
+            }
             .onAppear {
                 if focus != .sidebar { focus = .list }
                 if let lastLine { proxy.scrollTo(lastLine, anchor: .center) }
@@ -93,11 +105,16 @@ struct TodayView: View {
     private func move(by step: Int) {
         let ids = shownWaiting.map(\.id)
         guard focus == .list, !ids.isEmpty else { return }
-        guard let current = model.selection.flatMap({ ids.firstIndex(of: $0) }) else {
-            model.selection = step > 0 ? ids.first : ids.last
+        if let current = model.selection.flatMap({ ids.firstIndex(of: $0) }) {
+            model.selection = ids[max(0, min(ids.count - 1, current + step))]
             return
         }
-        model.selection = ids[max(0, min(ids.count - 1, current + step))]
+        if let left = model.leftWaiting {
+            let index = step > 0 ? left.index : left.index - 1
+            model.selection = ids[max(0, min(ids.count - 1, index))]
+        } else {
+            model.selection = step > 0 ? ids.first : ids.last
+        }
     }
 
     private func openSelection(_ press: KeyPress) -> KeyPress.Result {

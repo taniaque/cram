@@ -37,7 +37,7 @@ struct NoteBox: View {
             HStack(alignment: .center, spacing: 16) {
                 FollowUpHint(text: text.wrappedValue,
                              notice: savedMessage.flatMap { savedEntry == nil ? nil : $0 },
-                             ignoredPhrase: ignoredPhrase)
+                             announcesChanges: savedMessage == nil, ignoredPhrase: ignoredPhrase)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Button("Save", action: save)
                     .buttonStyle(ActionButtonStyle())

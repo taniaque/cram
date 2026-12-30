@@ -362,7 +362,7 @@ struct PersonEditor: View {
         draft.phones = cleanValues(phoneRows.map(\.text))
         draft.tags = cleanedTags(draft.tags)
         addTag()
-        var record = isNew ? draft : model.library.person(draft.id) ?? draft
+        var record = isNew ? draft : model.library.allPeople.first { $0.id == draft.id } ?? draft
         record.name = draft.name
         record.role = draft.role
         record.organisation = draft.organisation
