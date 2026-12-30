@@ -42,11 +42,11 @@ struct SidebarView: View {
                     .onDrop(of: [UTType.text], delegate: GroupDrop(model: model, target: group.id, dragged: $dragged))
                     .contextMenu {
                         Button("Edit group") { window.sheet = .group(group) }
-                        Button("Delete group", role: .destructive) { model.delete(group: group.id) }
+                        Button("Delete group", role: .destructive) { window.groupToDelete = group }
                     }
                     .accessibilityActions {
                         Button("Edit group") { window.sheet = .group(group) }
-                        Button("Delete group", role: .destructive) { model.delete(group: group.id) }
+                        Button("Delete group", role: .destructive) { window.groupToDelete = group }
                     }
                     .opacity(dragged == group.id ? 0.45 : 1)
                 }
@@ -78,6 +78,22 @@ struct SidebarView: View {
         .onKeyPress(.rightArrow) { focus = .list; return .handled }
         .onKeyPress(.return) { focus = .list; return .handled }
         .accessibilityElement(children: .contain)
+        .confirmationDialog(deleteGroupTitle, isPresented: Binding(
+            get: { window.groupToDelete != nil },
+            set: { if !$0 { window.groupToDelete = nil } }
+        ), titleVisibility: .visible) {
+            Button("Delete", role: .destructive) {
+                if let group = window.groupToDelete { model.delete(group: group.id) }
+                window.groupToDelete = nil
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("The people stay in Everyone. You can undo this until you quit.")
+        }
+    }
+
+    private var deleteGroupTitle: String {
+        "Delete \(window.groupToDelete?.name ?? "")?"
     }
 
     /// Up and down walk the rows; the list follows the new filter at once.

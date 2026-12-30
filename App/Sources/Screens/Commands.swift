@@ -31,6 +31,8 @@ final class WindowState {
     var sheet: EditorRoute?
     var focusRequest: WindowFocus?
     var noteDrafts: [Person.ID: String] = [:]
+    /// A group waiting for the delete question, from the menu, the context menu or VoiceOver.
+    var groupToDelete: PersonGroup?
 
     private static let draftsKey = "noteDrafts"
 
@@ -113,7 +115,7 @@ struct ScreenCommands: Commands {
 
     private func deleteSelectedGroup() {
         guard let group = selectedGroup else { return }
-        model.delete(group: group.id)
+        window.groupToDelete = group
     }
 
     private func setFollowUp(_ day: CalendarDay) {
