@@ -37,7 +37,7 @@ Milestone 2, the screens, is merged. Cram builds, starts and quits on a real Mac
 - [x] The import shows everything it joins, changes or leaves out: joined entries, who somebody is in Cram with "Not the same person", different LinkedIn addresses and birthdays, a file that was cut off, cards without a name
 - [x] The keyboard: recordings of the clicking tests showed two causes for the lost keys. macOS hands the keyboard to the sidebar at launch and after a change of screen (`keepKeyboard` in `MainWindowView` holds it for half a second), and SwiftUI asks the list about keys before the note inside it (`Keyboard.isWriting`). On macOS 26 all tests about it pass. A focused scroll view does nothing with its keys either, so `PageScroller` moves the page opened from Today
 - [x] Speed with 5,000 people and 40,000 entries: loading takes under half a second here, one change to the lists a quarter. Names are compared letter by letter first, which gives the same order as the full comparison
-- [ ] Reach: VoiceOver hears what the arrows choose, undo and answers in the import, everything in the week can be opened by keyboard, stronger lines and words with Increase Contrast (colours done, the rest in `work/reach`). Declined after a look: larger text sizes, which macOS does not offer to apps like this one
+- [x] Reach: VoiceOver hears what the arrows choose, undo, and answers in the import, "+3" in the week opens a list, Tab leaves a long text, Escape always leaves the import, stronger lines, words and outlines with Increase Contrast or without colour. Declined after a look: larger text sizes, which macOS does not offer to apps like this one
 
 Milestone 3, the first version on the owner's Mac: accessibility pass, keyboard only, 5,000 people, first release build.
 
