@@ -304,6 +304,16 @@ final class AppModel {
         return true
     }
 
+    /// Removes both sides of a family link as one change, so one undo restores both records.
+    func removeFamilyMember(_ memberID: FamilyMember.ID, owner: Person.ID) {
+        guard !isReadOnly else { refuseChange(); return }
+        let now = Date()
+        guard change(.removeFamilyMember, {
+            $0.removeFamilyMember(memberID, owner: owner, now: now)
+        }) else { return }
+        say(.removeFamilyMember)
+    }
+
     @discardableResult
     func save(_ group: PersonGroup) -> Bool {
         guard !isReadOnly else { refuseChange(); return false }
@@ -348,11 +358,14 @@ final class AppModel {
     func apply(_ plan: ImportPlan, decisions: [Int: ImportPlan.Decision], group: PersonGroup.ID? = nil) {
         guard !isReadOnly else { refuseChange(); return }
         let now = Date()
+        let before = library
         var imported = 0
         guard change(.importPeople, { library in
             imported = library.apply(plan, decisions: decisions, group: group, now: now)
         }) else { return }
-        say(.importPeople, imported: imported)
+        let previous = Dictionary(before.people.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let updated = library.people.filter { previous[$0.id] != nil && previous[$0.id] != $0 }.count
+        say(.importPeople, imported: imported, updated: updated)
     }
 
     /// Gives every late person a new day over the next two weeks. The whole spread is one change,
@@ -376,8 +389,10 @@ final class AppModel {
 
     /// The words a change leaves behind, when it has any.
     private func say(_ action: Change, followUp: CalendarDay? = nil, kind: InteractionKind? = nil,
-                     imported: Int = 0, spread: Int = 0, showsInWindow: Bool = true) {
-        if let text = action.notice(today: today, followUp: followUp, kind: kind, imported: imported, spread: spread) {
+                     imported: Int = 0, updated: Int = 0, spread: Int = 0, showsInWindow: Bool = true) {
+        if let text = action.notice(
+            today: today, followUp: followUp, kind: kind, imported: imported, updated: updated, spread: spread
+        ) {
             notice = Notice(text: text, showsInWindow: showsInWindow)
         }
     }

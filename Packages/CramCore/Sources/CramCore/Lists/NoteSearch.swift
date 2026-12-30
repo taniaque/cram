@@ -96,6 +96,7 @@ public enum NoteSearch {
         guard isEligible(search) else { return [] }
         let typedWords = Set(words(search))
         let needles = Dictionary(uniqueKeysWithValues: typedWords.map { ($0, Array($0.utf8)) })
+        let livingIDs = Set(people.filter { $0.deleted == nil }.map(\.id))
         var matches: [RankedResult] = []
         for (index, person) in people.enumerated() where person.deleted == nil && !nameMatches.contains(person.id) {
             if index % 64 == 0, Task.isCancelled { return [] }
@@ -117,9 +118,11 @@ public enum NoteSearch {
                 }
                 if remaining.isEmpty { break }
             }
-            // A family member who is not a contact is searched by name and note; a contact is
-            // found by their own name, so they are left out here.
-            let familyTexts = person.family.filter { $0.personID == nil }.map { member in
+            // A family member who is not a living contact is searched by name and note; a living
+            // contact is found by their own name, so they are left out here.
+            let familyTexts = person.family.filter { member in
+                member.personID.map { !livingIDs.contains($0) } ?? true
+            }.map { member in
                 member.note.isEmpty ? member.name : "\(member.name), \(member.note)"
             }
             for text in [person.caresAbout, person.promised] + familyTexts {

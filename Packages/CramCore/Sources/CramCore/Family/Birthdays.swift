@@ -18,9 +18,10 @@ public struct BirthdayEntry: Hashable, Sendable {
 }
 
 public enum Birthdays {
-    /// Living contacts with a birthday, and members who are no living contact and have one.
-    /// The same baby typed on the pages of two partners counts once, with the person whose name
-    /// sorts first.
+    /// Living contacts with a birthday of their own, and members with a stored birthday whose
+    /// contact is living but has none of their own, or no living contact at all. The same baby
+    /// typed on the pages of two partners, or stored for the same linked contact on two pages,
+    /// counts once, with the person whose name sorts first.
     public static func all(_ people: [Person]) -> [BirthdayEntry] {
         let living = people.filter { $0.deleted == nil }
         let livingByID = Dictionary(living.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -43,30 +44,51 @@ public enum Birthdays {
             partnerPairs.contains(Self.pair(first, second))
         }
         var members: [BirthdayEntry] = []
+        // A linked contact with a birthday of their own counts as a contact, not as a member.
+        var linkedWithBirthday: Set<Person.ID> = []
+        for person in living {
+            for member in person.family {
+                guard let personID = member.personID, let contact = livingByID[personID],
+                      contact.birthday != nil
+                else { continue }
+                linkedWithBirthday.insert(personID)
+            }
+        }
         for person in living {
             for member in person.family {
                 guard let birthday = member.birthday else { continue }
-                let isContact = member.personID.map { livingByID[$0] != nil } ?? false
-                guard !isContact else { continue }
+                if let personID = member.personID, linkedWithBirthday.contains(personID) { continue }
                 members.append(BirthdayEntry(
                     person: person, member: member, name: member.name, birthday: birthday))
             }
         }
-        // The same baby on both partners' pages counts once, under the name that sorts first.
+        // The same baby on both partners' pages, or stored for the same linked contact on two
+        // pages, counts once, under the name that sorts first.
         var unique: [BirthdayEntry] = []
-        var positions: [Birthday: [Int]] = [:]
+        // Only names on the same day of the year are compared, so a large library stays quick.
+        var positions: [Int: [Int]] = [:]
         for entry in members {
-            let twin = positions[entry.birthday, default: []].first { position in
+            let day = entry.birthday.month * 100 + entry.birthday.day
+            let twin = positions[day, default: []].first { position in
                 let other = unique[position]
-                return Text.folded(other.name) == Text.folded(entry.name)
-                    && partners(other.person.id, entry.person.id)
+                guard !entry.name.isEmpty && Text.folded(other.name) == Text.folded(entry.name)
+                else { return false }
+                if let first = other.member?.personID, let second = entry.member?.personID, first == second {
+                    return Self.compatible(other.birthday, entry.birthday)
+                }
+                return partners(other.person.id, entry.person.id)
+                    && Self.compatible(other.birthday, entry.birthday)
             }
             if let twin {
-                if Text.compare(entry.person.name, unique[twin].person.name) == .orderedAscending {
+                let current = unique[twin]
+                if current.birthday.year == nil && entry.birthday.year != nil {
+                    unique[twin] = entry
+                } else if current.birthday.year == entry.birthday.year,
+                          Text.compare(entry.person.name, current.person.name) == .orderedAscending {
                     unique[twin] = entry
                 }
             } else {
-                positions[entry.birthday, default: []].append(unique.count)
+                positions[day, default: []].append(unique.count)
                 unique.append(entry)
             }
         }
@@ -144,6 +166,12 @@ public enum Birthdays {
             return "\(entry.name) turns \(age) today"
         }
         return "\(entry.name) has a birthday today"
+    }
+
+    /// A missing year contradicts nothing; a different day or a different known year does.
+    private static func compatible(_ first: Birthday, _ second: Birthday) -> Bool {
+        guard first.month == second.month, first.day == second.day else { return false }
+        return first.year == nil || second.year == nil || first.year == second.year
     }
 
     private static func pair(_ first: Person.ID, _ second: Person.ID) -> [Person.ID] {

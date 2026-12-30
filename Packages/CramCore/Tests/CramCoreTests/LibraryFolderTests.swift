@@ -84,6 +84,20 @@ private func remove(_ folder: LibraryFolder) {
     #expect(replaced.people.contains(person))
 }
 
+@Test func savingABatchPreparesTheFolderAndWritesEveryRecord() throws {
+    let folder = temporaryFolder()
+    defer { remove(folder) }
+    let people = (0..<20).map { index in
+        Person(name: "Person \(index)", created: Date(timeIntervalSince1970: 1_790_000_000))
+    }
+    let group = PersonGroup(name: "Friends", colour: .teal, modified: Date(timeIntervalSince1970: 1_790_000_000))
+    try folder.save(Library.Changes(people: people, groups: [group]))
+    let loaded = try folder.load()
+    #expect(Set(loaded.people) == Set(people))
+    #expect(loaded.groups == [group])
+    #expect(loaded.unreadable.isEmpty)
+}
+
 @Test func damagedFilesAreMovedAndLoadingContinues() throws {
     let folder = temporaryFolder()
     defer { remove(folder) }

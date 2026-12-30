@@ -184,6 +184,31 @@ private func expectEveryChangedRecordIsRecorded(
     }
 
     do {
+        let firstID = UUID(), secondID = UUID(), memberID = UUID(), reverseID = UUID()
+        var first = person(firstID)
+        first.family = [FamilyMember(
+            id: memberID, relation: .partner, personID: secondID, name: "Jonas Lindqvist"
+        )]
+        var second = person(secondID, name: "Jonas Lindqvist")
+        second.family = [FamilyMember(
+            id: reverseID, relation: .partner, personID: firstID, name: "Amina Okello"
+        )]
+        var library = Library(people: [first, second])
+        _ = library.takeChanges()
+        let before = library
+        library.removeFamilyMember(memberID, owner: firstID, now: now)
+        #expect(library.person(firstID)?.family.isEmpty == true)
+        #expect(library.person(secondID)?.family.isEmpty == true)
+        expectEveryChangedRecordIsRecorded(
+            "remove family link", before: before, after: library, changes: library.takeChanges()
+        )
+
+        library.change(to: before, now: now)
+        #expect(library.person(firstID)?.family.first?.id == memberID)
+        #expect(library.person(secondID)?.family.first?.id == reverseID)
+    }
+
+    do {
         var library = Library(people: [person()], groups: [group()])
         _ = library.takeChanges()
         let before = library

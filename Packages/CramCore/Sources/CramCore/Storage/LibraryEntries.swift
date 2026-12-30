@@ -55,6 +55,21 @@ extension Library {
         put(updated, now: now)
     }
 
+    /// Removes a family member and the reciprocal link held by its contact. Both records change
+    /// together, so saving and undo treat the removal as one step.
+    public mutating func removeFamilyMember(_ memberID: FamilyMember.ID, owner: Person.ID, now: Date) {
+        guard var record = person(owner),
+              let member = record.family.first(where: { $0.id == memberID })
+        else { return }
+        let contactID = member.personID
+        record.family.removeAll { $0.id == memberID }
+        put(record, now: now)
+        guard let contactID, let contact = person(contactID) else { return }
+        var updated = contact
+        updated.family.removeAll { $0.personID == owner }
+        put(updated, now: now)
+    }
+
     /// Deletes one history entry. Unknown people and entries are ignored.
     public mutating func deleteInteraction(_ interaction: Interaction.ID, for personID: Person.ID, now: Date) {
         guard var updated = person(personID),
