@@ -342,18 +342,43 @@ private enum ListRow: Identifiable {
 }
 
 private struct SectionHeading: View {
+    @Environment(AppModel.self) private var model
+    @Environment(WindowState.self) private var window
     let title: String
     let late: Bool
 
+    private var searching: Bool { !model.search.trimmingCharacters(in: .whitespaces).isEmpty }
+    private var lateCount: Int {
+        model.list.sections(.today).first { $0.id == .late }?.people.count ?? 0
+    }
+    /// The button appears in the Today list with five or more late people, and stays while the
+    /// popover is open even when fewer are late, so the popover has something to point at.
+    private var showSpread: Bool {
+        late && model.filter == .today && !searching && (lateCount >= 5 || window.catchUpOpen)
+    }
+
     var body: some View {
+        @Bindable var window = window
         HStack {
             Text(title).font(.listHeading).foregroundStyle(late ? Palette.late : Palette.ink)
+                .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
+            if showSpread {
+                Button {
+                    window.catchUpOpen = true
+                } label: {
+                    Text("Spread out").font(.small).foregroundStyle(Palette.action)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Spread out late people")
+                .popover(isPresented: $window.catchUpOpen, arrowEdge: .bottom) {
+                    CatchUpView()
+                }
+            }
         }
         .padding(.horizontal, 10)
         .padding(.top, 2)
         .padding(.bottom, 8)
         .overlay(alignment: .bottom) { Rectangle().fill(Palette.line).frame(height: 1) }
-        .accessibilityAddTraits(.isHeader)
     }
 }

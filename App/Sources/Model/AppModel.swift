@@ -305,6 +305,19 @@ final class AppModel {
         say(.importPeople, imported: imported)
     }
 
+    /// Gives every late person a new day over the next two weeks. The whole spread is one change,
+    /// so one undo brings all the old dates back.
+    func spreadLatePeople() {
+        guard !isReadOnly else { refuseChange(); return }
+        let days = CatchUp.days(for: library.people, today: today) { day in
+            Calendar.current.isDateInWeekend(day.date())
+        }
+        guard !days.isEmpty else { return }
+        let now = Date()
+        guard change(.spreadLatePeople, { $0.setFollowUps(days, now: now) }) else { return }
+        say(.spreadLatePeople, spread: days.count)
+    }
+
     func restore(_ backup: Backup) {
         guard !isReadOnly else { refuseChange(); return }
         guard change(.restoreBackup, { $0.restore(backup, now: Date()) }) else { return }
@@ -317,8 +330,8 @@ final class AppModel {
 
     /// The words a change leaves behind, when it has any.
     private func say(_ action: Change, followUp: CalendarDay? = nil, kind: InteractionKind? = nil,
-                     imported: Int = 0, showsInWindow: Bool = true) {
-        if let text = action.notice(today: today, followUp: followUp, kind: kind, imported: imported) {
+                     imported: Int = 0, spread: Int = 0, showsInWindow: Bool = true) {
+        if let text = action.notice(today: today, followUp: followUp, kind: kind, imported: imported, spread: spread) {
             notice = Notice(text: text, showsInWindow: showsInWindow)
         }
     }
