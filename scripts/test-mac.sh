@@ -13,11 +13,12 @@ xcodebuild test -project Cram.xcodeproj -scheme CramUITests -derivedDataPath bui
 pid=$!
 ( sleep 720; kill "$pid" 2>/dev/null ) &
 watch=$!
-# When a test says nothing for a while, what the app is doing at that moment tells why.
-( before=0; while sleep 40; do
-    now=$(wc -c < out/failures/log.txt)
-    [ "$now" != "$before" ] || sudo -n sample Cram 2 -file "out/failures/hang-$now.txt" > /dev/null 2>&1 || true
-    before=$now
+# What the app is doing while the tests run tells why one of them hangs.
+( n=0; while [ $n -lt 8 ] && sleep 30; do
+    pid=$(pgrep -x Cram | head -1) || continue
+    n=$((n + 1))
+    sudo -n sample "$pid" 2 -file "out/failures/sample-$n.txt" > "out/failures/sample-$n.log" 2>&1 || true
+    ps -o pid,%cpu,rss,etime,command -p "$pid" >> "out/failures/sample-$n.log" || true
   done ) &
 listen=$!
 passed=yes; wait "$pid" || passed=no
