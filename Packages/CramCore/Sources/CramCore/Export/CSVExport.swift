@@ -33,19 +33,10 @@ public enum CSVExport {
             person.history.map { (person, $0) }
         }.sorted { Interaction.newestFirst($0.1, $1.1) }
         let rows = entries.map { person, interaction in
-            [interaction.day.description, person.name, person.organisation, typeName(interaction.kind), interaction.text]
+            [interaction.day.description, person.name, person.organisation,
+             interaction.kind.rawValue.capitalized, interaction.text]
         }
         return csv(header: header, rows: rows)
-    }
-
-    private static func typeName(_ kind: InteractionKind) -> String {
-        switch kind {
-        case .call: "Call"
-        case .meal: "Meal"
-        case .email: "Email"
-        case .meeting: "Meeting"
-        case .note: "Note"
-        }
     }
 
     private static func csv(header: [String], rows: [[String]]) -> String {

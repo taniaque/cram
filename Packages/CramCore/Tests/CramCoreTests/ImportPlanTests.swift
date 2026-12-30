@@ -348,21 +348,26 @@ import Testing
         #expect(saved[0].modified == now)
     }
 
-    @Test func largeImportMatchesThroughIndexes() {
+    @Test func fiveThousandPeopleMatchQuickly() {
         let existing = (0..<5_000).map { index in
             Person(
                 name: "Person \(index)", emails: ["person\(index)@example.com"], created: created
             )
         }
         let candidates = (0..<5_000).map { index in
-            ImportCandidate(name: "Person \(index)", emails: ["PERSON\(index)@example.com"])
+            ImportCandidate(name: "Person \(index)", emails: ["PERSON\(index)@EXAMPLE.COM"])
         }
+        let start = Date()
         let plan = ImportPlan(candidates: candidates, existing: existing)
+        let elapsed = Date().timeIntervalSince(start)
         #expect(plan.items.count == 5_000)
         #expect(plan.items.allSatisfy { item in
             if case .unchanged = item.outcome { return true }
             return false
         })
+        #if !DEBUG
+        #expect(elapsed < 1.0)
+        #endif
     }
 
     @Test func phoneMatchOutranksNameOrganisationMatch() {
@@ -456,28 +461,6 @@ import Testing
         ]
         let plan = ImportPlan(candidates: candidates, existing: [])
         #expect(plan.items.map(\.candidate.name) == ["Amina Okello", "Jonah Okello"])
-    }
-
-    @Test func fiveThousandPeoplePlanQuickly() {
-        let existing = (0..<5_000).map { index in
-            Person(
-                name: "Person \(index)", emails: ["person\(index)@example.com"], created: created
-            )
-        }
-        let candidates = (0..<5_000).map { index in
-            ImportCandidate(name: "Person \(index)", emails: ["PERSON\(index)@EXAMPLE.COM"])
-        }
-        let start = Date()
-        let plan = ImportPlan(candidates: candidates, existing: existing)
-        let elapsed = Date().timeIntervalSince(start)
-        #expect(plan.items.count == 5_000)
-        #expect(plan.items.allSatisfy { item in
-            if case .unchanged = item.outcome { return true }
-            return false
-        })
-        #if !DEBUG
-        #expect(elapsed < 1.0)
-        #endif
     }
 
     @Test func oddInputDoesNotCrashOrCreateBlankContacts() {

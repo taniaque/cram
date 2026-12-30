@@ -2,8 +2,8 @@ import Testing
 @testable import CramCore
 
 @Test func everyKeywordHasItsKind() {
+    #expect(KindDetector.detect("COFFEE tomorrow") == .meal)
     for word in ["coffee", "lunch", "dinner", "drinks", "drink", "breakfast", "brunch", "tea", "beer"] {
-        #expect(KindDetector.detect("COFFEE tomorrow") == .meal)
         #expect(KindDetector.detect("Had \(word) with Amina") == .meal)
     }
     for word in ["call", "called", "phone", "phoned", "video", "zoom", "rang", "spoke"] {

@@ -103,9 +103,25 @@ enum ImportKeys {
     }
 }
 
-extension ImportCandidate {
-    /// Fills blank fields and adds the contacts the other candidate does not have yet.
-    mutating func fill(from candidate: ImportCandidate) {
+/// The fields an import fills in a person or merges into another candidate.
+protocol ImportFields {
+    var name: String { get set }
+    var role: String { get set }
+    var organisation: String { get set }
+    var linkedIn: String { get set }
+    var emails: [String] { get set }
+    var phones: [String] { get set }
+}
+
+extension Person: ImportFields {}
+extension ImportCandidate: ImportFields {}
+
+extension ImportFields {
+    /// Fills blank fields from the candidate and adds the contacts it does not have yet.
+    /// True when anything changed.
+    @discardableResult
+    mutating func fill(from candidate: ImportCandidate) -> Bool {
+        let before = (name, role, organisation, linkedIn, emails, phones)
         if ImportKeys.isBlank(name), !ImportKeys.isBlank(candidate.name) { name = candidate.name }
         if ImportKeys.isBlank(role), !ImportKeys.isBlank(candidate.role) { role = candidate.role }
         if ImportKeys.isBlank(organisation), !ImportKeys.isBlank(candidate.organisation) {
@@ -114,5 +130,6 @@ extension ImportCandidate {
         if ImportKeys.isBlank(linkedIn), !ImportKeys.isBlank(candidate.linkedIn) { linkedIn = candidate.linkedIn }
         ImportKeys.appendUnique(candidate.emails, to: &emails) { ImportKeys.emailKey($0) }
         ImportKeys.appendUnique(candidate.phones, to: &phones) { ImportKeys.phoneKey($0) }
+        return before != (name, role, organisation, linkedIn, emails, phones)
     }
 }

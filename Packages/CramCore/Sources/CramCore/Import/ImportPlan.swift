@@ -1,5 +1,27 @@
 import Foundation
 
+/// A person as read from an import file, before matching against the library.
+public struct ImportCandidate: Hashable, Sendable {
+    public var name: String
+    public var role: String
+    public var organisation: String
+    public var emails: [String]
+    public var phones: [String]
+    public var linkedIn: String
+
+    public init(
+        name: String, role: String = "", organisation: String = "",
+        emails: [String] = [], phones: [String] = [], linkedIn: String = ""
+    ) {
+        self.name = name
+        self.role = role
+        self.organisation = organisation
+        self.emails = emails
+        self.phones = phones
+        self.linkedIn = linkedIn
+    }
+}
+
 public struct ImportPlan: Sendable {
     public private(set) var items: [Item]
 
@@ -30,10 +52,10 @@ public struct ImportPlan: Sendable {
 
     /// The people to save. Items without a decision use the default: new adds, same merges, perhaps and unchanged skip.
     public func apply(_ decisions: [Int: Decision], existing: [Person], now: Date) -> [Person] {
-        var activeByID: [Person.ID: Person] = [:]
-        for person in existing where person.deleted == nil {
-            if activeByID[person.id] == nil { activeByID[person.id] = person }
-        }
+        let activeByID = Dictionary(
+            existing.filter { $0.deleted == nil }.map { ($0.id, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
 
         var updates: [Person.ID: Person] = [:]
         var additions: [Person] = []
@@ -87,15 +109,7 @@ public struct ImportPlan: Sendable {
 
     private static func merging(_ candidate: ImportCandidate, into person: Person, now: Date) -> Person {
         var result = person
-        if ImportKeys.isBlank(result.name), !ImportKeys.isBlank(candidate.name) { result.name = candidate.name }
-        if ImportKeys.isBlank(result.role), !ImportKeys.isBlank(candidate.role) { result.role = candidate.role }
-        if ImportKeys.isBlank(result.organisation), !ImportKeys.isBlank(candidate.organisation) {
-            result.organisation = candidate.organisation
-        }
-        if ImportKeys.isBlank(result.linkedIn), !ImportKeys.isBlank(candidate.linkedIn) { result.linkedIn = candidate.linkedIn }
-        ImportKeys.appendUnique(candidate.emails, to: &result.emails) { ImportKeys.emailKey($0) }
-        ImportKeys.appendUnique(candidate.phones, to: &result.phones) { ImportKeys.phoneKey($0) }
-        if result != person { result.modified = now }
+        if result.fill(from: candidate) { result.modified = now }
         return result
     }
 }

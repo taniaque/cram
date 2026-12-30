@@ -4,6 +4,18 @@ public enum PeopleFilter: Hashable, Sendable {
     case today, upcoming, everyone, group(PersonGroup.ID)
 }
 
+extension PeopleFilter {
+    /// Whether the person belongs to this filter, ignoring search.
+    func matches(_ person: Person, today: CalendarDay) -> Bool {
+        switch self {
+        case .today: person.followUp.map { $0 <= today } ?? false
+        case .upcoming: person.followUp.map { $0 > today } ?? false
+        case .everyone: true
+        case .group(let id): person.groupID == id
+        }
+    }
+}
+
 public enum DueSection: Int, CaseIterable, Sendable {
     case late, today, nextTwoWeeks, later, noDate
 
@@ -56,14 +68,8 @@ public struct PeopleList: Sendable {
             if comparison != .orderedSame { return comparison == .orderedAscending }
             return a.person.id.uuidString < b.person.id.uuidString
         }
-        todayCount = entries.filter { entry in
-            guard let due = entry.person.followUp else { return false }
-            return due <= today
-        }.count
-        upcomingCount = entries.filter { entry in
-            guard let due = entry.person.followUp else { return false }
-            return due > today
-        }.count
+        todayCount = entries.filter { PeopleFilter.today.matches($0.person, today: today) }.count
+        upcomingCount = entries.filter { PeopleFilter.upcoming.matches($0.person, today: today) }.count
         everyoneCount = entries.count
         groupCounts = entries.reduce(into: [:]) { counts, entry in
             if let id = entry.person.groupID { counts[id, default: 0] += 1 }
@@ -75,16 +81,7 @@ public struct PeopleList: Sendable {
         if !search.allSatisfy(\.isWhitespace) && words.isEmpty { return [] }
         let filtered = dueSorted.filter { entry in
             if !words.isEmpty { return words.allSatisfy { word in entry.searchWords.contains { $0.hasPrefix(word) } } }
-            switch filter {
-            case .today:
-                guard let due = entry.person.followUp else { return false }
-                return due <= today
-            case .upcoming:
-                guard let due = entry.person.followUp else { return false }
-                return due > today
-            case .everyone: return true
-            case .group(let id): return entry.person.groupID == id
-            }
+            return filter.matches(entry.person, today: today)
         }
         var sections: [DueSection: [Person]] = [:]
         for entry in filtered {

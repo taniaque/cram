@@ -14,7 +14,6 @@ public struct LibraryFolder: Sendable {
         }
 
         let decoder = RecordCoding.decoder
-        let metadataURL = url.appendingPathComponent("library.json")
         var unreadable: [String] = []
         var version = 1
         if files.fileExists(atPath: metadataURL.path) {
@@ -33,49 +32,9 @@ public struct LibraryFolder: Sendable {
             try write(Metadata(version: 1), to: metadataURL)
         }
 
-        try makeDirectory("People")
-        try makeDirectory("Groups")
-        var people: [UUID: Person] = [:]
-        var groups: [UUID: PersonGroup] = [:]
-
-        for name in try contents(of: "People").sorted() {
-            guard isRecord(name) else { continue }
-            let file = url.appendingPathComponent("People").appendingPathComponent(name)
-            let data: Data
-            do {
-                data = try Data(contentsOf: file)
-            } catch {
-                unreadable.append(name)
-                continue
-            }
-            do {
-                let person = try decoder.decode(Person.self, from: data)
-                people[person.id] = person
-            } catch {
-                unreadable.append(name)
-                try? quarantine(file)
-            }
-        }
-
-        for name in try contents(of: "Groups").sorted() {
-            guard isRecord(name) else { continue }
-            let file = url.appendingPathComponent("Groups").appendingPathComponent(name)
-            let data: Data
-            do {
-                data = try Data(contentsOf: file)
-            } catch {
-                unreadable.append(name)
-                continue
-            }
-            do {
-                let group = try decoder.decode(PersonGroup.self, from: data)
-                groups[group.id] = group
-            } catch {
-                unreadable.append(name)
-                try? quarantine(file)
-            }
-        }
-
+        try makeRecordFolders()
+        let people = try readRecords("People", id: \Person.id, decoder: decoder, unreadable: &unreadable)
+        let groups = try readRecords("Groups", id: \PersonGroup.id, decoder: decoder, unreadable: &unreadable)
         return LoadResult(
             people: people.keys.sorted().compactMap { people[$0] },
             groups: groups.keys.sorted().compactMap { groups[$0] },
@@ -102,7 +61,6 @@ public struct LibraryFolder: Sendable {
     private func prepare() throws {
         let files = FileManager.default
         try files.createDirectory(at: url, withIntermediateDirectories: true)
-        let metadataURL = url.appendingPathComponent("library.json")
         if files.fileExists(atPath: metadataURL.path) {
             let version = try RecordCoding.decoder.decode(
                 Metadata.self, from: Data(contentsOf: metadataURL)
@@ -111,8 +69,41 @@ public struct LibraryFolder: Sendable {
         } else {
             try write(Metadata(version: 1), to: metadataURL)
         }
+        try makeRecordFolders()
+    }
+
+    private var metadataURL: URL { url.appendingPathComponent("library.json") }
+
+    private func makeRecordFolders() throws {
         try makeDirectory("People")
         try makeDirectory("Groups")
+    }
+
+    /// The readable records in one folder, by id. A file that cannot be read is listed and left
+    /// in place; a file that cannot be decoded is listed and kept aside in Unreadable.
+    private func readRecords<T: Decodable>(
+        _ directory: String, id: KeyPath<T, UUID>, decoder: JSONDecoder, unreadable: inout [String]
+    ) throws -> [UUID: T] {
+        var records: [UUID: T] = [:]
+        for name in try contents(of: directory).sorted() {
+            guard isRecord(name) else { continue }
+            let file = url.appendingPathComponent(directory).appendingPathComponent(name)
+            let data: Data
+            do {
+                data = try Data(contentsOf: file)
+            } catch {
+                unreadable.append(name)
+                continue
+            }
+            do {
+                let record = try decoder.decode(T.self, from: data)
+                records[record[keyPath: id]] = record
+            } catch {
+                unreadable.append(name)
+                try? quarantine(file)
+            }
+        }
+        return records
     }
 
     private func makeDirectory(_ name: String) throws {
@@ -163,6 +154,6 @@ public struct LibraryFolder: Sendable {
     }
 }
 
-public enum LibraryError: Error, Equatable {
+enum LibraryError: Error, Equatable {
     case newerVersion(Int)
 }

@@ -1,26 +1,5 @@
 import Foundation
 
-public struct ImportCandidate: Hashable, Sendable {
-    public var name: String
-    public var role: String
-    public var organisation: String
-    public var emails: [String]
-    public var phones: [String]
-    public var linkedIn: String
-
-    public init(
-        name: String, role: String = "", organisation: String = "",
-        emails: [String] = [], phones: [String] = [], linkedIn: String = ""
-    ) {
-        self.name = name
-        self.role = role
-        self.organisation = organisation
-        self.emails = emails
-        self.phones = phones
-        self.linkedIn = linkedIn
-    }
-}
-
 public enum LinkedInExport {
     public enum Problem: Error, Equatable { case notText, noHeader, empty }
 
@@ -66,31 +45,25 @@ public enum LinkedInExport {
 
     private static func decode(_ data: Data) throws -> String {
         let bytes = [UInt8](data)
-        if bytes.starts(with: [0xFF, 0xFE]) {
-            guard bytes.count.isMultiple(of: 2) else { throw Problem.notText }
-            var codeUnits: [UInt16] = []
-            codeUnits.reserveCapacity((bytes.count - 2) / 2)
-            var index = 2
-            while index < bytes.count {
-                codeUnits.append(UInt16(bytes[index]) | (UInt16(bytes[index + 1]) << 8))
-                index += 2
-            }
-            return String(decoding: codeUnits, as: UTF16.self)
-        }
-        if bytes.starts(with: [0xFE, 0xFF]) {
-            guard bytes.count.isMultiple(of: 2) else { throw Problem.notText }
-            var codeUnits: [UInt16] = []
-            codeUnits.reserveCapacity((bytes.count - 2) / 2)
-            var index = 2
-            while index < bytes.count {
-                codeUnits.append((UInt16(bytes[index]) << 8) | UInt16(bytes[index + 1]))
-                index += 2
-            }
-            return String(decoding: codeUnits, as: UTF16.self)
-        }
+        if bytes.starts(with: [0xFF, 0xFE]) { return try utf16(bytes, bigEndian: false) }
+        if bytes.starts(with: [0xFE, 0xFF]) { return try utf16(bytes, bigEndian: true) }
         if let text = String(data: data, encoding: .utf8) { return text }
         if let text = String(data: data, encoding: .windowsCP1252) { return text }
         throw Problem.notText
+    }
+
+    /// UTF-16 behind its two-byte byte order mark.
+    private static func utf16(_ bytes: [UInt8], bigEndian: Bool) throws -> String {
+        guard bytes.count.isMultiple(of: 2) else { throw Problem.notText }
+        var codeUnits: [UInt16] = []
+        codeUnits.reserveCapacity((bytes.count - 2) / 2)
+        var index = 2
+        while index < bytes.count {
+            let first = UInt16(bytes[index]), second = UInt16(bytes[index + 1])
+            codeUnits.append(bigEndian ? (first << 8) | second : first | (second << 8))
+            index += 2
+        }
+        return String(decoding: codeUnits, as: UTF16.self)
     }
 
     private static func collapsed(_ text: String) -> String {
