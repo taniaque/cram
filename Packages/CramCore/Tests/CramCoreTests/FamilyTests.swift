@@ -482,3 +482,28 @@ private func entry(
     // The child seen through the partner is not in the owner's own column.
     #expect(!aminaRow.contains("Bo"))
 }
+
+@Test func aPartnersChildIsKeptWhenSomeoneElseInTheFamilyHasThatName() {
+    let partner = Person(name: "Jonas Example", family: [FamilyMember(relation: .child, name: "Leo")])
+    let person = Person(name: "Sofie Example", family: [
+        FamilyMember(relation: .partner, personID: partner.id, name: partner.name),
+        FamilyMember(relation: .sibling, name: "Leo"),
+    ])
+    let entries = FamilyIndex(people: [person, partner]).entries(for: person.id)
+    #expect(entries.map(\.relation) == [.partner, .child, .sibling])
+}
+
+@Test func someoneWhoLinksHereTwiceIsShownOnce() {
+    let person = Person(name: "Sofie Example")
+    let other = Person(name: "Jonas Example", family: [
+        FamilyMember(relation: .partner, personID: person.id, name: person.name),
+        FamilyMember(relation: .relative, personID: person.id, name: person.name),
+    ])
+    let child = Person(name: "Leo Example", family: [FamilyMember(relation: .parent, personID: person.id, name: person.name)])
+    let partner = Person(name: "Mia Example", family: [
+        FamilyMember(relation: .partner, personID: person.id, name: person.name),
+        FamilyMember(relation: .child, personID: child.id, name: "Leo, as he was called before"),
+    ])
+    let entries = FamilyIndex(people: [person, other, child, partner]).entries(for: person.id)
+    #expect(entries.map(\.name) == ["Jonas Example", "Mia Example", "Leo Example"])
+}

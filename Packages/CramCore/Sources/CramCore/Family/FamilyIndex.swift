@@ -57,7 +57,7 @@ public struct FamilyIndex: Sendable {
         var entries: [FamilyEntry] = []
         var memberIDs = Set<FamilyMember.ID>()
         var contactIDs = Set<Person.ID>()
-        var foldedNames = Set<String>()
+        var childNames = Set<String>()
 
         // a. The person's own list. A linked contact gives today's name; otherwise the stored one.
         for member in person.family {
@@ -70,7 +70,7 @@ public struct FamilyIndex: Sendable {
             if memberIDs.insert(entry.id).inserted {
                 entries.append(entry)
                 if let personID = member.personID { contactIDs.insert(personID) }
-                foldedNames.insert(Text.folded(entry.name))
+                if entry.relation == .child { childNames.insert(Text.folded(entry.name)) }
             }
         }
 
@@ -86,7 +86,8 @@ public struct FamilyIndex: Sendable {
             )
             if memberIDs.insert(entry.id).inserted {
                 entries.append(entry)
-                foldedNames.insert(Text.folded(entry.name))
+                contactIDs.insert(owner.id)
+                if entry.relation == .child { childNames.insert(Text.folded(entry.name)) }
             }
         }
 
@@ -102,7 +103,7 @@ public struct FamilyIndex: Sendable {
                 let linked = member.personID.flatMap { peopleByID[$0] }
                 let name = linked?.name ?? member.name
                 if let personID = member.personID, contactIDs.contains(personID) { continue }
-                if foldedNames.contains(Text.folded(name)) { continue }
+                if childNames.contains(Text.folded(name)) { continue }
                 let entry = FamilyEntry(
                     id: member.id, owner: partner.id, member: member, relation: .child,
                     person: linked, name: name, through: partner
@@ -110,7 +111,7 @@ public struct FamilyIndex: Sendable {
                 if memberIDs.insert(entry.id).inserted {
                     entries.append(entry)
                     if let personID = member.personID { contactIDs.insert(personID) }
-                    foldedNames.insert(Text.folded(name))
+                    childNames.insert(Text.folded(name))
                 }
             }
         }
