@@ -1,0 +1,44 @@
+# Personal data: contacts, exports, databases, backups
+*.vcf
+*.vcard
+*.abbu
+*.csv
+*.tsv
+*.xls
+*.xlsx
+*.db
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.store
+*.store-*
+*.crambackup
+
+# Keys and signing
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.cer
+*.mobileprovision
+*.keychain
+
+# Build output
+.build/
+build/
+DerivedData/
+*.xcodeproj/
+*.xcworkspace/
+*.xcresult
+*.app
+*.zip
+*.dmg
+*.pkg
+__pycache__/
+
+# System and local tools
+.DS_Store
+.claude/
+.vibe/

@@ -1,0 +1,33 @@
+# Source of the Xcode project. Run `xcodegen generate` to create Cram.xcodeproj, which is not committed.
+name: Cram
+options:
+  bundleIdPrefix: io.github.taniaque
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+packages:
+  CramCore:
+    path: Packages/CramCore
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: "-"
+    DEAD_CODE_STRIPPING: YES
+targets:
+  Cram:
+    type: application
+    platform: macOS
+    sources: [App/Sources]
+    dependencies:
+      - package: CramCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.taniaque.cram
+        CODE_SIGN_ENTITLEMENTS: App/Cram.entitlements
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
+        INFOPLIST_KEY_NSContactsUsageDescription: Cram copies the people you choose from Contacts. They stay on this Mac.
