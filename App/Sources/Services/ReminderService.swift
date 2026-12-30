@@ -2,7 +2,8 @@ import CramCore
 import Foundation
 import UserNotifications
 
-actor ReminderService {
+@MainActor
+final class ReminderService {
     private let center: UNUserNotificationCenter
     private let onOpen: @Sendable @MainActor (String) -> Void
     private let onPermission: @Sendable @MainActor (UNAuthorizationStatus) -> Void
@@ -12,11 +13,9 @@ actor ReminderService {
     private var lastStatus: UNAuthorizationStatus?
     private var pending: Task<Void, Never>?
     private var revision = 0
-    private var hadFollowUp: Bool
     private var permissionPending = false
 
     init(
-        people: [Person] = [],
         center: UNUserNotificationCenter = .current(),
         open: @escaping @Sendable @MainActor (String) -> Void,
         permission: @escaping @Sendable @MainActor (UNAuthorizationStatus) -> Void
@@ -25,7 +24,6 @@ actor ReminderService {
         self.onOpen = open
         self.onPermission = permission
         self.delegate = NotificationDelegate(open: open)
-        self.hadFollowUp = people.contains { $0.followUp != nil }
         center.delegate = delegate
         Task { await self.refreshPermission() }
     }
@@ -34,13 +32,11 @@ actor ReminderService {
         pending?.cancel()
         revision += 1
         let currentRevision = revision
-        let hasFollowUp = people.contains { $0.followUp != nil }
-        if !hasFollowUp {
-            permissionPending = false
-        } else if !hadFollowUp {
+        if people.contains(where: { $0.followUp != nil }), !requested {
             permissionPending = true
+        } else if !people.contains(where: { $0.followUp != nil }) {
+            permissionPending = false
         }
-        hadFollowUp = hasFollowUp
         let requestPermission = permissionPending
         pending = Task { [weak self] in
             do { try await Task.sleep(for: .seconds(1)) } catch { return }
@@ -59,7 +55,7 @@ actor ReminderService {
         authorised = status == .authorized || status == .provisional
         guard status != lastStatus else { return }
         lastStatus = status
-        await onPermission(status)
+        onPermission(status)
     }
 
     private func replaceNotifications(
@@ -72,7 +68,8 @@ actor ReminderService {
                 do {
                     _ = try await center.requestAuthorization(options: [.alert, .sound])
                 } catch {
-                    // The permission callback reports the current status in plain words.
+                    requested = false
+                    permissionPending = true
                 }
             }
         }
@@ -115,11 +112,17 @@ private nonisolated final class NotificationDelegate: NSObject, UNUserNotificati
         _ center: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse,
         withCompletionHandler completionHandler: @escaping () -> Void
-    ) {
+    ) async {
         let id = response.notification.request.content.userInfo["reminder"] as? String
-        Task { @MainActor in
-            if let id { self.onOpen(id) }
-            completionHandler()
-        }
+        if let id { await onOpen(id) }
+        completionHandler()
+    }
+
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) async {
+        completionHandler([.banner, .sound])
     }
 }

@@ -99,7 +99,6 @@ final class AppModel {
                 model?.alert = AppAlert(title: "Your library was not saved", message: message)
             }
             model.reminderService = ReminderService(
-                people: library.people,
                 open: { [weak model] reminder in model?.openReminder(reminder) },
                 permission: { [weak model] status in model?.remindersPermissionChanged(status) }
             )
@@ -144,9 +143,19 @@ final class AppModel {
         if change("Add history entry", { library in
             library.log(
                 trimmed, for: id, today: today, followUp: followUp,
-                kind: kind ?? KindDetector.detect(trimmed), now: now,
-                kindIsChosen: kind != nil
+                kind: kind ?? KindDetector.detect(trimmed), now: now
             )
+            if kind == nil,
+               var person = library.person(id),
+               let entry = person.history.first(where: {
+                   $0.created == now && $0.day == today && $0.text == trimmed
+               })
+            {
+                var updatedEntry = entry
+                updatedEntry.kindIsChosen = false
+                person.record(updatedEntry)
+                library.put(person, now: now)
+            }
         }) {
             confirmFollowUp(for: id)
         }
@@ -303,10 +312,10 @@ final class AppModel {
         var updated = Library(people: before.allPeople, groups: before.allGroups)
         let currentPeople = Dictionary(uniqueKeysWithValues: updated.allPeople.map { ($0.id, $0) })
         let currentGroups = Dictionary(uniqueKeysWithValues: updated.allGroups.map { ($0.id, $0) })
-        for person in target.allPeople where currentPeople[person.id] == nil && person.deleted == nil {
+        for person in before.allPeople where currentPeople[person.id] == nil && person.deleted == nil {
             updated.deletePerson(person.id, now: now)
         }
-        for group in target.allGroups where currentGroups[group.id] == nil && group.deleted == nil {
+        for group in before.allGroups where currentGroups[group.id] == nil && group.deleted == nil {
             updated.deleteGroup(group.id, now: now)
         }
         for person in target.allPeople where currentPeople[person.id] != person {
@@ -404,10 +413,10 @@ final class AppModel {
         case .authorized, .provisional:
             reminderStatus = "Follow-up reminders are on."
         case .denied:
-            reminderStatus = "Reminders are off. Turn on Cram in System Settings › Notifications to receive follow-up reminders."
+            reminderStatus = "Reminders are off. Turn on Cram in System Settings > Notifications to receive follow-up reminders."
             alert = AppAlert(
                 title: "Reminders are off",
-                message: "Cram will keep working without notifications. To turn them on, open System Settings › Notifications and allow Cram."
+                message: "Cram will keep working without notifications. To turn them on, open System Settings > Notifications and allow Cram."
             )
         case .notDetermined:
             reminderStatus = "Reminders are off. Set a follow-up to turn them on."

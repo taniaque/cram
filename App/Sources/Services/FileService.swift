@@ -8,26 +8,35 @@ enum FileService {
     private static let backupType = UTType(filenameExtension: "crambackup") ?? .data
 
     static func chooseLinkedInCSV() async -> URL? {
-        await chooseFile(types: [csvType], title: "Choose a LinkedIn Connections CSV")
+        await chooseFile(types: [csvType], title: "Choose LinkedIn Connections")
     }
 
     static func chooseBackup() async -> URL? {
-        await chooseFile(types: [backupType], title: "Choose a Cram Backup")
+        await chooseFile(types: [backupType], title: "Choose a Backup")
     }
 
     static func saveBackup(_ backup: Backup, today: CalendarDay) async -> URL? {
-        let panel = savePanel(
-            title: "Save a Cram Backup", name: Backup.fileName(for: today), types: [backupType]
-        )
-        return await panel.begin() == .OK ? panel.url : nil
+        guard let panel = savePanel(
+            title: "Save a Backup", name: Backup.fileName(for: today), types: [backupType]
+        ), await panel.begin() == .OK, let url = panel.url else { return nil }
+        do {
+            try backup.data().write(to: url, options: .atomic)
+            return url
+        } catch {
+            let alert = NSAlert()
+            alert.messageText = "The backup could not be saved"
+            alert.informativeText = "\(error.localizedDescription) Choose another location and try again."
+            alert.runModal()
+            return nil
+        }
     }
 
     static func savePeopleCSV() async -> URL? {
-        await saveFile(title: "Save People CSV", name: "People.csv", types: [csvType])
+        await saveFile(title: "Save People", name: "People.csv", types: [csvType])
     }
 
     static func saveHistoryCSV() async -> URL? {
-        await saveFile(title: "Save History CSV", name: "History.csv", types: [csvType])
+        await saveFile(title: "Save History", name: "History.csv", types: [csvType])
     }
 
     private static func chooseFile(types: [UTType], title: String) async -> URL? {
