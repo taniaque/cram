@@ -23,7 +23,8 @@ Milestone 2, the screens, is merged. Cram builds, starts and quits on a real Mac
 - [x] Birthdays for contacts too, and a notification on the day for everyone's, family included. The owner chose this on 30 December 2026. On the day the person also stands in Today until something is logged with them
 - [x] Tests that operate the real app on the Mac builder (`UITests`, `scripts/test-mac.sh`): all 13 pass. Those for family are written, birthdays still need one
 - [x] Corrections from a check of the whole app against 14 real situations
-- [ ] Today becomes a screen of its own for the day, and its filter moves into Everyone. The owner asked for this on 30 December 2026: Today looked like Everyone with a filter. Two workers look at how other apps, not only contact apps, build their first screen; then the lead decides the design
+- [x] Corrections for VoiceOver, keyboard and dark mode from a check of the whole app
+- [ ] Today becomes a screen of its own for the day, and its filter moves into Everyone as "Due". The owner asked for this on 30 December 2026: Today looked like Everyone with a filter. The design is decided after a look at planners, briefings, plant care and other apps: the date and one sentence, a strip of seven days, "Talk to" with the note unfolding in place, "You promised", "Birthdays", "Worth a hello" with one person a day, "Done today". Built on `work/today-core` (rules, `DayPlan`) and `work/today-screen`
 - [ ] Second versions kept for a comparison by picture: `work/window-b`, `work/import-b`
 
 Milestone 3, the first version on the owner's Mac: accessibility pass, keyboard only, 5,000 people, first release build.
