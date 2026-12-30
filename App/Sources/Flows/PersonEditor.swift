@@ -328,9 +328,10 @@ struct PersonEditor: View {
         draft.phones = cleanValues(phoneRows.map(\.text))
         draft.tags = cleanedTags(draft.tags)
         addTag()
-        draft.tags = cleanedTags(draft.tags)
         guard model.save(draft) else { return }
         if isNew {
+            // A search shows its results, not the library view the new person must appear in.
+            model.search = ""
             if !model.list.sections(model.filter, search: model.search).contains(where: { section in
                 section.people.contains { $0.id == draft.id }
             }) {
