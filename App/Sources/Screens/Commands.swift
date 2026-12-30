@@ -87,6 +87,14 @@ struct ScreenCommands: Commands {
             Button("In a week") { setFollowUp(model.today.adding(days: 7)) }
             Button("In a month") { setFollowUp(model.today.adding(months: 1)) }
             Button("In 3 months") { setFollowUp(model.today.adding(months: 3)) }
+            Menu("Rhythm") {
+                ForEach(Rhythm.choices, id: \.self) { choice in
+                    Button(choice.title) { setRhythm(choice) }
+                }
+                Divider()
+                Button("No rhythm") { setRhythm(nil) }
+            }
+            .disabled(model.selection == nil)
             Divider()
             Button("Write a note") { window.focusRequest = .note }
                 .keyboardShortcut("l", modifiers: .command)
@@ -97,5 +105,10 @@ struct ScreenCommands: Commands {
     private func setFollowUp(_ day: CalendarDay) {
         guard let id = model.selection else { return }
         model.setFollowUp(day, for: id)
+    }
+
+    private func setRhythm(_ rhythm: Rhythm?) {
+        guard let id = model.selection else { return }
+        model.setRhythm(rhythm, for: id)
     }
 }

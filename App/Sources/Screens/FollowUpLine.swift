@@ -10,8 +10,9 @@ struct FollowUpLine: View {
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 10) { due; pills }
-            VStack(alignment: .leading, spacing: 10) { due; pills }
+            HStack(spacing: 10) { due; rhythmMenu; pills }
+            VStack(alignment: .leading, spacing: 10) { due; HStack(spacing: 10) { rhythmMenu; pills } }
+            VStack(alignment: .leading, spacing: 10) { due; rhythmMenu; pills }
         }
         .popover(isPresented: $pickingDate, arrowEdge: .bottom) {
             VStack(spacing: 14) {
@@ -50,6 +51,31 @@ struct FollowUpLine: View {
             Button("In 3 months") { model.setFollowUp(model.today.adding(months: 3), for: person.id) }
         }
         .buttonStyle(PillButtonStyle())
+    }
+
+    /// The rhythm, as one quiet menu between the due text and the pills: no icon, no box.
+    private var rhythmMenu: some View {
+        Menu {
+            ForEach(Rhythm.choices, id: \.self) { choice in
+                Button { model.setRhythm(choice, for: person.id) } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "checkmark")
+                            .opacity(person.rhythm == choice ? 1 : 0)
+                        Text(choice.title)
+                    }
+                }
+            }
+            Divider()
+            Button("No rhythm") { model.setRhythm(nil, for: person.id) }
+        } label: {
+            Text(person.rhythm.map { $0.title } ?? "Set a rhythm")
+                .foregroundStyle(Palette.secondary)
+        }
+        .menuStyle(.button)
+        .menuIndicator(.hidden)
+        .font(.bodyText)
+        .accessibilityLabel("Rhythm, " + (person.rhythm.map { $0.title.lowercased() } ?? "set a rhythm"))
+        .help("Choose a rhythm")
     }
 
     private var dateBinding: Binding<Date> {

@@ -185,6 +185,13 @@ final class AppModel {
         say(.changeFollowUp, followUp: day)
     }
 
+    func setRhythm(_ rhythm: Rhythm?, for id: Person.ID) {
+        guard !isReadOnly else { refuseChange(); return }
+        let now = Date()
+        guard change(.changeRhythm, { $0.setRhythm(rhythm, for: id, now: now) }) else { return }
+        say(.changeRhythm, rhythm: rhythm)
+    }
+
     func setKind(_ kind: InteractionKind, interaction: Interaction.ID, person: Person.ID) {
         guard !isReadOnly else { refuseChange(); return }
         let now = Date()
@@ -265,8 +272,8 @@ final class AppModel {
     }
 
     /// The words a change leaves behind, when it has any.
-    private func say(_ action: Change, followUp: CalendarDay? = nil, kind: InteractionKind? = nil, imported: Int = 0) {
-        if let text = action.notice(today: today, followUp: followUp, kind: kind, imported: imported) {
+    private func say(_ action: Change, followUp: CalendarDay? = nil, rhythm: Rhythm? = nil, kind: InteractionKind? = nil, imported: Int = 0) {
+        if let text = action.notice(today: today, followUp: followUp, rhythm: rhythm, kind: kind, imported: imported) {
             notice = text
         }
     }
