@@ -632,6 +632,27 @@ final class CramUITests: XCTestCase {
         gone(element(words))
     }
 
+    func testWhoIntroducedTheOwnerIsKeptFromTheNote() {
+        app.typeKey("3", modifierFlags: .command)
+        title("Everyone")
+        row("Mei Tanaka").click()
+        note.click()
+        app.typeText("Lunch. Jonas introduced us")
+        see("Jonas Lindqvist introduced you to Mei Tanaka")
+        element("Don’t keep who introduced you").click()
+        see("Not kept as an introduction")
+        element("Keep who introduced you").click()
+        gone(element("Not kept as an introduction"))
+        app.typeKey(.return, modifierFlags: .command)
+        scrollTo("Met through")
+        see("Met through")
+        see(linked("Jonas Lindqvist"))
+        linked("Jonas Lindqvist").click()
+        selected(row("Jonas Lindqvist"))
+        scrollTo("Introduced you to")
+        see(linked("Mei Tanaka"))
+    }
+
     func testWhoIntroducedSomeoneIsAddedAndOpens() {
         app.typeKey("3", modifierFlags: .command)
         title("Everyone")

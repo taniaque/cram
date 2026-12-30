@@ -151,6 +151,24 @@ private func csvPeopleFixture() -> ([Person], [PersonGroup]) {
     #expect(CSVExport.people([person], groups: groups).contains(",Current,"))
 }
 
+@Test func introductionsExportReadsBothSourcesAndUsesYouForTheOwner() throws {
+    let jonas = Person(name: "Jonas Lindqvist", created: Date(timeIntervalSince1970: 1))
+    let amina = Person(name: "Amina Okello", metThrough: PersonLink(personID: jonas.id, name: "Jonas Lindqvist"),
+                       history: [Interaction(day: day("2026-11-01"), text: "Met", kind: .note,
+                                             created: Date(timeIntervalSince1970: 1))],
+                       created: Date(timeIntervalSince1970: 1))
+    let mei = Person(name: "Mei Tanaka", created: Date(timeIntervalSince1970: 1))
+    var library = Library(people: [amina, jonas, mei])
+    library.log(note: "Coffee, at the harbour", for: amina.id, today: day("2027-01-03"),
+                introduced: [mei.id], now: Date(timeIntervalSince1970: 2))
+    let rows = try CSV.parse(CSVExport.introductions(library.people))
+    #expect(rows[0] == ["Date", "Introduced by", "Person", "Introduced to", "Note"])
+    #expect(rows.count == 3)
+    #expect(rows[1] == ["2027-01-03", "You", "Mei Tanaka", "Amina Okello", "Coffee, at the harbour"])
+    #expect(rows[2] == ["2026-11-01", "Jonas Lindqvist", "Amina Okello", "You", ""])
+    #expect(CSVExport.introductions([]) == bom + "Date,Introduced by,Person,Introduced to,Note\r\n")
+}
+
 @Test func csvHandlesEmptyAndOddInput() {
     #expect(CSVExport.people([], groups: []) == bom + "Name,Role,Organisation,Emails,Phones,LinkedIn,Birthday,Group,Tags,Follow up,Not suggested,Cares about,You promised,Family,Met through,Last contact\r\n")
     #expect(CSVExport.history([]) == bom + "Date,Name,Organisation,Type,Note,Introduced to\r\n")

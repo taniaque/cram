@@ -71,6 +71,13 @@ public enum CSVExport {
         return csv(header: header, rows: rows)
     }
 
+    /// One row per introduction, newest first, made by the owner or for them.
+    public static func introductions(_ people: [Person]) -> String {
+        csv(header: ["Date", "Introduced by", "Person", "Introduced to", "Note"], rows: Introductions.all(people).map {
+            [$0.day?.description ?? "", $0.introducer?.name ?? "You", $0.person.name, $0.to?.name ?? "You", $0.note]
+        })
+    }
+
     private static func csv(header: [String], rows: [[String]]) -> String {
         let phones = header.firstIndex(of: "Phones")
         let lines = ([header] + rows).map { row in

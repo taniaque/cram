@@ -18,6 +18,7 @@ enum Snapshots {
             ("person-late", large, { SnapshotContent.mode(.person) }),
             ("composing", large, { SnapshotContent.mode(.composing) }),
             ("introducing", large, { SnapshotContent.mode(.introducing) }),
+            ("introduced-by", tall, { SnapshotContent.mode(.introducedBy) }),
             ("introduced", tall, { SnapshotContent.mode(.introduced) }),
             ("everyone", large, { SnapshotContent.mode(.everyone) }),
             ("everyone-due", large, { SnapshotContent.mode(.everyoneDue) }),
@@ -75,7 +76,7 @@ enum Snapshots {
 }
 
 private enum SnapshotMode {
-    case today, todayOpen, todayCard, todayDone, todayPage, person, composing, introducing, introduced,
+    case today, todayOpen, todayCard, todayDone, todayPage, person, composing, introducing, introducedBy, introduced,
          everyone, everyoneDue, notSuggested, search, searchNotes, manyLate, empty, caughtUp, longList, notice
 }
 
@@ -115,7 +116,7 @@ private enum SnapshotContent {
         switch mode {
         case .today, .todayOpen, .todayCard, .todayDone, .todayPage, .caughtUp:
             break
-        case .person, .composing, .introducing, .introduced, .everyone, .everyoneDue, .notSuggested, .search, .searchNotes, .notice:
+        case .person, .composing, .introducing, .introducedBy, .introduced, .everyone, .everyoneDue, .notSuggested, .search, .searchNotes, .notice:
             model.filter = .everyone
             model.selection = amina
         case .manyLate:
@@ -197,6 +198,10 @@ private enum SnapshotContent {
         }
         if mode == .introducing, let id = model.selection {
             state.noteDrafts[id] = "Coffee. Introduced her to Rafael about the harvest loans. Follow up in 2 weeks"
+        }
+        if mode == .introducedBy, let mei = model.library.people.first(where: { $0.name == "Mei Tanaka" })?.id {
+            model.selection = mei
+            state.noteDrafts[mei] = "Lunch at the harbour. Jonas introduced us"
         }
         if mode == .introduced {
             model.selection = model.library.people.first { $0.name == "Jonas Lindqvist" }?.id

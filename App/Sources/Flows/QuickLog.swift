@@ -26,6 +26,9 @@ struct QuickLog: View {
     private var introductions: [Introduction] {
         selected.map { window.introductions(in: window.quickLogDraft.note, on: $0, library: model.library) } ?? []
     }
+    private var introducedBy: [IntroducedByHint] {
+        selected.map { window.introducedBy(in: window.quickLogDraft.note, on: $0, library: model.library) } ?? []
+    }
     /// "Amina: coffee" in the person field means the name "Amina" and a note "coffee".
     private var splitQuery: (name: String, note: String)? {
         guard let colon = window.quickLogDraft.personText.firstIndex(of: ":") else { return nil }
@@ -101,6 +104,7 @@ struct QuickLog: View {
                                   introductions: introductions, onEscape: { dismiss() })
                             .frame(minHeight: 140, alignment: .top)
                         NoteHints(text: window.quickLogDraft.note, person: selected, introductions: introductions,
+                                  introducedBy: introducedBy,
                                   announcesChanges: !saving, ignoredPhrase: $window.quickLogDraft.ignoredPhrase)
                     }
                     if let savedMessage {
@@ -248,15 +252,18 @@ struct QuickLog: View {
         savedMessage = nil
         let draft = window.quickLogDraft
         let introduced = introductions.filter { !$0.ignored }.compactMap(\.person)
+        let metThrough = introducedBy.filter { !$0.ignored }.map(\.found)
         let entry: Interaction.ID?
         if model.library.person(selected.id) == nil {
             // The person and their first note are one change, so one undo takes both back.
             model.undoManager?.beginUndoGrouping()
             model.save(selected)
-            entry = model.log(draft.note, for: selected.id, ignoring: draft.ignoredPhrase, introduced: introduced)
+            entry = model.log(draft.note, for: selected.id, ignoring: draft.ignoredPhrase,
+                              introduced: introduced, metThrough: metThrough)
             model.undoManager?.endUndoGrouping()
         } else {
-            entry = model.log(draft.note, for: selected.id, ignoring: draft.ignoredPhrase, introduced: introduced)
+            entry = model.log(draft.note, for: selected.id, ignoring: draft.ignoredPhrase,
+                              introduced: introduced, metThrough: metThrough)
         }
         guard entry != nil else { saving = false; return }
         var message = "Saved for \(selected.firstName)\(Change.also(on: introduced.map(\.name)))."
