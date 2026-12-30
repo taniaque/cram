@@ -8,7 +8,9 @@ struct Brief: View {
     @State private var promised = ""
     @State private var editing: Field?
     @State private var editingPersonID: Person.ID?
+    @State private var keepingPromise = false
     @FocusState private var focused: Field?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private enum Field: Hashable { case caresAbout, promised }
 
@@ -36,8 +38,13 @@ struct Brief: View {
                 if editing == .promised {
                     field("What you promised", text: $promised, field: .promised)
                 } else {
-                    editable(promised.isEmpty ? "Add what you promised" : promised,
-                             empty: promised.isEmpty, strong: !promised.isEmpty) { begin(.promised) }
+                    HStack(alignment: .top, spacing: 8) {
+                        if !promised.isEmpty && !model.isReadOnly {
+                            keepButton
+                        }
+                        editable(promised.isEmpty ? "Add what you promised" : promised,
+                                 empty: promised.isEmpty, strong: !promised.isEmpty) { begin(.promised) }
+                    }
                 }
             }
         }
@@ -73,14 +80,34 @@ struct Brief: View {
 
     private func editable(_ value: String, empty: Bool, strong: Bool = false,
                           action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(value)
-                .font(strong ? .bodyStrong : .bodyText)
-                .foregroundStyle(empty ? Palette.secondary : Palette.ink)
-                .fixedSize(horizontal: false, vertical: true)
-                .contentShape(Rectangle())
+        EditableText(value: value, empty: empty, strong: strong, action: action)
+    }
+
+    private var keepButton: some View {
+        Button {
+            keepingPromise = true
+            Task {
+                try? await Task.sleep(for: .milliseconds(350))
+                model.keepPromise(for: person.id)
+                keepingPromise = false
+            }
+        } label: {
+            ZStack {
+                Circle().stroke(Palette.secondary, lineWidth: 1.5)
+                if keepingPromise {
+                    Circle().fill(Palette.done)
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(.white)
+                }
+            }
+            .frame(width: 16, height: 16)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .disabled(keepingPromise)
+        .accessibilityLabel("Mark as kept")
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: keepingPromise)
     }
 
     private func field(_ title: String, text: Binding<String>, field: Field) -> some View {
@@ -89,9 +116,7 @@ struct Brief: View {
             .focused($focused, equals: field)
             .onSubmit(commit)
             .onKeyPress(.escape) {
-                editing = nil
-                editingPersonID = nil
-                focused = nil
+                cancel()
                 return .handled
             }
     }
@@ -104,6 +129,16 @@ struct Brief: View {
         editingPersonID = person.id
         editing = field
         focused = field
+    }
+
+    private func cancel() {
+        let id = editingPersonID ?? person.id
+        let current = model.library.person(id) ?? person
+        caresAbout = current.caresAbout
+        promised = current.promised
+        editing = nil
+        editingPersonID = nil
+        focused = nil
     }
 
     private func commit() {
@@ -130,5 +165,31 @@ struct Brief: View {
         editing = nil
         editingPersonID = nil
         focused = nil
+    }
+}
+
+/// Text that turns into a field when it is clicked. The pointer shows that; nothing else does.
+struct EditableText: View {
+    let value: String
+    var empty = false
+    var strong = false
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Text(value)
+                .font(strong ? .bodyStrong : .bodyText)
+                .foregroundStyle(empty ? Palette.secondary : Palette.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .background {
+                    // Reaches outside the text, so the text stays in line with everything around it.
+                    if hovering { RoundedRectangle(cornerRadius: 6).fill(Palette.hover).padding(-4) }
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .accessibilityHint("Edit")
     }
 }

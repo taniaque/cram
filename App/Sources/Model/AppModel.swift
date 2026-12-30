@@ -226,12 +226,21 @@ final class AppModel {
         say(.deleteEntry)
     }
 
+    func keepPromise(for id: Person.ID) {
+        guard !isReadOnly else { refuseChange(); return }
+        guard var updated = library.person(id), !updated.promised.isEmpty else { return }
+        updated.promised = ""
+        let now = Date()
+        guard change(.keepPromise, { $0.put(updated, now: now) }) else { return }
+        say(.keepPromise)
+    }
+
+    /// False only when nothing can be saved, so the editor stays open. Saving without a change is fine.
     @discardableResult
     func save(_ person: Person) -> Bool {
         guard !isReadOnly else { refuseChange(); return false }
         let now = Date()
-        guard change(.savePerson, { $0.put(person, now: now) }) else { return false }
-        say(.savePerson)
+        if change(.savePerson, { $0.put(person, now: now) }) { say(.savePerson) }
         return true
     }
 
@@ -239,8 +248,7 @@ final class AppModel {
     func save(_ group: PersonGroup) -> Bool {
         guard !isReadOnly else { refuseChange(); return false }
         let now = Date()
-        guard change(.saveGroup, { $0.put(group, now: now) }) else { return false }
-        say(.saveGroup)
+        if change(.saveGroup, { $0.put(group, now: now) }) { say(.saveGroup) }
         return true
     }
 
