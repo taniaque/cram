@@ -10,7 +10,7 @@ struct FollowUpLine: View {
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 10) { due; pills }
+            HStack(spacing: 16) { due; pills }
             VStack(alignment: .leading, spacing: 10) { due; pills }
         }
         .popover(isPresented: $pickingDate, arrowEdge: .bottom) {
@@ -30,13 +30,14 @@ struct FollowUpLine: View {
     private var due: some View {
         Button { pickingDate = true } label: {
             HStack(spacing: 9) {
-                Image(systemName: "calendar").foregroundStyle(Palette.rose)
-                Text(person.followUp.map { DueText.long($0, today: model.today, locale: Locale(identifier: "en_GB")) } ?? "Set a follow-up")
+                Image(systemName: "calendar").font(.system(size: 17, weight: .medium))
+                    .foregroundStyle(Palette.rose).accessibilityHidden(true)
+                Text(person.followUp.map { DueText.long($0, today: model.today) } ?? "Set a follow-up")
                     .foregroundStyle(late ? Palette.late : Palette.ink)
                     .fixedSize(horizontal: false, vertical: true)
                     .multilineTextAlignment(.leading)
             }
-            .font(.bodyText)
+            .font(.bodyStrong)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -52,7 +53,7 @@ struct FollowUpLine: View {
     }
 
     private func pill(_ title: String, day: CalendarDay) -> some View {
-        let date = DueText.dateWithWeekday(day, today: model.today, locale: Locale(identifier: "en_GB"))
+        let date = DueText.dateWithWeekday(day, today: model.today)
         return Button(title) { model.setFollowUp(day, for: person.id) }
             .buttonStyle(PillButtonStyle())
             .help(date)

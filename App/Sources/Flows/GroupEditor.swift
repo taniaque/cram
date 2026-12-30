@@ -12,7 +12,11 @@ struct GroupEditor: View {
     @FocusState private var nameFocused: Bool
     @FocusState private var focusedColour: GroupColour?
 
-    init(group: PersonGroup?) {
+    /// Told about the group once it is saved, so the person being edited can join it.
+    private let onSave: (PersonGroup.ID) -> Void
+
+    init(group: PersonGroup?, onSave: @escaping (PersonGroup.ID) -> Void = { _ in }) {
+        self.onSave = onSave
         isNew = group == nil
         if let group {
             _draft = State(initialValue: group)
@@ -28,36 +32,13 @@ struct GroupEditor: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                Button("Cancel") { cancel() }
-                    .keyboardShortcut(.cancelAction)
-                    .buttonStyle(.plain)
-                    .foregroundStyle(Palette.ink)
-                Spacer()
-                Text(isNew ? "New group" : "Edit group")
-                    .font(.composerTitle)
-                Spacer()
-                Button("Save") { save() }
-                    .buttonStyle(DoneButtonStyle())
-                    .disabled(trimmedName.isEmpty)
-            }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 14)
-            Divider()
+            SheetHeader(title: isNew ? "New group" : "Edit group", canSave: !trimmedName.isEmpty,
+                        cancel: cancel, save: save)
             VStack(alignment: .leading, spacing: 28) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Name").font(.small).foregroundStyle(Palette.secondary)
-                    TextField("Group name", text: $draft.name)
-                        .textFieldStyle(.plain)
-                        .frame(maxWidth: .infinity)
-                        .font(.bodyText)
-                        .foregroundStyle(Palette.ink)
-                        .focused($nameFocused)
-                        .submitLabel(.done)
-                        .onSubmit(save)
-                        .accessibilityLabel("Name")
-                }
-                VStack(alignment: .leading, spacing: 14) {
+                FlowField("Name", text: $draft.name, placeholder: "Group name", onSubmit: save)
+                    .focused($nameFocused)
+                    .submitLabel(.done)
+                VStack(alignment: .leading, spacing: 10) {
                     Text("Colour").font(.small).foregroundStyle(Palette.secondary)
                     HStack(spacing: 8) {
                         ForEach(GroupColour.allCases, id: \.self) { colour in
@@ -67,7 +48,6 @@ struct GroupEditor: View {
                 }
             }
             .padding(24)
-            Spacer()
         }
         .frame(width: 360)
         .background(Palette.background)
@@ -131,6 +111,7 @@ struct GroupEditor: View {
         guard !trimmedName.isEmpty else { return }
         draft.name = trimmedName
         guard model.save(draft) else { return }
+        onSave(draft.id)
         dismiss()
     }
 

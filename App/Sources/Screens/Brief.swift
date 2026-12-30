@@ -20,17 +20,24 @@ struct Brief: View {
                 .accessibilityAddTraits(.isHeader)
             row("Last time") {
                 if let last = person.lastInteraction {
-                    Text("\(last.kind.title), \(DueText.date(last.day, today: model.today, locale: Locale(identifier: "en_GB")))")
-                        .foregroundStyle(Palette.ink)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(last.text).foregroundStyle(Palette.ink)
+                            .lineLimit(3)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text("\(last.kind.title), \(DueText.date(last.day, today: model.today))")
+                            .font(.small).foregroundStyle(Palette.secondary)
+                    }
+                    .font(.bodyText)
+                    .accessibilityElement(children: .combine)
                 } else {
-                    Text("No history yet").foregroundStyle(Palette.secondary)
+                    Text("No history yet").font(.bodyText).foregroundStyle(Palette.secondary)
                 }
             }
             row("Cares about") {
                 if editing == .caresAbout {
                     field("What they care about", text: $caresAbout, field: .caresAbout)
                 } else {
-                    editable(caresAbout.isEmpty ? "Add what they care about" : caresAbout,
+                    EditableText(value: caresAbout.isEmpty ? "Add what they care about" : caresAbout,
                              empty: caresAbout.isEmpty) { begin(.caresAbout) }
                 }
             }
@@ -42,7 +49,7 @@ struct Brief: View {
                         if !promised.isEmpty && !model.isReadOnly {
                             keepButton
                         }
-                        editable(promised.isEmpty ? "Add what you promised" : promised,
+                        EditableText(value: promised.isEmpty ? "Add what you promised" : promised,
                                  empty: promised.isEmpty, strong: !promised.isEmpty) { begin(.promised) }
                     }
                 }
@@ -78,17 +85,13 @@ struct Brief: View {
         }
     }
 
-    private func editable(_ value: String, empty: Bool, strong: Bool = false,
-                          action: @escaping () -> Void) -> some View {
-        EditableText(value: value, empty: empty, strong: strong, action: action)
-    }
-
     private var keepButton: some View {
         Button {
             keepingPromise = true
+            let promise = person.promised
             Task {
                 try? await Task.sleep(for: .milliseconds(350))
-                model.keepPromise(for: person.id)
+                model.keepPromise(promise, for: person.id)
                 keepingPromise = false
             }
         } label: {
@@ -150,13 +153,14 @@ struct Brief: View {
             return
         }
         switch field {
-        case .caresAbout: updated.caresAbout = caresAbout
-        case .promised: updated.promised = promised
+        case .caresAbout: updated.caresAbout = caresAbout.trimmingCharacters(in: .whitespacesAndNewlines)
+        case .promised: updated.promised = promised.trimmingCharacters(in: .whitespacesAndNewlines)
         }
         editing = nil
         editingPersonID = nil
         focused = nil
         if updated != model.library.person(id) { model.save(updated) }
+        if id == person.id { caresAbout = updated.caresAbout; promised = updated.promised }
     }
 
     private func load() {

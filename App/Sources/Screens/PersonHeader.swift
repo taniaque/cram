@@ -9,34 +9,52 @@ struct PersonHeader: View {
     @State private var checkID = 0
 
     var body: some View {
-        HStack(alignment: .center, spacing: 22) {
-            PersonCircle(initials: person.initials, colour: model.library.group(person.groupID)?.colour,
-                         size: Metrics.circleLarge)
-            VStack(alignment: .leading, spacing: 6) {
-                Text(person.name)
-                    .font(.pageTitle).foregroundStyle(Palette.ink)
-                    .fixedSize(horizontal: false, vertical: true)
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: 22) { circle; words; gotInTouch }
+            VStack(alignment: .leading, spacing: 18) {
+                HStack(alignment: .center, spacing: 22) { circle; words }
+                gotInTouch
+            }
+        }
+    }
+
+    private var circle: some View {
+        PersonCircle(initials: person.initials, colour: model.library.group(person.groupID)?.colour,
+                     size: Metrics.circleLarge)
+    }
+
+    private var words: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(person.name)
+                .font(.pageTitle).foregroundStyle(Palette.ink)
+                .fixedSize(horizontal: false, vertical: true)
+            Group {
                 if !subtitle.isEmpty {
                     Text(subtitle).font(.bodyText).foregroundStyle(Palette.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 contactDetails
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Button {
-                model.gotInTouch(person.id)
-                checkID += 1
-            } label: {
-                HStack(spacing: 7) {
-                    AnimatedCheckMark().id(checkID)
-                    Text("Got in touch")
-                }
-            }
-            .buttonStyle(DoneButtonStyle())
-            .fixedSize()
-            .disabled(model.isReadOnly)
-            .accessibilityElement(children: .contain)
+            // Only the name decides whether the button fits beside it; these lines may wrap.
+            .frame(minWidth: 0, idealWidth: 200, maxWidth: .infinity, alignment: .leading)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var gotInTouch: some View {
+        Button {
+            model.gotInTouch(person.id)
+            checkID += 1
+        } label: {
+            HStack(spacing: 7) {
+                AnimatedCheckMark().id(checkID)
+                Text("Got in touch")
+            }
+        }
+        .buttonStyle(DoneButtonStyle())
+        .fixedSize()
+        .disabled(model.isReadOnly)
+        .accessibilityElement(children: .contain)
     }
 
     private var contactDetails: some View {

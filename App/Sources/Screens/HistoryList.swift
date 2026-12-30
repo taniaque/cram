@@ -47,9 +47,14 @@ private struct HistoryRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
             Menu {
-                ForEach(InteractionKind.allCases, id: \.self) { kind in
-                    Button(kind.title) { model.setKind(kind, interaction: entry.id, person: person.id) }
+                Picker("Type", selection: Binding(
+                    get: { entry.kind },
+                    set: { model.setKind($0, interaction: entry.id, person: person.id) }
+                )) {
+                    ForEach(InteractionKind.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
+                .pickerStyle(.inline)
+                .labelsHidden()
             } label: {
                 KindIcon(kind: entry.kind)
             }
@@ -85,6 +90,8 @@ private struct HistoryRow: View {
                 .accessibilityLabel("\(entry.kind.title), \(date), change the date")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, 5)
+            .padding(.bottom, 18)
         }
         .background(alignment: .topLeading) {
             if connectsToNext {
@@ -129,7 +136,7 @@ private struct HistoryRow: View {
     }
 
     private var date: String {
-        DueText.date(entry.day, today: model.today, locale: Locale(identifier: "en_GB"))
+        DueText.date(entry.day, today: model.today)
     }
 
     private func cancel() {

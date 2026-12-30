@@ -105,6 +105,7 @@ private func person(_ id: UUID = UUID(), name: String = "Amina Okello", followUp
     let detected = Interaction(day: day("2027-01-01"), text: "Lunch at Nobu", kind: .note, created: created)
     #expect(detected.preparedForSave()?.kind == .meal)
     #expect(detected.preparedForSave()?.kindIsChosen == false)
+    #expect(detected.preparedForSave(replacing: detected)?.kind == detected.kind, "A new date alone keeps the type")
     // A type the owner corrected survives any later edit of the words.
     let chosen = Interaction(day: day("2027-01-01"), text: "Lunch at Nobu", kind: .call, kindIsChosen: true, created: created)
     #expect(chosen.preparedForSave()?.kind == .call)

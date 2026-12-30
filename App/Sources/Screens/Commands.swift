@@ -34,7 +34,12 @@ final class WindowState {
         var person: Person?
         var personText = ""
         var note = ""
+        /// Words that look like a date but are not meant as one.
+        var ignoredPhrase: String?
     }
+
+    /// The same for the note box of each person. Forgotten when Cram quits.
+    var ignoredPhrases: [Person.ID: String] = [:]
 
     var noteDrafts: [Person.ID: String] = [:] {
         didSet { persistDrafts() }

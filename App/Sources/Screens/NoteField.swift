@@ -11,13 +11,13 @@ struct NoteField: View {
     /// The person the text belongs to, so each one keeps its own typing undo. Nil shares one stack.
     var undoKey: Person.ID?
     /// The date the owner chose to ignore, so it no longer stands out.
-    var ignoredRange: NSRange?
+    var ignoredPhrase: String?
     var onEscape: () -> Void = {}
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             GrowingTextView(text: $text, isFocused: isFocused, undoKey: undoKey,
-                            ignoredRange: ignoredRange, onEscape: onEscape)
+                            ignoredPhrase: ignoredPhrase, onEscape: onEscape)
                 .frame(minHeight: 56, maxHeight: 190)
                 .font(.note)
                 .foregroundStyle(Palette.ink)
@@ -38,7 +38,7 @@ private struct GrowingTextView: NSViewRepresentable {
     @Binding var text: String
     @Binding var isFocused: Bool
     var undoKey: Person.ID?
-    var ignoredRange: NSRange?
+    var ignoredPhrase: String?
     var onEscape: () -> Void
     @Environment(AppModel.self) private var model
 
@@ -108,11 +108,10 @@ private struct GrowingTextView: NSViewRepresentable {
     private func showFollowUp(in editor: NSTextView) {
         let whole = NSRange(location: 0, length: editor.string.utf16.count)
         editor.layoutManager?.removeTemporaryAttribute(.foregroundColor, forCharacterRange: whole)
-        guard let match = FollowUpParser.parse(editor.string, today: model.today) else { return }
-        let range = NSRange(match.range, in: editor.string)
-        guard range != ignoredRange else { return }
+        guard let match = FollowUpParser.parse(editor.string, today: model.today),
+              match.phrase != ignoredPhrase else { return }
         editor.layoutManager?.addTemporaryAttributes(
-            [.foregroundColor: NSColor(Palette.action)], forCharacterRange: range
+            [.foregroundColor: NSColor(Palette.action)], forCharacterRange: NSRange(match.range, in: editor.string)
         )
     }
 
@@ -211,6 +210,8 @@ private final class EditorContainer: NSView {
     }
 
     func setFocus(_ value: Bool) {
+        // Only a new wish counts. Otherwise a redraw in the moment after a click would take the click back.
+        guard value != focusRequested else { return }
         focusRequested = value
         guard let window, value != (window.firstResponder === textView) else { return }
         if value {
@@ -227,39 +228,31 @@ struct FollowUpHint: View {
     @Environment(AppModel.self) private var model
     let text: String
     var notice: String?
-    @Binding var ignoredRange: NSRange?
-
-    private var match: FollowUpMatch? { FollowUpParser.parse(text, today: model.today) }
-    private var range: NSRange? { match.map { NSRange($0.range, in: text) } }
-    private var ignored: Bool { range != nil && range == ignoredRange }
-    private var message: String {
-        if let notice { return notice }
-        if ignored { return "No follow-up from this note" }
-        if let day = match?.day {
-            return "Follow up on \(DueText.date(day, today: model.today, locale: Locale(identifier: "en_GB")))"
-        }
-        return "Add “in 2 weeks” to set a follow-up"
-    }
+    @Binding var ignoredPhrase: String?
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
+        let match = notice == nil ? FollowUpParser.parse(text, today: model.today) : nil
+        let ignored = match != nil && match?.phrase == ignoredPhrase
+        let message = notice ?? (ignored ? "No follow-up from this note" : words(for: match))
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
             Text(message)
                 .font(.small)
-                .foregroundStyle(notice == nil && match != nil && !ignored ? Palette.action : Palette.secondary)
+                .foregroundStyle(match != nil && !ignored ? Palette.action : Palette.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .modifier(LiveAnnouncement(message: message))
-            if notice == nil, match != nil {
-                Button(ignored ? "Use it" : "Ignore") {
-                    ignoredRange = ignored ? nil : range
-                }
-                .buttonStyle(.plain)
-                .font(.small)
-                .foregroundStyle(Palette.secondary)
+            if let match {
+                Button(ignored ? "Use it" : "Ignore") { ignoredPhrase = ignored ? nil : match.phrase }
+                    .buttonStyle(.plain)
+                    .font(.small)
+                    .foregroundStyle(Palette.secondary)
+                    .accessibilityLabel(ignored ? "Use this date" : "Ignore this date")
             }
         }
-        .onChange(of: range) { _, new in
-            if ignoredRange != nil, ignoredRange != new { ignoredRange = nil }
-        }
+    }
+
+    private func words(for match: FollowUpMatch?) -> String {
+        guard let match else { return "Add “in 2 weeks” to set a follow-up" }
+        return "Follow up on \(DueText.dateWithWeekday(match.day, today: model.today))"
     }
 }
 

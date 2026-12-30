@@ -3,6 +3,15 @@ import Foundation
 public struct FollowUpMatch: Equatable, Sendable {
     public let day: CalendarDay
     public let range: Range<String.Index>
+    /// The words understood as a date. Whoever ignores them ignores them wherever they stand in the
+    /// note, until they change.
+    public let phrase: String
+
+    init(day: CalendarDay, range: Range<String.Index>, in text: String) {
+        self.day = day
+        self.range = range
+        phrase = String(text[range])
+    }
 }
 
 public enum FollowUpParser {
@@ -11,11 +20,11 @@ public enum FollowUpParser {
         if let (cue, candidate) = cuedCandidate(in: text) {
             guard let candidate, !isRefusal(cue: cue, candidate: candidate, in: text),
                   let day = candidate.day(today), day > today else { return nil }
-            return FollowUpMatch(day: day, range: candidate.range)
+            return FollowUpMatch(day: day, range: candidate.range, in: text)
         }
         guard let candidate = uncuedCandidate(in: text),
               let day = candidate.day(today), day > today else { return nil }
-        return FollowUpMatch(day: day, range: candidate.range)
+        return FollowUpMatch(day: day, range: candidate.range, in: text)
     }
 
     internal static func withoutFollowUp(_ text: String) -> String {

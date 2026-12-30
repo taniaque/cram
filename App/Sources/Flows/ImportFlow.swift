@@ -20,6 +20,17 @@ struct ImportFlow: View {
     @State private var dropping = false
     @State private var result = ""
     @State private var showingLeaveConfirmation = false
+    @State private var summary: ImportSummary?
+    @State private var hasReviewChanges = false
+
+    private var decisionsBinding: Binding<[Int: ImportPlan.Decision]> {
+        Binding {
+            decisions
+        } set: { answers in
+            if decisions != answers { hasReviewChanges = true }
+            decisions = answers
+        }
+    }
 
     private enum Step: Equatable { case choose, review, done }
     enum Source: Equatable { case contacts, linkedIn }
@@ -66,14 +77,14 @@ struct ImportFlow: View {
         VStack(spacing: 0) {
             HStack {
                 if step == .choose || step == .review {
-                    Button(step == .review && !decisions.isEmpty ? "Leave review" : "Cancel") { requestLeave() }
+                    Button(step == .review && hasReviewChanges ? "Leave review" : "Cancel") { requestLeave() }
                         .buttonStyle(.plain)
                         .foregroundStyle(Palette.ink)
                 }
                 Spacer()
                 if step == .done {
                     Button("Done") { dismiss() }
-                        .buttonStyle(DoneButtonStyle())
+                        .buttonStyle(ActionButtonStyle(height: 32))
                         .keyboardShortcut(.defaultAction)
                 }
             }
@@ -89,6 +100,8 @@ struct ImportFlow: View {
         .frame(width: 640, height: 560)
         .background(Palette.background)
         .onExitCommand { requestLeave() }
+        .onChange(of: decisions, initial: true) { _, _ in refreshSummary() }
+        .onChange(of: selectedGroup) { _, _ in refreshSummary() }
         .confirmationDialog("Leave this review?", isPresented: $showingLeaveConfirmation, titleVisibility: .visible) {
             Button("Leave review", role: .destructive) { dismiss() }
             Button("Keep reviewing", role: .cancel) {}
@@ -163,7 +176,7 @@ struct ImportFlow: View {
     }
 
     private func requestLeave() {
-        if step == .review, !decisions.isEmpty {
+        if step == .review, hasReviewChanges {
             showingLeaveConfirmation = true
         } else {
             dismiss()
@@ -195,12 +208,20 @@ struct ImportFlow: View {
     private var reviewStep: some View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 14) {
-                Text("Here is what will happen").font(.listTitle)
-                TextField("Search people", text: $search)
-                    .textFieldStyle(.plain)
-                    .frame(maxWidth: .infinity)
-                    .font(.bodyText)
-                    .accessibilityLabel("Search people")
+                Text("Here is what will happen").font(.listTitle).foregroundStyle(Palette.ink)
+                    .accessibilityAddTraits(.isHeader)
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(Palette.ink).accessibilityHidden(true)
+                    TextField("Find someone", text: $search)
+                        .textFieldStyle(.plain)
+                        .font(.bodyText)
+                        .foregroundStyle(Palette.ink)
+                        .accessibilityLabel("Find someone")
+                }
+                    .padding(.horizontal, 10)
+                    .frame(height: 38)
+                    .background(Palette.field, in: RoundedRectangle(cornerRadius: Metrics.fieldRadius))
+                    .overlay(RoundedRectangle(cornerRadius: Metrics.fieldRadius).strokeBorder(Palette.line))
                     .onKeyPress(.escape) {
                         if !search.isEmpty {
                             search = ""
@@ -211,9 +232,9 @@ struct ImportFlow: View {
                 HStack(spacing: 8) {
                     Text("Group for new people").font(.small).foregroundStyle(Palette.secondary)
                     Menu {
-                        Button("No group") { selectedGroup = nil }
+                        Button("No group") { chooseGroup(nil) }
                         ForEach(model.library.groups) { group in
-                            Button { selectedGroup = group.id } label: {
+                            Button { chooseGroup(group.id) } label: {
                                 if model.library.group(selectedGroup)?.id == group.id {
                                     Label(group.name, systemImage: "checkmark")
                                 } else {
@@ -245,7 +266,7 @@ struct ImportFlow: View {
             Divider()
             ScrollView {
                 if let plan {
-                    ImportReview(plan: plan, existing: existing, decisions: $decisions, source: source, search: search)
+                    ImportReview(plan: plan, existing: existing, decisions: decisionsBinding, source: source, search: search)
                         .padding(24)
                 }
             }
@@ -256,9 +277,9 @@ struct ImportFlow: View {
                     .foregroundStyle(Palette.secondary)
                 Spacer()
                 Button(importButtonTitle) { addPeople() }
-                    .buttonStyle(DoneButtonStyle())
+                    .buttonStyle(ActionButtonStyle())
                     .keyboardShortcut(.return, modifiers: .command)
-                    .disabled(additionCount == 0 && updateCount == 0)
+                    .disabled(summary.map { $0.added == 0 && $0.updated == 0 } ?? true)
             }
             .padding(.horizontal, 24)
             .padding(.vertical, 16)
@@ -279,33 +300,26 @@ struct ImportFlow: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private var additionCount: Int {
-        (plan?.items ?? []).filter { item in
-            if case .new = item.outcome { return isChosen(item.id) }
-            guard case .perhaps = item.outcome, case .add? = decisions[item.id] else { return false }
-            return true
-        }.count
+    private var additionCount: Int { summary?.added ?? 0 }
+
+    private var updateCount: Int { summary?.updated ?? 0 }
+
+    private func refreshSummary() {
+        guard let plan else { summary = nil; return }
+        summary = model.library.summary(plan, decisions: decisions, group: selectedGroup, now: Date())
     }
 
-    private var updateCount: Int {
-        (plan?.items ?? []).filter { item in
-            switch item.outcome {
-            case .same:
-                return decisions[item.id] == nil
-            case .perhaps, .unchanged:
-                if case .merge? = decisions[item.id] { return true }
-                return false
-            case .new:
-                return false
-            }
-        }.count
+    private func chooseGroup(_ id: PersonGroup.ID?) {
+        guard selectedGroup != id else { return }
+        selectedGroup = id
+        hasReviewChanges = true
     }
 
     private var importButtonTitle: String {
         var parts: [String] = []
         if additionCount > 0 { parts.append("Add \(additionCount) \(additionCount == 1 ? "person" : "people")") }
         if updateCount > 0 { parts.append("\(updateCount == 1 ? "Update 1 person" : "Update \(updateCount) people")") }
-        return parts.joined(separator: ", ")
+        return parts.count == 2 ? "\(parts[0]), update \(updateCount)" : parts.first ?? "Nothing to import"
     }
 
     private var unresolved: Int {
@@ -315,14 +329,6 @@ struct ImportFlow: View {
             if case .add? = decisions[item.id] { return false }
             return true
         }.count
-    }
-
-    private func isChosen(_ id: Int) -> Bool {
-        switch decisions[id] {
-        case .skip?: return false
-        case .add?, .merge?: return true
-        case nil: return source == .linkedIn
-        }
     }
 
     private func beginReading() -> UUID {
@@ -411,18 +417,15 @@ struct ImportFlow: View {
             return false
         }.map { ($0.id, ImportPlan.Decision.skip) }) : [:]
         search = ""
+        hasReviewChanges = false
         step = .review
+        refreshSummary()
     }
 
     private func addPeople() {
-        guard let plan, !model.isReadOnly else { return }
-        let before = Dictionary(model.library.people.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let beforeIDs = Set(before.keys)
+        guard let plan, let summary, !model.isReadOnly else { return }
         model.apply(plan, decisions: decisions, group: selectedGroup)
-        let after = model.library.people
-        let added = after.filter { !beforeIDs.contains($0.id) }.count
-        let updated = after.filter { before[$0.id] != $0 }.count
-        result = "\(added) added, \(updated) updated"
+        result = summary.resultText
         model.search = ""
         model.filter = .everyone
         step = .done
@@ -452,6 +455,15 @@ struct ImportFlow: View {
     }
 }
 
+private extension ImportSummary {
+    var resultText: String {
+        var parts: [String] = []
+        if added > 0 { parts.append("\(added) \(added == 1 ? "person" : "people") added") }
+        if updated > 0 { parts.append(added > 0 ? "\(updated) updated" : "\(updated) \(updated == 1 ? "person" : "people") updated") }
+        return parts.isEmpty ? "Nothing has changed" : parts.joined(separator: ", ")
+    }
+}
+
 private struct ImportReview: View {
     let plan: ImportPlan
     let existing: [Person]
@@ -478,24 +490,31 @@ private struct ImportReview: View {
             }
         }
         LazyVStack(alignment: .leading, spacing: 28) {
-            section("New", count: new.count) {
-                HStack {
-                    Button("Choose all") { setAll(new, add: true) }
-                    Button("Choose none") { setAll(new, add: false) }
+            if !new.isEmpty {
+                section("New", count: new.count) {
+                    HStack(spacing: 14) {
+                        Button("Choose all") { setAll(new, add: true) }
+                        Button("Choose none") { setAll(new, add: false) }
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Palette.action)
+                    .font(.small)
+                    ForEach(new) { item in newRow(item) }
                 }
-                .buttonStyle(.plain)
-                .foregroundStyle(Palette.action)
-                .font(.small)
-                ForEach(new) { item in newRow(item) }
-                if new.isEmpty { Text("No new people match your search.").font(.small).foregroundStyle(Palette.secondary) }
             }
-            section("Perhaps someone you know", count: perhaps.count) {
-                ForEach(perhaps) { item in perhapsRow(item, peopleByID: peopleByID) }
-                if perhaps.isEmpty { Text("No possible matches.").font(.small).foregroundStyle(Palette.secondary) }
+            if !perhaps.isEmpty {
+                section("Perhaps someone you know", count: perhaps.count) {
+                    ForEach(perhaps) { item in perhapsRow(item, peopleByID: peopleByID) }
+                }
             }
-            section("Already here", count: already.count) {
-                ForEach(already) { item in alreadyRow(item, peopleByID: peopleByID) }
-                if already.isEmpty { Text("Nobody already here matches your search.").font(.small).foregroundStyle(Palette.secondary) }
+            if !already.isEmpty {
+                section("Already here", count: already.count) {
+                    ForEach(already) { item in alreadyRow(item, peopleByID: peopleByID) }
+                }
+            }
+            if items.isEmpty {
+                Text(query.isEmpty ? "There is nobody in this file." : "No one matches “\(query)”.")
+                    .font(.bodyText).foregroundStyle(Palette.secondary)
             }
         }
     }
@@ -588,7 +607,7 @@ private struct ImportReview: View {
                     decisions[item.id] = .merge(person.id, useFileDetails: !usesFile(item.id))
                 }
             } else {
-                Text(filledDetails(item, peopleByID: peopleByID))
+                Text(existingID(item).flatMap { peopleByID[$0] }.map { filledDetails(item, person: $0) } ?? "No longer in Cram")
                     .font(.small)
                     .foregroundStyle(Palette.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -648,21 +667,22 @@ private struct ImportReview: View {
         }
     }
 
-    private func filledDetails(_ item: ImportPlan.Item, peopleByID: [Person.ID: Person]) -> String {
-        guard let id = existingID(item) else { return "" }
-        guard let person = peopleByID[id] else { return "No longer in Cram." }
+    /// Carries the import out for this one person and names what is different afterwards.
+    private func filledDetails(_ item: ImportPlan.Item, person: Person) -> String {
+        var decision = decisions[item.id] ?? .skip
+        if decisions[item.id] == nil, case .same = item.outcome { decision = .merge(person.id) }
+        let plan = ImportPlan(candidates: [item.candidate], existing: [person])
+        let merged = plan.apply([0: decision], existing: [person], now: Date()).first ?? person
         var filled: [String] = []
-        if person.name.isEmpty { filled.append("name") }
-        if person.role.isEmpty, !item.candidate.role.isEmpty { filled.append("role") }
-        if person.organisation.isEmpty, !item.candidate.organisation.isEmpty { filled.append("organisation") }
-        if person.linkedIn.isEmpty, !item.candidate.linkedIn.isEmpty { filled.append("LinkedIn") }
-        let emails = Set(person.emails.map { $0.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil) })
-        let phones = Set(person.phones.map { $0.filter(\.isNumber) })
-        if item.candidate.emails.contains(where: { !emails.contains($0.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)) }) { filled.append("email address") }
-        if item.candidate.phones.contains(where: { !phones.contains($0.filter(\.isNumber)) }) { filled.append("phone number") }
-        guard !filled.isEmpty else { return "Already up to date." }
-        if filled.count == 1 { return "Will fill in \(filled[0])." }
-        return "Will fill in \(filled.dropLast().joined(separator: ", ")) and \(filled.last ?? "")."
+        if person.name != merged.name { filled.append("name") }
+        if person.role != merged.role { filled.append("role") }
+        if person.organisation != merged.organisation { filled.append("organisation") }
+        if person.linkedIn != merged.linkedIn { filled.append("LinkedIn") }
+        if person.emails != merged.emails { filled.append("email address") }
+        if person.phones != merged.phones { filled.append("phone number") }
+        guard !filled.isEmpty else { return "Already up to date" }
+        if filled.count == 1 { return "Will fill in \(filled[0])" }
+        return "Will fill in \(filled.dropLast().joined(separator: ", ")) and \(filled.last ?? "")"
     }
 
     private func isChosen(_ id: Int) -> Bool {

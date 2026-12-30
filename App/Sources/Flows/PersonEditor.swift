@@ -56,7 +56,6 @@ struct PersonEditor: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            Divider()
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     FlowField("Name", text: $draft.name, placeholder: "Full name", onSubmit: save)
@@ -70,23 +69,14 @@ struct PersonEditor: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Group").font(.small).foregroundStyle(Palette.secondary)
                         Menu {
-                            Button("No group") { draft.groupID = nil }
-                                .accessibilityLabel("Group, No group")
-                            ForEach(groups) { group in
-                                Button { draft.groupID = group.id } label: {
-                                    HStack(spacing: 8) {
-                                        Circle().fill(group.colour.dot).frame(width: 10, height: 10)
-                                            .accessibilityHidden(true)
-                                        Text(group.name).lineLimit(1).truncationMode(.tail)
-                                            .frame(maxWidth: 280, alignment: .leading)
-                                        if group.id == draft.groupID {
-                                            Image(systemName: "checkmark").accessibilityHidden(true)
-                                        }
-                                    }
+                            Picker("Group", selection: $draft.groupID) {
+                                Text("No group").tag(PersonGroup.ID?.none)
+                                ForEach(groups) { group in
+                                    Text(group.name).tag(PersonGroup.ID?.some(group.id))
                                 }
-                                .accessibilityLabel("Group, \(group.name)")
-                                .accessibilityAddTraits(group.id == draft.groupID ? .isSelected : [])
                             }
+                            .pickerStyle(.inline)
+                            .labelsHidden()
                             Divider()
                             Button("New group") { showingNewGroup = true }
                         } label: {
@@ -145,11 +135,20 @@ struct PersonEditor: View {
                             }
                         }
                     }
+                    if !isNew {
+                        Button("Delete person", role: .destructive) {
+                            confirmation = .delete
+                            showingConfirmation = true
+                        }
+                        .buttonStyle(.plain)
+                        .font(.bodyText)
+                        .foregroundStyle(Palette.late)
+                        .padding(.top, 10)
+                    }
                 }
                 .padding(24)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .scrollIndicators(.visible)
         }
         .frame(width: 480)
         .frame(maxHeight: 540)
@@ -183,36 +182,12 @@ struct PersonEditor: View {
                 Text("Your changes have not been saved.")
             }
         }
-        .sheet(isPresented: $showingNewGroup) { GroupEditor(group: nil) }
+        .sheet(isPresented: $showingNewGroup) { GroupEditor(group: nil) { draft.groupID = $0 } }
     }
 
     private var header: some View {
-        HStack {
-            Button("Cancel") { requestCancel() }
-                .keyboardShortcut(.cancelAction)
-                .buttonStyle(.plain)
-                .foregroundStyle(Palette.ink)
-            Spacer()
-            Text(isNew ? "New person" : "Edit person")
-                .font(.composerTitle)
-                .foregroundStyle(Palette.ink)
-            Spacer()
-            Button("Save") { save() }
-                .buttonStyle(DoneButtonStyle())
-                .disabled(sanitisedName.isEmpty)
-            if !isNew {
-                Button("Delete", role: .destructive) {
-                    confirmation = .delete
-                    showingConfirmation = true
-                }
-                .accessibilityLabel("Delete person")
-                .buttonStyle(.plain)
-                .foregroundStyle(Palette.late)
-                .padding(.leading, 12)
-            }
-        }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 14)
+        SheetHeader(title: isNew ? "New person" : "Edit person", canSave: !sanitisedName.isEmpty,
+                    cancel: requestCancel, save: save)
     }
 
     private var tags: some View {
@@ -353,9 +328,10 @@ struct PersonEditor: View {
         draft.phones = cleanValues(phoneRows.map(\.text))
         draft.tags = cleanedTags(draft.tags)
         addTag()
-        draft.tags = cleanedTags(draft.tags)
         guard model.save(draft) else { return }
         if isNew {
+            // A search shows its results, not the library view the new person must appear in.
+            model.search = ""
             if !model.list.sections(model.filter, search: model.search).contains(where: { section in
                 section.people.contains { $0.id == draft.id }
             }) {

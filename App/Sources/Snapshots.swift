@@ -21,9 +21,9 @@ enum Snapshots {
             ("narrow", NSSize(width: 960, height: 600), { SnapshotContent.mode(.person) }),
             ("import", NSSize(width: 640, height: 560), { SnapshotContent.sheet { _ in ImportFlow.sample() } }),
             ("person-editor", NSSize(width: 480, height: 700), { SnapshotContent.sheet { PersonEditor(person: $0) } }),
-            ("group-editor", NSSize(width: 360, height: 320), { SnapshotContent.sheet { _ in GroupEditor(group: nil) } }),
+            ("group-editor", NSSize(width: 360, height: 250), { SnapshotContent.sheet { _ in GroupEditor(group: nil) } }),
             ("quick-log", NSSize(width: 520, height: 460), { SnapshotContent.sheet { _ in QuickLog() } }),
-            ("settings", NSSize(width: 460, height: 460), { SnapshotContent.sheet { _ in SettingsView() } }),
+            ("settings", NSSize(width: 460, height: 600), { SnapshotContent.sheet { _ in SettingsView() } }),
             ("gallery", large, { AnyView(DesignGallery()) }),
         ]
         for item in cases {

@@ -1,6 +1,9 @@
 import Foundation
 
 public enum DueText {
+    /// Cram speaks British English everywhere, whatever the Mac is set to.
+    public static let english = Locale(identifier: "en_GB")
+
     public static func short(_ due: CalendarDay, today: CalendarDay) -> String {
         let days = today.days(until: due)
         if days < 0 { return "\(amount(-days)) late" }
@@ -9,7 +12,7 @@ public enum DueText {
         return amount(days)
     }
 
-    public static func long(_ due: CalendarDay?, today: CalendarDay, locale: Locale = .current) -> String {
+    public static func long(_ due: CalendarDay?, today: CalendarDay, locale: Locale = english) -> String {
         guard let due else { return "No follow-up set" }
         let days = today.days(until: due)
         if days < 0 { return "Follow-up is \(amount(-days)) late" }
@@ -19,13 +22,13 @@ public enum DueText {
     }
 
     /// "6 Jan", with the year only when the day is far enough away to be mistaken.
-    public static func date(_ day: CalendarDay, today: CalendarDay, locale: Locale = .current) -> String {
+    public static func date(_ day: CalendarDay, today: CalendarDay, locale: Locale = english) -> String {
         format(day, far(day, today) ? "d MMM yyyy" : "d MMM", locale)
     }
 
     /// "Wednesday 6 January", for the places with room to say it in full.
     public static func dateWithWeekday(
-        _ day: CalendarDay, today: CalendarDay, locale: Locale = .current
+        _ day: CalendarDay, today: CalendarDay, locale: Locale = english
     ) -> String {
         format(day, far(day, today) ? "EEEE d MMMM yyyy" : "EEEE d MMMM", locale)
             .replacingOccurrences(of: ", ", with: " ")

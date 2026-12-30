@@ -269,3 +269,13 @@ private func day(_ text: String) -> CalendarDay { CalendarDay(text)! }
         #expect(FollowUpParser.parse(text, today: today)?.day == CalendarDay("2027-03-15"), "\(text)")
     }
 }
+
+@Test func thePhraseStaysTheSameWhileOtherWordsChange() {
+    let today = CalendarDay("2027-03-01")!
+    let first = FollowUpParser.parse("Coffee. Follow up in 2 weeks", today: today)
+    let longer = FollowUpParser.parse("Coffee with Mei. Follow up in 2 weeks please", today: today)
+    let other = FollowUpParser.parse("Coffee. Follow up in 3 weeks", today: today)
+    #expect(first?.phrase.contains("in 2 weeks") == true)
+    #expect(first?.phrase == longer?.phrase)
+    #expect(first?.phrase != other?.phrase)
+}

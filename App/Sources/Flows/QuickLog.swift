@@ -12,7 +12,6 @@ struct QuickLog: View {
     @State private var savedMessage: String?
     @State private var saving = false
     @State private var revision = 0
-    @State private var ignoredRange: NSRange?
     @State private var noteFocused = false
     @FocusState private var focused: Field?
 
@@ -28,14 +27,9 @@ struct QuickLog: View {
     private var showMatches: Bool { selected == nil && !trimmedQuery.isEmpty }
     private var trimmedQuery: String { window.quickLogDraft.personText.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var noteEmpty: Bool { window.quickLogDraft.note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-    private var followUpRange: NSRange? {
-        FollowUpParser.parse(window.quickLogDraft.note, today: model.today)
-            .map { NSRange($0.range, in: window.quickLogDraft.note) }
-    }
     /// "Amina: coffee" in the person field means the name "Amina" and a note "coffee".
     private var splitQuery: (name: String, note: String)? {
-        guard window.quickLogDraft.note.isEmpty,
-              let colon = window.quickLogDraft.personText.firstIndex(of: ":") else { return nil }
+        guard let colon = window.quickLogDraft.personText.firstIndex(of: ":") else { return nil }
         let name = String(window.quickLogDraft.personText[..<colon])
             .trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return nil }
@@ -58,29 +52,15 @@ struct QuickLog: View {
             guard $0 != window.quickLogDraft.note else { return }
             window.quickLogDraft.note = $0
             revision += 1
-            ignoredRange = nil
             savedMessage = nil
         })
     }
 
     var body: some View {
+        @Bindable var window = window
         VStack(spacing: 0) {
-            HStack {
-                Button("Cancel") { dismiss() }
-                    .keyboardShortcut(.cancelAction)
-                    .buttonStyle(.plain)
-                    .foregroundStyle(Palette.ink)
-                Spacer()
-                Text("Log a note").font(.composerTitle)
-                Spacer()
-                Button("Save") { save() }
-                    .buttonStyle(DoneButtonStyle())
-                    .keyboardShortcut(.return, modifiers: .command)
-                    .disabled(selected == nil || noteEmpty || saving)
-            }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 14)
-            Divider()
+            SheetHeader(title: "Log a note", canSave: selected != nil && !noteEmpty && !saving,
+                        cancel: { dismiss() }, save: save)
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     VStack(alignment: .leading, spacing: 6) {
@@ -112,9 +92,11 @@ struct QuickLog: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Note").font(.small).foregroundStyle(Palette.secondary)
                         NoteField(text: noteText, placeholder: "What happened?", isFocused: $noteFocused,
-                                  ignoredRange: ignoredRange, onEscape: { dismiss() })
+                                  ignoredPhrase: window.quickLogDraft.ignoredPhrase,
+                                  onEscape: { dismiss() })
                             .frame(minHeight: 140)
-                        FollowUpHint(text: window.quickLogDraft.note, notice: nil, ignoredRange: $ignoredRange)
+                        FollowUpHint(text: window.quickLogDraft.note, notice: nil,
+                                     ignoredPhrase: $window.quickLogDraft.ignoredPhrase)
                     }
                     if let savedMessage {
                         Text(savedMessage)
@@ -130,20 +112,15 @@ struct QuickLog: View {
                 }
                 .padding(24)
             }
-            .scrollIndicators(.visible)
         }
         .frame(width: 520)
         .frame(minHeight: 420, maxHeight: 540)
         .background(Palette.background)
         .onAppear {
-            window.dropDrafts(of: model.library.allPeople)
             refreshMatches()
             if selected == nil { focused = .person } else { noteFocused = true }
         }
         .onChange(of: model.library.people) { _, _ in refreshMatches() }
-        .onChange(of: followUpRange) { _, new in
-            if ignoredRange != nil, ignoredRange != new { ignoredRange = nil }
-        }
         .onExitCommand { dismiss() }
     }
 
@@ -220,6 +197,11 @@ struct QuickLog: View {
         choose(person)
     }
 
+    /// Words typed after the colon come before anything already written in the note.
+    private func addToNote(_ words: String) {
+        window.quickLogDraft.note = [words, window.quickLogDraft.note].filter { !$0.isEmpty }.joined(separator: "\n")
+    }
+
     private func chooseFirst() {
         if let person = matches.dropFirst(highlighted).first { choose(person) }
         else if matches.isEmpty { addPerson() }
@@ -228,7 +210,7 @@ struct QuickLog: View {
     private func choose(_ person: Person) {
         let split = splitQuery
         window.quickLogDraft.person = person
-        if let split { window.quickLogDraft.note = split.note }
+        if let split { addToNote(split.note) }
         window.quickLogDraft.personText = person.name
         noteFocused = true
     }
@@ -243,7 +225,7 @@ struct QuickLog: View {
         // Saved together with the note, so cancelling leaves no bare person behind.
         let person = Person(name: nameQuery)
         window.quickLogDraft.person = person
-        if let split { window.quickLogDraft.note = split.note }
+        if let split { addToNote(split.note) }
         window.quickLogDraft.personText = person.name
         noteFocused = true
     }
@@ -252,18 +234,18 @@ struct QuickLog: View {
         guard !saving, !model.isReadOnly, let selected, !noteEmpty else { return }
         saving = true
         savedMessage = nil
-        let before = Set(model.library.person(selected.id)?.history.map(\.id) ?? [])
+        let draft = window.quickLogDraft
+        let entry: Interaction.ID?
         if model.library.person(selected.id) == nil {
             // The person and their first note are one change, so one undo takes both back.
             model.undoManager?.beginUndoGrouping()
             model.save(selected)
-            model.log(window.quickLogDraft.note, for: selected.id, ignoreFollowUp: followUpRange == ignoredRange && followUpRange != nil)
+            entry = model.log(draft.note, for: selected.id, ignoring: draft.ignoredPhrase)
             model.undoManager?.endUndoGrouping()
         } else {
-            model.log(window.quickLogDraft.note, for: selected.id, ignoreFollowUp: followUpRange == ignoredRange && followUpRange != nil)
+            entry = model.log(draft.note, for: selected.id, ignoring: draft.ignoredPhrase)
         }
-        let after = Set(model.library.person(selected.id)?.history.map(\.id) ?? [])
-        guard !after.subtracting(before).isEmpty else { saving = false; return }
+        guard entry != nil else { saving = false; return }
         var message = "Saved for \(selected.firstName)."
         if let day = model.library.person(selected.id)?.followUp {
             message += " Next follow-up \(DueText.date(day, today: model.today))"
@@ -271,7 +253,6 @@ struct QuickLog: View {
         savedMessage = message
         AccessibilityNotification.Announcement(message).post()
         window.quickLogDraft = WindowState.Draft()
-        ignoredRange = nil
         focused = nil
         noteFocused = false
         let savedRevision = revision

@@ -38,7 +38,7 @@ public struct ImportPlan: Sendable {
         case unchanged(Person.ID)
     }
 
-    public enum Decision: Sendable {
+    public enum Decision: Equatable, Sendable {
         case add, merge(Person.ID, useFileDetails: Bool = false), skip
     }
 

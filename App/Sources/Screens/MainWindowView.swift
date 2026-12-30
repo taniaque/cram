@@ -55,6 +55,7 @@ struct MainWindowView: View {
         }
         .onAppear {
             if let undoManager { model.undoManager = undoManager }
+            window.dropDrafts(of: model.library.allPeople)
             ensureSelection(selectingPlace: false)
             focus = .list
         }
@@ -64,6 +65,7 @@ struct MainWindowView: View {
             ensureSelection(selectingPlace: true)
         }
         .onChange(of: model.library.people) { _, people in
+            window.dropDrafts(of: model.library.allPeople)
             if let id = model.selection, !people.contains(where: { $0.id == id }) {
                 model.selection = nil
             }

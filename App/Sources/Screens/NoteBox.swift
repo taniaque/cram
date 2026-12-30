@@ -8,7 +8,6 @@ struct NoteBox: View {
     @Binding var focus: Bool
     var onSave: () -> Void
 
-    @State private var ignoredRange: NSRange?
     @State private var savedEntry: Interaction.ID?
     @State private var savedMessage: String?
 
@@ -17,14 +16,12 @@ struct NoteBox: View {
                 set: { newValue in
                     guard newValue != window.noteDrafts[person.id] ?? "" else { return }
                     window.noteDrafts[person.id] = newValue.isEmpty ? nil : newValue
-                    ignoredRange = nil
                     savedEntry = nil
                     savedMessage = nil
                 })
     }
-    private var range: NSRange? {
-        FollowUpParser.parse(text.wrappedValue, today: model.today)
-            .map { NSRange($0.range, in: text.wrappedValue) }
+    private var ignoredPhrase: Binding<String?> {
+        Binding(get: { window.ignoredPhrases[person.id] }, set: { window.ignoredPhrases[person.id] = $0 })
     }
 
     var body: some View {
@@ -34,11 +31,11 @@ struct NoteBox: View {
                 .fixedSize(horizontal: false, vertical: true)
             NoteField(text: text, placeholder: "Coffee, wants the term sheet. Follow up in 2 weeks",
                       isFocused: $focus, label: "What happened with \(person.firstName)?",
-                      undoKey: person.id, ignoredRange: ignoredRange, onEscape: { focus = false })
-            HStack(alignment: .top, spacing: 16) {
+                      undoKey: person.id, ignoredPhrase: ignoredPhrase.wrappedValue, onEscape: { focus = false })
+            HStack(alignment: .center, spacing: 16) {
                 FollowUpHint(text: text.wrappedValue,
                              notice: savedMessage.flatMap { savedEntry == nil ? nil : $0 },
-                             ignoredRange: $ignoredRange)
+                             ignoredPhrase: ignoredPhrase)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Button("Save", action: save)
                     .buttonStyle(ActionButtonStyle())
@@ -51,13 +48,10 @@ struct NoteBox: View {
         .overlay(RoundedRectangle(cornerRadius: Metrics.cardRadius)
             .strokeBorder(focus ? Palette.action : Palette.line, lineWidth: 1))
         .shadow(color: Palette.ink.opacity(0.08), radius: 12, x: 0, y: 4)
-        .onAppear { window.dropDrafts(of: model.library.allPeople) }
         .onChange(of: person.id) { _, _ in
-            ignoredRange = nil
             savedEntry = nil
             savedMessage = nil
         }
-        .onChange(of: model.library.people) { _, _ in window.dropDrafts(of: model.library.allPeople) }
         .onChange(of: model.library.person(person.id)?.history.map(\.id)) { _, ids in
             if let savedEntry, ids?.contains(savedEntry) != true {
                 self.savedEntry = nil
@@ -69,11 +63,12 @@ struct NoteBox: View {
     private func save() {
         let value = text.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !model.isReadOnly, !value.isEmpty else { return }
-        model.log(value, for: person.id, ignoreFollowUp: range == ignoredRange && range != nil)
+        // Nothing saved means the words stay where they are.
+        guard let entry = model.log(value, for: person.id, ignoring: ignoredPhrase.wrappedValue) else { return }
         window.noteDrafts[person.id] = nil
-        ignoredRange = nil
+        window.ignoredPhrases[person.id] = nil
         focus = false
-        savedEntry = model.library.person(person.id)?.history.first?.id
+        savedEntry = entry
         savedMessage = model.notice?.text
         onSave()
     }

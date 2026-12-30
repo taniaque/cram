@@ -55,14 +55,14 @@ struct PeopleColumnView: View {
         @Bindable var model = model
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
-                if !searching {
-                    Image(systemName: symbol).font(.system(size: 24, weight: .semibold)).foregroundStyle(colour)
-                        .accessibilityHidden(true)
-                }
+                Image(systemName: symbol).font(.system(size: 24, weight: .semibold)).foregroundStyle(colour)
+                    .accessibilityHidden(true)
                 Text(title).font(.listTitle).foregroundStyle(Palette.ink).lineLimit(1)
+                    .accessibilityIdentifier("list-title")
                     .truncationMode(.tail)
             }
-            .padding(.horizontal, 20).padding(.top, 54).padding(.bottom, 20)
+            .frame(height: 34)
+            .padding(.horizontal, 20).padding(.top, 54).padding(.bottom, 18)
             searchField(text: $model.search).padding(.horizontal, 16).padding(.bottom, 18)
             GeometryReader { geometry in
                 ScrollViewReader { proxy in
@@ -249,13 +249,7 @@ struct PeopleColumnView: View {
     private var todayMessage: String {
         guard let next = model.list.sections(.upcoming).flatMap(\.people).first,
               let due = next.followUp else { return "Open someone and choose when to talk next." }
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_GB")
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.timeZone = TimeZone(identifier: "UTC")
-        formatter.dateFormat = "EEEE d MMMM"
-        let day = formatter.string(from: due.date(hour: 0, in: TimeZone(identifier: "UTC")!))
-        return "Next is \(next.name), on \(day)."
+        return "Next is \(next.name), on \(DueText.dateWithWeekday(due, today: model.today))."
     }
 
     private func searchField(text: Binding<String>) -> some View {
@@ -288,6 +282,7 @@ struct PeopleColumnView: View {
     }
 
     private var symbol: String {
+        if searching { return AppIcon.everyone.symbol }
         switch model.filter {
         case .today: return AppIcon.today.symbol
         case .upcoming: return AppIcon.upcoming.symbol
@@ -297,6 +292,7 @@ struct PeopleColumnView: View {
     }
 
     private var colour: Color {
+        if searching { return AppIcon.everyone.colour }
         switch model.filter {
         case .today: return AppIcon.today.colour
         case .upcoming: return AppIcon.upcoming.colour
