@@ -61,7 +61,7 @@ private enum SnapshotContent {
     static func sheet(_ content: (Person?) -> some View) -> AnyView {
         let model = AppModel.sample()
         let person = model.library.people.first { $0.name == "Amina Okello" }
-        return AnyView(content(person).environment(model))
+        return AnyView(content(person).environment(model).environment(WindowState(keepsDrafts: false)))
     }
 
     /// Something the owner does once the window is on screen.
