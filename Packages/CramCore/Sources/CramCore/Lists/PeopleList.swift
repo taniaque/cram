@@ -47,6 +47,10 @@ public struct PeopleList: Sendable {
     private let everyoneCount: Int
     private let groupCounts: [PersonGroup.ID: Int]
     private let today: CalendarDay
+    /// Who has a birthday today, their own or a member's on their page.
+    private let birthdaysToday: [Person.ID: [BirthdayEntry]]
+    /// Who is in Today only because of a birthday, so not when something is logged today already.
+    private let hereForBirthday: Set<Person.ID>
 
     public init(people: [Person], groups: [PersonGroup], today: CalendarDay) {
         self.today = today
@@ -68,7 +72,24 @@ public struct PeopleList: Sendable {
             if comparison != .orderedSame { return comparison == .orderedAscending }
             return a.person.id.uuidString < b.person.id.uuidString
         }
-        todayCount = entries.filter { PeopleFilter.today.matches($0.person, today: today) }.count
+        var birthdays: [Person.ID: [BirthdayEntry]] = [:]
+        for entry in Birthdays.all(entries.map(\.person))
+        where entry.birthday.next(from: today) == today && Birthdays.hasCome(entry.birthday, on: today) {
+            birthdays[entry.person.id, default: []].append(entry)
+        }
+        // Once something is logged today, the owner has congratulated them and they leave Today.
+        let birthdayOnly: Set<Person.ID> = Set(entries.compactMap { entry -> Person.ID? in
+            guard birthdays[entry.person.id] != nil,
+                  !entry.person.history.contains(where: { $0.day == today }),
+                  !(entry.person.followUp.map { $0 <= today } ?? false)
+            else { return nil }
+            return entry.person.id
+        })
+        birthdaysToday = birthdays
+        hereForBirthday = birthdayOnly
+        todayCount = entries.filter {
+            PeopleFilter.today.matches($0.person, today: today) || birthdayOnly.contains($0.person.id)
+        }.count
         upcomingCount = entries.filter { PeopleFilter.upcoming.matches($0.person, today: today) }.count
         everyoneCount = entries.count
         groupCounts = entries.reduce(into: [:]) { counts, entry in
@@ -76,12 +97,33 @@ public struct PeopleList: Sendable {
         }
     }
 
+    /// The birthday words for that person today, two entries joined with ", "; nil for everyone else.
+    public func birthday(for id: Person.ID) -> String? {
+        guard let entries = birthdaysToday[id], !entries.isEmpty else { return nil }
+        return entries
+            .sorted { Text.compare($0.name, $1.name) == .orderedAscending }
+            .map { Birthdays.today($0, today: today) }
+            .joined(separator: ", ")
+    }
+
+    /// True for those who are in Today only because of a birthday.
+    public func isHereForBirthday(_ id: Person.ID) -> Bool {
+        hereForBirthday.contains(id)
+    }
+
+    private func matches(_ filter: PeopleFilter, _ person: Person) -> Bool {
+        if filter == .today {
+            return PeopleFilter.today.matches(person, today: today) || hereForBirthday.contains(person.id)
+        }
+        return filter.matches(person, today: today)
+    }
+
     public func sections(_ filter: PeopleFilter, search: String = "") -> [PeopleSection] {
         let words = Self.words(search)
         if !search.allSatisfy(\.isWhitespace) && words.isEmpty { return [] }
         let filtered = dueSorted.filter { entry in
             if !words.isEmpty { return words.allSatisfy { word in entry.searchWords.contains { $0.hasPrefix(word) } } }
-            return filter.matches(entry.person, today: today)
+            return matches(filter, entry.person)
         }
         var sections: [DueSection: [Person]] = [:]
         for entry in filtered {
@@ -90,8 +132,12 @@ public struct PeopleList: Sendable {
                 let days = due.days(until: today)
                 if days > 0 { section = .late }
                 else if days == 0 { section = .today }
+                // A birthday today stands in Today unless the follow-up is late or due today.
+                else if hereForBirthday.contains(entry.person.id) { section = .today }
                 else if days >= -14 { section = .nextTwoWeeks }
                 else { section = .later }
+            } else if hereForBirthday.contains(entry.person.id) {
+                section = .today
             } else {
                 section = .noDate
             }

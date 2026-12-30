@@ -12,6 +12,8 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
     public var emails: [String]
     public var phones: [String]
     public var linkedIn: String
+    /// An unreadable one reads as nil, and a deleted record is cleared of it.
+    public var birthday: Birthday?
     /// A person is in one group at most. The group gives their circle its colour.
     public var groupID: PersonGroup.ID?
     public var tags: [String]
@@ -30,6 +32,7 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
     public init(
         id: UUID = UUID(), name: String, role: String = "", organisation: String = "",
         emails: [String] = [], phones: [String] = [], linkedIn: String = "",
+        birthday: Birthday? = nil,
         groupID: PersonGroup.ID? = nil, tags: [String] = [], followUp: CalendarDay? = nil,
         caresAbout: String = "", promised: String = "", family: [FamilyMember] = [],
         history: [Interaction] = [],
@@ -42,6 +45,7 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
         self.emails = emails
         self.phones = phones
         self.linkedIn = linkedIn
+        self.birthday = birthday
         self.groupID = groupID
         self.tags = tags
         self.followUp = followUp
@@ -63,6 +67,8 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
         emails = try container.decodeIfPresent([String].self, forKey: .emails) ?? []
         phones = try container.decodeIfPresent([String].self, forKey: .phones) ?? []
         linkedIn = try container.decodeIfPresent(String.self, forKey: .linkedIn) ?? ""
+        // An unreadable birthday reads as nil.
+        birthday = (try? container.decodeIfPresent(Birthday.self, forKey: .birthday)) ?? nil
         groupID = try container.decodeIfPresent(UUID.self, forKey: .groupID)
         tags = try container.decodeIfPresent([String].self, forKey: .tags) ?? []
         followUp = try container.decodeIfPresent(CalendarDay.self, forKey: .followUp)
@@ -81,7 +87,7 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, role, organisation, emails, phones, linkedIn, groupID, tags, followUp
+        case id, name, role, organisation, emails, phones, linkedIn, birthday, groupID, tags, followUp
         case caresAbout, promised, family, history, created, modified, deleted
     }
 

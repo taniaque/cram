@@ -59,12 +59,15 @@ public struct FamilyIndex: Sendable {
         var contactIDs = Set<Person.ID>()
         var childNames = Set<String>()
 
-        // a. The person's own list. A linked contact gives today's name; otherwise the stored one.
+        // a. The person's own list. A linked contact gives today's name and their own birthday;
+        // otherwise the stored ones stay.
         for member in person.family {
             guard member.personID != id else { continue }
             let linked = member.personID.flatMap { peopleByID[$0] }
+            var shown = member
+            if let linked { shown.birthday = linked.birthday }
             let entry = FamilyEntry(
-                id: member.id, owner: id, member: member, relation: member.relation,
+                id: member.id, owner: id, member: shown, relation: member.relation,
                 person: linked, name: linked?.name ?? member.name
             )
             if memberIDs.insert(entry.id).inserted {
@@ -74,12 +77,12 @@ public struct FamilyIndex: Sendable {
             }
         }
 
-        // b. Everyone whose list links to this person, with the inverse relation. The stored
-        // birthday belongs to this person, so it is left out here.
+        // b. Everyone whose list links to this person, with the inverse relation. The link
+        // points at this person, so their own birthday is the one shown here too.
         for (owner, member) in linksTo[id] ?? [] {
             guard owner.id != id, !contactIDs.contains(owner.id) else { continue }
             var shown = member
-            shown.birthday = nil
+            shown.birthday = person.birthday
             let entry = FamilyEntry(
                 id: member.id, owner: owner.id, member: shown, relation: member.relation.inverse,
                 person: owner, name: owner.name
@@ -104,8 +107,10 @@ public struct FamilyIndex: Sendable {
                 let name = linked?.name ?? member.name
                 if let personID = member.personID, contactIDs.contains(personID) { continue }
                 if childNames.contains(Text.folded(name)) { continue }
+                var shown = member
+                if let linked { shown.birthday = linked.birthday }
                 let entry = FamilyEntry(
-                    id: member.id, owner: partner.id, member: member, relation: .child,
+                    id: member.id, owner: partner.id, member: shown, relation: .child,
                     person: linked, name: name, through: partner
                 )
                 if memberIDs.insert(entry.id).inserted {
