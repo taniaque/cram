@@ -26,6 +26,7 @@ Milestone 2, the screens, is merged. Cram builds, starts and quits on a real Mac
 - [x] Corrections for VoiceOver, keyboard and dark mode from a check of the whole app
 - [x] Today is a screen of its own for the day, and its filter moved into Everyone as "Due". The owner asked for this on 30 December 2026: Today looked like Everyone with a filter. The design came after a look at planners, briefings, plant care and other apps: the date and one sentence, a strip of seven days, "Talk to" with the note unfolding in place, "You promised", "Birthdays", "Worth a hello" with one person a day, "Done today". The rules are `DayPlan` in CramCore
 - [x] More spark on Today and a small card for a person, both asked for by the owner on 30 December 2026: a sun whose rays light up as the day is done, movement when someone is ticked off, a greeting. The card opens from the week, promises, birthdays, "Worth a hello" and "Done today"; the full profile stays one click away
+- [ ] Photos in the circles, from Apple Contacts, asked for by the owner on 30 December 2026 (`work/photos`). A small square JPEG stands in the person's own record, so backup, undo and deletion include it. A ring in the group's colour stays around it. Whoever has no photo keeps the initials. The sample people have drawn portraits
 - [ ] Second versions kept for a comparison by picture: `work/window-b`, `work/import-b`
 
 Milestone 3, the first version on the owner's Mac: accessibility pass, keyboard only, 5,000 people, first release build.
