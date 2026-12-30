@@ -19,10 +19,10 @@ Milestone 2, the screens, is merged. Cram builds, starts and quits on a real Mac
 - [x] The search also looks in the notes, under "In your notes", with the words around the hit
 - [x] Late people can be spread over the next two weeks in one step, from the heading "Late" or the People menu
 - [x] The import counts what really changes and names it per person
-- [ ] Family members on a person's page, contacts or not, with birthdays: `work/family-core` (rules), then `work/family-screen`. A link is stored once, on one person, and shown on both. The rules are merged
-- [ ] Birthdays for contacts too, and a notification on the day for everyone's, family included. The owner chose this on 30 December 2026. `work/birthday-core` (rules, reminders, import from Contacts), then `work/birthday-screen`. On the day the person also stands in Today until something is logged with them
-- [ ] Tests that operate the real app on the Mac builder (`UITests`, `scripts/test-mac.sh`): written, first run still to pass
-- [ ] A new check of the whole app against 14 real situations
+- [x] Family members on a person's page, contacts or not, with birthdays. A link is stored once, on one person, and shown on both
+- [ ] Birthdays for contacts too, and a notification on the day for everyone's, family included. The owner chose this on 30 December 2026. The rules, reminders and the import are merged; the screens are on `work/birthday-screen`. On the day the person also stands in Today until something is logged with them
+- [x] Tests that operate the real app on the Mac builder (`UITests`, `scripts/test-mac.sh`): all 13 pass. Family and birthdays still need theirs
+- [ ] Corrections from a check of the whole app against 14 real situations: `work/situations-fix`
 - [ ] Second versions kept for a comparison by picture: `work/window-b`, `work/import-b`
 
 Milestone 3, the first version on the owner's Mac: accessibility pass, keyboard only, 5,000 people, first release build.
