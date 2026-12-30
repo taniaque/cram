@@ -96,9 +96,13 @@ public struct ImportPlan: Sendable {
         }
 
         var keys: [String: Int] = [:]
-        func connect(_ key: String, at index: Int) {
+        func connect(_ key: String, at index: Int, previousName: String? = nil) {
             if let previous = keys[key] {
-                union(previous, index)
+                if let previousName {
+                    if namesCouldMatch(candidates[previous].name, previousName) { union(previous, index) }
+                } else {
+                    union(previous, index)
+                }
             } else {
                 keys[key] = index
             }
@@ -107,10 +111,14 @@ public struct ImportPlan: Sendable {
         for (index, candidate) in candidates.enumerated() {
             for email in candidate.emails {
                 let key = emailKey(email)
-                if !key.isEmpty { connect("email:\(key)", at: index) }
+                if !key.isEmpty {
+                    connect("email:\(key)", at: index, previousName: candidate.name)
+                }
             }
             let profile = linkedInKey(candidate.linkedIn)
-            if !profile.isEmpty { connect("linkedin:\(profile)", at: index) }
+            if !profile.isEmpty {
+                connect("linkedin:\(profile)", at: index, previousName: candidate.name)
+            }
             let name = nameKey(candidate.name)
             let nameWords = name.split(separator: " ")
             let surname = nameWords.last.map(String.init) ?? ""
@@ -209,6 +217,16 @@ public struct ImportPlan: Sendable {
         text.allSatisfy(\.isWhitespace)
     }
 
+    private static func namesCouldMatch(_ first: String, _ second: String) -> Bool {
+        let firstWords = nameKey(first).split(separator: " ")
+        let secondWords = nameKey(second).split(separator: " ")
+        if firstWords.count <= 1 || secondWords.count <= 1 { return true }
+        let firstFirst = firstWords.first.map(String.init) ?? ""
+        let secondFirst = secondWords.first.map(String.init) ?? ""
+        if firstFirst.count == 1 || secondFirst.count == 1 { return true }
+        return firstWords.last == secondWords.last || firstFirst == secondFirst
+    }
+
     fileprivate static func emailKey(_ text: String) -> String {
         text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     }
@@ -262,6 +280,8 @@ public struct ImportPlan: Sendable {
         if let fragment = value.firstIndex(of: "#") { value = String(value[..<fragment]) }
         while value.hasSuffix("/") { value.removeLast() }
         guard !value.isEmpty else { return "" }
+
+        value = (value.removingPercentEncoding ?? value).lowercased()
 
         let parts = value.split(separator: "/", omittingEmptySubsequences: false)
         var host = String(parts[0]).split(separator: ".", omittingEmptySubsequences: false).map(String.init)
@@ -335,9 +355,11 @@ public struct ImportPlan: Sendable {
 
         func outcome(for candidate: ImportCandidate) -> ImportPlan.Outcome {
             var certain: [Person.ID: (position: Int, strength: Int)] = [:]
-            func addCertain(_ positions: [Int]?, strength: Int) {
+            func addCertain(
+                _ positions: [Int]?, strength: Int, accepts: (Int) -> Bool = { _ in true }
+            ) {
                 guard let positions else { return }
-                for position in positions {
+                for position in positions where accepts(position) {
                     let id = existing[position].id
                     if let current = certain[id], current.strength > strength { continue }
                     if let current = certain[id],
@@ -350,10 +372,18 @@ public struct ImportPlan: Sendable {
 
             for email in candidate.emails {
                 let key = ImportPlan.emailKey(email)
-                if !key.isEmpty { addCertain(emails[key], strength: 40) }
+                if !key.isEmpty {
+                    addCertain(emails[key], strength: 40) { position in
+                        ImportPlan.namesCouldMatch(existing[position].name, candidate.name)
+                    }
+                }
             }
             let profile = ImportPlan.linkedInKey(candidate.linkedIn)
-            if !profile.isEmpty { addCertain(profiles[profile], strength: 30) }
+            if !profile.isEmpty {
+                addCertain(profiles[profile], strength: 30) { position in
+                    ImportPlan.namesCouldMatch(existing[position].name, candidate.name)
+                }
+            }
             let name = ImportPlan.nameKey(candidate.name)
             let nameWords = name.split(separator: " ")
             let surname = nameWords.last.map(String.init) ?? ""

@@ -2,7 +2,8 @@ import CramCore
 import Foundation
 import UserNotifications
 
-actor ReminderService {
+@MainActor
+final class ReminderService {
     private let center: UNUserNotificationCenter
     private let onOpen: @Sendable @MainActor (String) -> Void
     private let onPermission: @Sendable @MainActor (UNAuthorizationStatus) -> Void
@@ -11,6 +12,8 @@ actor ReminderService {
     private var authorised = false
     private var lastStatus: UNAuthorizationStatus?
     private var pending: Task<Void, Never>?
+    private var revision = 0
+    private var permissionPending = false
 
     init(
         center: UNUserNotificationCenter = .current(),
@@ -27,10 +30,19 @@ actor ReminderService {
 
     func libraryChanged(_ people: [Person], today: CalendarDay) {
         pending?.cancel()
-        let hasFollowUp = people.contains { $0.followUp != nil }
+        revision += 1
+        let currentRevision = revision
+        if people.contains(where: { $0.followUp != nil }), !requested {
+            permissionPending = true
+        } else if !people.contains(where: { $0.followUp != nil }) {
+            permissionPending = false
+        }
+        let requestPermission = permissionPending
         pending = Task { [weak self] in
             do { try await Task.sleep(for: .seconds(1)) } catch { return }
-            await self?.replaceNotifications(people: people, today: today, requestPermission: hasFollowUp)
+            await self?.replaceNotifications(
+                people: people, today: today, requestPermission: requestPermission, revision: currentRevision
+            )
         }
     }
 
@@ -43,19 +55,26 @@ actor ReminderService {
         authorised = status == .authorized || status == .provisional
         guard status != lastStatus else { return }
         lastStatus = status
-        await onPermission(status)
+        onPermission(status)
     }
 
-    private func replaceNotifications(people: [Person], today: CalendarDay, requestPermission: Bool) async {
-        if requestPermission && !requested {
-            requested = true
-            do {
-                _ = try await center.requestAuthorization(options: [.alert, .sound])
-            } catch {
-                // The permission callback reports the current status in plain words.
+    private func replaceNotifications(
+        people: [Person], today: CalendarDay, requestPermission: Bool, revision: Int
+    ) async {
+        if requestPermission {
+            permissionPending = false
+            if !requested {
+                requested = true
+                do {
+                    _ = try await center.requestAuthorization(options: [.alert, .sound])
+                } catch {
+                    requested = false
+                    permissionPending = true
+                }
             }
         }
         await refreshPermission()
+        guard revision == self.revision else { return }
         let hour = Calendar.current.component(.hour, from: Date())
         let plan = ReminderPlanner.plan(people, today: today, currentHour: hour)
         replaceWaitingNotifications(with: plan)
@@ -82,22 +101,20 @@ actor ReminderService {
     }
 }
 
-private final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
+private nonisolated final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate, Sendable {
     private let onOpen: @Sendable @MainActor (String) -> Void
 
     init(open: @escaping @Sendable @MainActor (String) -> Void) {
         self.onOpen = open
     }
 
-    nonisolated func userNotificationCenter(
-        _ center: UNUserNotificationCenter,
-        didReceive response: UNNotificationResponse,
-        withCompletionHandler completionHandler: @escaping () -> Void
-    ) {
-        let id = response.notification.request.content.userInfo["reminder"] as? String
-        Task { @MainActor in
-            if let id { onOpen(id) }
-            completionHandler()
-        }
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        guard let id = response.notification.request.content.userInfo["reminder"] as? String else { return }
+        await onOpen(id)
     }
+
+    /// Without this a reminder stays silent while Cram is the active app.
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter, willPresent notification: UNNotification
+    ) async -> UNNotificationPresentationOptions { [.banner, .sound] }
 }

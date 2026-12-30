@@ -24,7 +24,9 @@ actor LibrarySaver {
 
     /// Used when the app closes, after its last change has been handed to the saver.
     func finish() async {
-        await writer?.value
+        while let task = writer {
+            await task.value
+        }
     }
 
     private func writePending() async {

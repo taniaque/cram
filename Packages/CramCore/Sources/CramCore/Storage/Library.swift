@@ -114,17 +114,17 @@ public struct Library: Sendable, Equatable {
 
     public mutating func gotInTouch(_ id: Person.ID, today: CalendarDay, now: Date) {
         guard person(id) != nil else { return }
-        log("Got in touch.", for: id, today: today, followUp: today.adding(months: 1), kind: .note, now: now)
+        log("Got in touch.", for: id, today: today, followUp: today.adding(months: 1), kind: .note, now: now, kindIsChosen: false)
     }
 
     public mutating func log(
         _ text: String, for id: Person.ID, today: CalendarDay,
-        followUp: CalendarDay?, kind: InteractionKind, now: Date
+        followUp: CalendarDay?, kind: InteractionKind, now: Date, kindIsChosen: Bool = false
     ) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, var person = peopleByID[id], person.deleted == nil else { return }
         person.record(Interaction(
-            day: today, text: text, kind: kind, kindIsChosen: true, created: now
+            day: today, text: text, kind: kind, kindIsChosen: kindIsChosen, created: now
         ))
         let next = followUp ?? {
             guard let current = person.followUp else { return nil as CalendarDay? }
@@ -142,6 +142,15 @@ public struct Library: Sendable, Equatable {
         person.modified = max(person.modified, now)
         peopleByID[id] = person
         changedPeople.insert(id)
+    }
+
+    /// Makes this library look like `target`, for undo and redo. Whatever `target` does not know is
+    /// deleted, and every difference counts as a new change, so it is saved and can be synced.
+    public mutating func change(to target: Library, now: Date) {
+        for id in peopleByID.keys where target.peopleByID[id] == nil { deletePerson(id, now: now) }
+        for id in groupsByID.keys where target.groupsByID[id] == nil { deleteGroup(id, now: now) }
+        for group in target.allGroups { put(group, now: now) }
+        for person in target.allPeople { put(person, now: now) }
     }
 
     public mutating func takeChanges() -> Changes {
