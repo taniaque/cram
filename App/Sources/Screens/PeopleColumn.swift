@@ -21,6 +21,7 @@ struct PeopleColumnView: View {
     private var searching: Bool { !model.search.trimmingCharacters(in: .whitespaces).isEmpty }
     private var sections: [PeopleSection] { model.list.sections(model.filter, search: model.search) }
     private var noteResults: [NoteSearchResult] {
+        guard !model.noteResults.isEmpty else { return [] }
         let nameMatches = Set(sections.flatMap(\.people).map(\.id))
         return model.noteResults.filter { !nameMatches.contains($0.id) }
     }
@@ -186,7 +187,9 @@ struct PeopleColumnView: View {
     }
 
     private func openFirstResult() -> KeyPress.Result {
-        guard let id = ids.first else { return .handled }
+        // While the notes are still being searched, their last results may belong to fewer letters.
+        let named = sections.first?.people.first?.id
+        guard let id = named ?? (model.isSearchingNotes ? nil : noteResults.first?.id) else { return .handled }
         choose(id)
         focus = .list
         return .handled

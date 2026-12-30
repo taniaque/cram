@@ -64,6 +64,7 @@ struct MainWindowView: View {
             if old.isEmpty, !new.isEmpty { selectionBeforeSearch = model.selection }
             ensureSelection(selectingPlace: true)
         }
+        .onChange(of: model.noteResults.map(\.id)) { _, _ in ensureSelection(selectingPlace: true) }
         .onChange(of: model.library.people) { _, people in
             window.dropDrafts(of: model.library.allPeople)
             if let id = model.selection, !people.contains(where: { $0.id == id }) {
@@ -86,6 +87,7 @@ struct MainWindowView: View {
 
     private func ensureSelection(selectingPlace: Bool) {
         let people = model.list.sections(model.filter, search: model.search).flatMap(\.people)
+            + model.noteResults.map(\.person)
         if let id = model.selection, people.contains(where: { $0.id == id }) { return }
         if selectingPlace || model.selection == nil {
             model.selection = people.first?.id

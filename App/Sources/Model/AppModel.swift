@@ -408,9 +408,9 @@ final class AppModel {
     private func searchChanged() {
         noteSearchGeneration &+= 1
         noteSearchTask?.cancel()
-        noteResults = []
-        noteSearchNameMatches = []
+        // The last results stay until the new ones are there, so the list does not flicker while typing.
         guard NoteSearch.isEligible(search) else {
+            noteResults = []
             isSearchingNotes = false
             return
         }
@@ -442,15 +442,13 @@ final class AppModel {
         let people = library.people
         let nameMatches = nameMatches(for: query)
         noteSearchNameMatches = nameMatches
-        noteSearchTask = Task.detached { [weak self] in
+        noteSearchTask = Task { [weak self] in
             try? await Task.sleep(for: delay)
             guard !Task.isCancelled else { return }
-            let results = NoteSearch.find(query, in: people, excluding: nameMatches)
-            await MainActor.run {
-                guard let self, self.noteSearchGeneration == generation else { return }
-                self.noteResults = results
-                self.isSearchingNotes = false
-            }
+            let results = await Task.detached { NoteSearch.find(query, in: people, excluding: nameMatches) }.value
+            guard let self, self.noteSearchGeneration == generation else { return }
+            self.noteResults = results
+            self.isSearchingNotes = false
         }
     }
 
