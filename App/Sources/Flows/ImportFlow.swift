@@ -293,7 +293,7 @@ struct ImportFlow: View {
             case .same:
                 return decisions[item.id] == nil
             case .perhaps, .unchanged:
-                if case .merge(_, _)? = decisions[item.id] { return true }
+                if case .merge? = decisions[item.id] { return true }
                 return false
             case .new:
                 return false
@@ -311,7 +311,7 @@ struct ImportFlow: View {
     private var unresolved: Int {
         (plan?.items ?? []).filter { item in
             guard case .perhaps = item.outcome else { return false }
-            if case .merge(_, _)? = decisions[item.id] { return false }
+            if case .merge? = decisions[item.id] { return false }
             if case .add? = decisions[item.id] { return false }
             return true
         }.count
@@ -320,7 +320,7 @@ struct ImportFlow: View {
     private func isChosen(_ id: Int) -> Bool {
         switch decisions[id] {
         case .skip?: return false
-        case .add?, .merge(_, _)?: return true
+        case .add?, .merge?: return true
         case nil: return source == .linkedIn
         }
     }
@@ -545,8 +545,8 @@ private struct ImportReview: View {
             .buttonStyle(.plain)
             .foregroundStyle(answerColour(item.id))
             if let person = id.flatMap({ peopleByID[$0] }), detailsDiffer(item.candidate, person) {
-                detailsConflict(item.candidate, person: person) {
-                    decisions[item.id] = .merge(person.id, useFileDetails: true)
+                detailsConflict(item.candidate, person: person, usesFile: usesFile(item.id)) {
+                    decisions[item.id] = .merge(person.id, useFileDetails: !usesFile(item.id))
                 }
             }
         }
@@ -583,9 +583,9 @@ private struct ImportReview: View {
     private func alreadyRow(_ item: ImportPlan.Item, peopleByID: [Person.ID: Person]) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(item.candidate.name).font(.bodyStrong)
-            if let person = peopleByID[id], detailsDiffer(item.candidate, person) {
-                detailsConflict(item.candidate, person: person) {
-                    decisions[item.id] = .merge(person.id, useFileDetails: true)
+            if let person = existingID(item).flatMap({ peopleByID[$0] }), detailsDiffer(item.candidate, person) {
+                detailsConflict(item.candidate, person: person, usesFile: usesFile(item.id)) {
+                    decisions[item.id] = .merge(person.id, useFileDetails: !usesFile(item.id))
                 }
             } else {
                 Text(filledDetails(item, peopleByID: peopleByID))
@@ -596,6 +596,11 @@ private struct ImportReview: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 5)
+    }
+
+    private func usesFile(_ id: Int) -> Bool {
+        if case .merge(_, useFileDetails: true)? = decisions[id] { return true }
+        return false
     }
 
     private func detailsDiffer(_ candidate: ImportCandidate, _ person: Person) -> Bool {
@@ -613,17 +618,17 @@ private struct ImportReview: View {
     }
 
     private func detailsConflict(
-        _ candidate: ImportCandidate, person: Person, action: @escaping () -> Void
+        _ candidate: ImportCandidate, person: Person, usesFile: Bool, action: @escaping () -> Void
     ) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Already here as \(detailsText(role: person.role, organisation: person.organisation)). The file says \(detailsText(role: candidate.role, organisation: candidate.organisation)).")
                 .font(.small)
                 .foregroundStyle(Palette.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            Button("Use the file") { action() }
+            Button(usesFile ? "Uses the file" : "Use the file") { action() }
                 .buttonStyle(.plain)
                 .font(.small)
-                .foregroundStyle(Palette.action)
+                .foregroundStyle(usesFile ? Palette.doneText : Palette.action)
         }
     }
 
@@ -636,12 +641,15 @@ private struct ImportReview: View {
         }
     }
 
-    private func filledDetails(_ item: ImportPlan.Item, peopleByID: [Person.ID: Person]) -> String {
-        let id: Person.ID
+    private func existingID(_ item: ImportPlan.Item) -> Person.ID? {
         switch item.outcome {
-        case .same(let value), .unchanged(let value): id = value
-        default: return ""
+        case .same(let id), .unchanged(let id): id
+        default: nil
         }
+    }
+
+    private func filledDetails(_ item: ImportPlan.Item, peopleByID: [Person.ID: Person]) -> String {
+        guard let id = existingID(item) else { return "" }
         guard let person = peopleByID[id] else { return "No longer in Cram." }
         var filled: [String] = []
         if person.name.isEmpty { filled.append("name") }
@@ -660,7 +668,7 @@ private struct ImportReview: View {
     private func isChosen(_ id: Int) -> Bool {
         switch decisions[id] {
         case .skip?: return false
-        case .add?, .merge(_, _)?: return true
+        case .add?, .merge?: return true
         case nil: return source == .linkedIn
         }
     }
@@ -671,7 +679,7 @@ private struct ImportReview: View {
 
     private func answerColour(_ id: Int) -> Color {
         switch decisions[id] {
-        case .merge(_, _)?: return Palette.done
+        case .merge?: return Palette.done
         case .add?: return Palette.action
         default: return Palette.secondary
         }
