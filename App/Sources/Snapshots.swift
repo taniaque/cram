@@ -26,8 +26,8 @@ enum Snapshots {
             ("family-editor", NSSize(width: 340, height: 560), { SnapshotContent.sheet { person in
                 // The sample library always has Amina, with Leo on her record.
                 let amina = person!
-                return FamilyEditor(page: amina, owner: amina.id,
-                                    member: amina.family.first { $0.name == "Leo" }, onClose: {})
+                let family = FamilyIndex(people: SampleData.library.people).entries(for: amina.id)
+                return FamilyEditor(page: amina, entry: family.first { $0.name == "Leo" }, onClose: {})
             } }),
             ("group-editor", NSSize(width: 360, height: 250), { SnapshotContent.sheet { _ in GroupEditor(group: nil) } }),
             ("quick-log", NSSize(width: 520, height: 460), { SnapshotContent.sheet { _ in QuickLog() } }),

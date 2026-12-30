@@ -89,6 +89,9 @@ final class AppModel {
         return cachedList
     }
 
+    /// Every person's family, rebuilt beside the list so that no page draws a stale one.
+    private(set) var family = FamilyIndex(people: [])
+
     @ObservationIgnored
     var undoManager: UndoManager? = UndoManager() {
         // Every step keeps the library as it was, so the number of steps has a limit.
@@ -131,6 +134,7 @@ final class AppModel {
         self.alert = nil
         self.today = currentDay
         self.cachedList = PeopleList(people: library.people, groups: library.groups, today: currentDay)
+        self.family = FamilyIndex(people: library.people)
         startWatchingDay()
     }
 
@@ -409,6 +413,7 @@ final class AppModel {
 
     private func rebuildList() {
         cachedList = PeopleList(people: library.people, groups: library.groups, today: today)
+        family = FamilyIndex(people: library.people)
     }
 
     private func searchChanged() {
