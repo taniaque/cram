@@ -429,6 +429,20 @@ import Testing
         #expect(plan.apply([0: .merge(deleted.id)], existing: [deleted], now: now).isEmpty)
     }
 
+    @Test func joinedEntriesAreCountedOnEachItem() {
+        let plan = ImportPlan(candidates: [
+            ImportCandidate(name: "Amina Okello", organisation: "Baobab", emails: ["amina@example.com"]),
+            ImportCandidate(name: "Amina Okello", organisation: "Baobab", emails: ["amina@work.example"]),
+            ImportCandidate(name: "Jonas Lindqvist", organisation: "Baobab"),
+            ImportCandidate(name: "Amina Okello", organisation: "Baobab", phones: ["+44 20 7946 0958"])
+        ], existing: [])
+        #expect(plan.items.map(\.candidate.name) == ["Amina Okello", "Jonas Lindqvist"])
+        #expect(plan.items.map(\.entries) == [3, 1])
+
+        let single = ImportPlan(candidates: [ImportCandidate(name: "Mei Tanaka")], existing: [])
+        #expect(single.items[0].entries == 1)
+    }
+
     @Test func certainImportDuplicatesBecomeOneStableItem() {
         let first = ImportCandidate(name: "Amina Okello", emails: ["amina@example.com"])
         let duplicate = ImportCandidate(

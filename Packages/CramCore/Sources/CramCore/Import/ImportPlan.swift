@@ -34,6 +34,8 @@ public struct ImportPlan: Sendable {
         public let id: Int
         public let candidate: ImportCandidate
         public let outcome: Outcome
+        /// How many entries of the file were joined into this one, 1 when nothing was joined.
+        public let entries: Int
     }
 
     public enum Outcome: Hashable, Sendable {
@@ -50,9 +52,12 @@ public struct ImportPlan: Sendable {
     public init(candidates: [ImportCandidate], existing: [Person]) {
         let index = PersonIndex(existing: existing)
         // No name, no person: a candidate blank after trimming is left out, whatever the source.
-        let candidates = CandidateDedup.deduplicated(candidates.filter { !ImportKeys.isBlank($0.name) })
-        items = candidates.enumerated().map { position, candidate in
-            Item(id: position, candidate: candidate, outcome: index.outcome(for: candidate))
+        let groups = CandidateDedup.deduplicated(candidates.filter { !ImportKeys.isBlank($0.name) })
+        items = groups.enumerated().map { position, group in
+            Item(
+                id: position, candidate: group.candidate,
+                outcome: index.outcome(for: group.candidate), entries: group.entries
+            )
         }
     }
 

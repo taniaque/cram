@@ -213,10 +213,18 @@ struct PersonIndex {
     }
 }
 
+/// One candidate as it stands after joining: the first of its group merged with the rest, and how many were joined.
+struct DeduplicatedCandidate {
+    let candidate: ImportCandidate
+    let entries: Int
+}
+
 /// Groups candidates that are duplicates of each other within one file, keeping the first of each group merged with the rest.
 enum CandidateDedup {
-    static func deduplicated(_ candidates: [ImportCandidate]) -> [ImportCandidate] {
-        guard candidates.count > 1 else { return candidates }
+    static func deduplicated(_ candidates: [ImportCandidate]) -> [DeduplicatedCandidate] {
+        guard candidates.count > 1 else {
+            return candidates.map { DeduplicatedCandidate(candidate: $0, entries: 1) }
+        }
         var parents = Array(candidates.indices)
         var sizes = Array(repeating: 1, count: candidates.count)
         var profiles = candidates.map(\.linkedIn)
@@ -282,6 +290,6 @@ enum CandidateDedup {
                 order.append(group)
             }
         }
-        return order.compactMap { merged[$0] }
+        return order.map { DeduplicatedCandidate(candidate: merged[$0] ?? candidates[$0], entries: sizes[$0]) }
     }
 }
