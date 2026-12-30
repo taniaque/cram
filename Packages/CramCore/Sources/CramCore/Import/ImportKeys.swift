@@ -1,0 +1,113 @@
+import Foundation
+
+/// The normalised keys that people and imported candidates are filed and matched under.
+enum ImportKeys {
+    static func isBlank(_ text: String) -> Bool {
+        text.allSatisfy(\.isWhitespace)
+    }
+
+    /// Two names could belong to the same person: same surname or same first name, unless either is a single word or initial.
+    static func namesCouldMatch(_ first: String, _ second: String) -> Bool {
+        let firstWords = nameKey(first).split(separator: " ")
+        let secondWords = nameKey(second).split(separator: " ")
+        if firstWords.count <= 1 || secondWords.count <= 1 { return true }
+        let firstFirst = firstWords.first.map(String.init) ?? ""
+        let secondFirst = secondWords.first.map(String.init) ?? ""
+        if firstFirst.count == 1 || secondFirst.count == 1 { return true }
+        return firstWords.last == secondWords.last || firstFirst == secondFirst
+    }
+
+    static func emailKey(_ text: String) -> String {
+        text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
+
+    static func phoneDigits(_ text: String) -> String {
+        String(String.UnicodeScalarView(text.unicodeScalars.filter { $0.value >= 48 && $0.value <= 57 }))
+    }
+
+    static func phoneKey(_ text: String) -> String {
+        let digits = phoneDigits(text)
+        return digits.count >= 9 ? String(digits.suffix(9)) : digits
+    }
+
+    private static func normalised(_ text: String) -> String {
+        var result = ""
+        for scalar in Text.folded(text).unicodeScalars {
+            if CharacterSet.alphanumerics.contains(scalar) { result.unicodeScalars.append(scalar) }
+            else if CharacterSet.whitespacesAndNewlines.contains(scalar) { result.append(" ") }
+        }
+        return result.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    }
+
+    static func nameKey(_ text: String) -> String { normalised(text) }
+
+    private static let organisationEndings: Set<String> = [
+        "ltd", "limited", "inc", "incorporated", "gmbh", "bv", "llc", "plc", "llp",
+        "co", "company", "corp", "corporation"
+    ]
+
+    static func organisationKey(_ text: String) -> String {
+        let normalised = normalised(text)
+        guard !normalised.isEmpty else { return "" }
+        var words = normalised.split(separator: " ").map(String.init)
+        while let last = words.last, organisationEndings.contains(last) { words.removeLast() }
+        return words.isEmpty ? normalised : words.joined(separator: " ")
+    }
+
+    static func linkedInKey(_ text: String) -> String {
+        var value = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !value.isEmpty else { return "" }
+        if let scheme = value.range(of: "://") { value = String(value[scheme.upperBound...]) }
+        if value.hasPrefix("//") { value.removeFirst(2) }
+        if let query = value.firstIndex(of: "?") { value = String(value[..<query]) }
+        if let fragment = value.firstIndex(of: "#") { value = String(value[..<fragment]) }
+        while value.hasSuffix("/") { value.removeLast() }
+        guard !value.isEmpty else { return "" }
+
+        value = (value.removingPercentEncoding ?? value).lowercased()
+
+        let parts = value.split(separator: "/", omittingEmptySubsequences: false)
+        var host = String(parts[0]).split(separator: ".", omittingEmptySubsequences: false).map(String.init)
+        let path = parts.count > 1 ? parts.dropFirst().joined(separator: "/") : ""
+        while host.count > 1 {
+            if host[0] == "www" { host.removeFirst() }
+            else if host[0].count == 2, host[0].allSatisfy(\.isLetter),
+                    host.dropFirst().joined(separator: ".").hasPrefix("linkedin.") { host.removeFirst() }
+            else { break }
+        }
+        let result = host.joined(separator: ".")
+        return path.isEmpty ? result : result + "/" + path
+    }
+
+    static func appendUnique(
+        _ values: [String], to destination: inout [String], key: (String) -> String
+    ) {
+        var seen = Set(destination.map(key))
+        for value in values {
+            let valueKey = key(value)
+            if !valueKey.isEmpty, seen.insert(valueKey).inserted {
+                destination.append(value)
+            }
+        }
+    }
+
+    static func uniqueValues(_ values: [String], key: (String) -> String) -> [String] {
+        var result: [String] = []
+        appendUnique(values, to: &result, key: key)
+        return result
+    }
+}
+
+extension ImportCandidate {
+    /// Fills blank fields and adds the contacts the other candidate does not have yet.
+    mutating func fill(from candidate: ImportCandidate) {
+        if ImportKeys.isBlank(name), !ImportKeys.isBlank(candidate.name) { name = candidate.name }
+        if ImportKeys.isBlank(role), !ImportKeys.isBlank(candidate.role) { role = candidate.role }
+        if ImportKeys.isBlank(organisation), !ImportKeys.isBlank(candidate.organisation) {
+            organisation = candidate.organisation
+        }
+        if ImportKeys.isBlank(linkedIn), !ImportKeys.isBlank(candidate.linkedIn) { linkedIn = candidate.linkedIn }
+        ImportKeys.appendUnique(candidate.emails, to: &emails) { ImportKeys.emailKey($0) }
+        ImportKeys.appendUnique(candidate.phones, to: &phones) { ImportKeys.phoneKey($0) }
+    }
+}
