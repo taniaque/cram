@@ -15,11 +15,11 @@ public enum DueText {
         if days < 0 { return "Follow-up is \(amount(-days)) late" }
         if days == 0 { return "Follow up today" }
         if days == 1 { return "Follow up tomorrow" }
-        return "Follow up on \(date(due, today: today, locale: locale))"
+        return "Follow up on \(dateWithWeekday(due, today: today, locale: locale))"
     }
 
     public static func date(_ day: CalendarDay, today: CalendarDay, locale: Locale = .current) -> String {
-        let template = day.year == today.year ? "d MMM" : "d MMM yyyy"
+        let template = abs(day.days(until: today)) > 300 ? "d MMM yyyy" : "d MMM"
         let formatter = DateFormatter()
         formatter.locale = locale
         formatter.calendar = {
@@ -30,6 +30,23 @@ public enum DueText {
         formatter.timeZone = TimeZone(identifier: "UTC")!
         formatter.setLocalizedDateFormatFromTemplate(template)
         return formatter.string(from: day.date(hour: 0, in: TimeZone(identifier: "UTC")!))
+    }
+
+    private static func dateWithWeekday(
+        _ day: CalendarDay, today: CalendarDay, locale: Locale
+    ) -> String {
+        let template = abs(day.days(until: today)) > 300 ? "EEEE, d MMMM yyyy" : "EEEE, d MMMM"
+        let formatter = DateFormatter()
+        formatter.locale = locale
+        formatter.calendar = {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = TimeZone(identifier: "UTC")!
+            return calendar
+        }()
+        formatter.timeZone = TimeZone(identifier: "UTC")!
+        formatter.setLocalizedDateFormatFromTemplate(template)
+        return formatter.string(from: day.date(hour: 0, in: TimeZone(identifier: "UTC")!))
+            .replacingOccurrences(of: ", ", with: " ")
     }
 
     private static func amount(_ days: Int) -> String {

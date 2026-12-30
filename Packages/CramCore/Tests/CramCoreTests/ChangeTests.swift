@@ -12,6 +12,7 @@ private let british = Locale(identifier: "en_GB")
         (.changeFollowUp, "Change follow-up"),
         (.changeEntryKind, "Change history type"),
         (.editEntry, "Edit history entry"),
+        (.keepPromise, "Keep promise"),
         (.deleteEntry, "Delete history entry"),
         (.savePerson, "Save person"),
         (.saveGroup, "Save group"),
@@ -60,6 +61,7 @@ private let british = Locale(identifier: "en_GB")
 
 @Test func deletionsSavesAndRestoresSayTheirPiece() {
     #expect(Change.deleteEntry.notice(today: today) == "History entry deleted.")
+    #expect(Change.keepPromise.notice(today: today) == "Promise kept")
     #expect(Change.savePerson.notice(today: today) == "Saved.")
     #expect(Change.saveGroup.notice(today: today) == "Saved.")
     #expect(Change.deletePerson.notice(today: today) == "Person deleted.")

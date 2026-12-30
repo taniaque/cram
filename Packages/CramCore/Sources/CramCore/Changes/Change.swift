@@ -8,6 +8,7 @@ public enum Change: Sendable {
     case changeFollowUp
     case changeEntryKind
     case editEntry
+    case keepPromise
     case deleteEntry
     case savePerson
     case saveGroup
@@ -25,6 +26,7 @@ public enum Change: Sendable {
         case .changeFollowUp: return "Change follow-up"
         case .changeEntryKind: return "Change history type"
         case .editEntry: return "Edit history entry"
+        case .keepPromise: return "Keep promise"
         case .deleteEntry: return "Delete history entry"
         case .savePerson: return "Save person"
         case .saveGroup: return "Save group"
@@ -55,6 +57,8 @@ public enum Change: Sendable {
             return "Saved as \(kind == .email ? "an" : "a") \(kind.rawValue)."
         case .deleteEntry:
             return "History entry deleted."
+        case .keepPromise:
+            return "Promise kept"
         case .savePerson, .saveGroup:
             return "Saved."
         case .deletePerson:
