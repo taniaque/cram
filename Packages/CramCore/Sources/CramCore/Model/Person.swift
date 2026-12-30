@@ -122,6 +122,13 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
 
     public var lastInteraction: Interaction? { history.first }
 
+    /// Since when they have not answered: the first day of the newest entries that got no reply.
+    /// Nil as soon as anything else has happened after them.
+    public var noReplySince: CalendarDay? {
+        guard history.first?.noReply == true else { return nil }
+        return history.prefix { $0.noReply }.map(\.day).min()
+    }
+
     /// Adds an entry, or replaces the one with the same id.
     public mutating func record(_ interaction: Interaction) {
         history.removeAll { $0.id == interaction.id }
@@ -159,10 +166,13 @@ public struct Interaction: Identifiable, Hashable, Codable, Sendable {
     /// The others this entry introduces, empty by default. The page where the note was written
     /// links to everyone; each of them links back to the page only.
     public var introduced: [PersonLink]
+    /// No answer came to this. It is kept for this person only, not for others the entry names.
+    public var noReply: Bool
 
     public init(
         id: UUID = UUID(), day: CalendarDay, text: String, kind: InteractionKind,
-        kindIsChosen: Bool = false, created: Date = Date(), introduced: [PersonLink] = []
+        kindIsChosen: Bool = false, created: Date = Date(), introduced: [PersonLink] = [],
+        noReply: Bool = false
     ) {
         self.id = id
         self.day = day
@@ -171,6 +181,7 @@ public struct Interaction: Identifiable, Hashable, Codable, Sendable {
         self.kindIsChosen = kindIsChosen
         self.created = created
         self.introduced = introduced
+        self.noReply = noReply
     }
 
     public init(from decoder: any Decoder) throws {
@@ -184,10 +195,11 @@ public struct Interaction: Identifiable, Hashable, Codable, Sendable {
         created = try container.decodeIfPresent(Date.self, forKey: .created)
             ?? Date(timeIntervalSince1970: 0)
         introduced = (try? container.decodeIfPresent([LossyPersonLink].self, forKey: .introduced))?.compactMap(\.link) ?? []
+        noReply = (try? container.decodeIfPresent(Bool.self, forKey: .noReply)) ?? false
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, day, text, kind, kindIsChosen, created, introduced
+        case id, day, text, kind, kindIsChosen, created, introduced, noReply
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -200,6 +212,7 @@ public struct Interaction: Identifiable, Hashable, Codable, Sendable {
         try container.encode(created, forKey: .created)
         // Written only when not empty, so an ordinary note keeps its old shape.
         if !introduced.isEmpty { try container.encode(introduced, forKey: .introduced) }
+        if noReply { try container.encode(noReply, forKey: .noReply) }
     }
 
     static func newestFirst(_ a: Interaction, _ b: Interaction) -> Bool {

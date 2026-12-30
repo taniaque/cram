@@ -1,7 +1,7 @@
 import Foundation
 
 public enum PeopleFilter: Hashable, Sendable {
-    case today, due, upcoming, everyone, group(PersonGroup.ID)
+    case today, due, upcoming, everyone, noReply, group(PersonGroup.ID)
 }
 
 extension PeopleFilter {
@@ -11,6 +11,7 @@ extension PeopleFilter {
         case .today, .due: person.followUp.map { $0 <= today } ?? false
         case .upcoming: person.followUp.map { $0 > today } ?? false
         case .everyone: true
+        case .noReply: person.noReplySince != nil
         case .group(let id): person.groupID == id
         }
     }
@@ -46,6 +47,7 @@ public struct PeopleList: Sendable {
     private let todayCount: Int
     private let upcomingCount: Int
     private let everyoneCount: Int
+    private let noReplyCount: Int
     private let groupCounts: [PersonGroup.ID: Int]
     private let today: CalendarDay
 
@@ -72,6 +74,7 @@ public struct PeopleList: Sendable {
         todayCount = entries.filter { PeopleFilter.today.matches($0.person, today: today) }.count
         upcomingCount = entries.filter { PeopleFilter.upcoming.matches($0.person, today: today) }.count
         everyoneCount = entries.count
+        noReplyCount = entries.filter { PeopleFilter.noReply.matches($0.person, today: today) }.count
         groupCounts = entries.reduce(into: [:]) { counts, entry in
             if let id = entry.person.groupID { counts[id, default: 0] += 1 }
         }
@@ -109,6 +112,7 @@ public struct PeopleList: Sendable {
         case .today, .due: return todayCount
         case .upcoming: return upcomingCount
         case .everyone: return everyoneCount
+        case .noReply: return noReplyCount
         case .group(let id): return groupCounts[id, default: 0]
         }
     }

@@ -35,7 +35,7 @@ private func backupFixture() -> Backup {
 @Test func backupIsReadableJsonWithSortedKeysAndMillisecondDates() throws {
     let text = String(data: try backupFixture().data(), encoding: .utf8)!
     #expect(text.contains("\"format\":\"cram-backup\""))
-    #expect(text.contains("\"version\":3"))
+    #expect(text.contains("\"version\":4"))
     #expect(text.contains(".250Z"))
     #expect(text.contains(".500Z"))
     let keys = ["created", "format", "groups", "people", "version"]
@@ -88,8 +88,8 @@ private func backupFixture() -> Backup {
 }
 
 @Test func newerVersionWhenVersionIsHigher() {
-    let data = Data("{\"format\": \"cram-backup\", \"version\": 4}".utf8)
-    #expect(throws: BackupError.newerVersion(4)) { try Backup(data: data) }
+    let data = Data("{\"format\": \"cram-backup\", \"version\": 5}".utf8)
+    #expect(throws: BackupError.newerVersion(5)) { try Backup(data: data) }
 }
 
 @Test func damagedWhenTheRestCannotBeDecoded() {

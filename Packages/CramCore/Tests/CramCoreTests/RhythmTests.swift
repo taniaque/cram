@@ -300,7 +300,7 @@ private func person(
 
     let backup = Backup(created: later, people: loaded.people, groups: [])
     let backupText = String(decoding: try backup.data(), as: UTF8.self)
-    #expect(backupText.contains("\"version\":3"))
+    #expect(backupText.contains("\"version\":4"))
     let restored = try Backup(data: backup.data())
     #expect(restored.people.first { $0.id == amina.id }?.rhythm == amina.rhythm)
 

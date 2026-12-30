@@ -293,19 +293,19 @@ private func temporaryFolder() -> LibraryFolder {
     let people = library.people
     let peopleCSV = CSVExport.people(people, groups: [])
     let lines = peopleCSV.dropFirst(1).components(separatedBy: "\r\n").dropLast()
-    #expect(lines[0].hasPrefix("Name,Role,Organisation,Emails,Phones,LinkedIn,Birthday,Group,Tags,Follow up,Not suggested,Rhythm,Cares about,You promised,Family,Met through,Last contact"))
+    #expect(lines[0].hasPrefix("Name,Role,Organisation,Emails,Phones,LinkedIn,Birthday,Group,Tags,Follow up,Not suggested,Rhythm,Cares about,You promised,Family,Met through,No reply since,Last contact"))
     let jonasLine = try #require(lines.first { $0.hasPrefix("Jonas Lindqvist,") })
     #expect(jonasLine.contains(",Amina Okello,"))
     let historyRows = try CSV.parse(CSVExport.history(people))
-    #expect(historyRows[0] == ["Date", "Name", "Organisation", "Type", "Note", "Introduced to"])
+    #expect(historyRows[0] == ["Date", "Name", "Organisation", "Type", "Note", "Introduced to", "Reply"])
     // The same entry stands in all three histories, each with its own links.
     #expect(historyRows.count == 4)
     let aminaRow = try #require(historyRows.first { $0[1] == "Amina Okello" })
-    #expect(aminaRow == ["2027-01-01", "Amina Okello", "", "Note", "Introduced Jonas to Mei", "Jonas Lindqvist, Mei Tanaka"])
+    #expect(aminaRow == ["2027-01-01", "Amina Okello", "", "Note", "Introduced Jonas to Mei", "Jonas Lindqvist, Mei Tanaka", ""])
     let jonasRow = try #require(historyRows.first { $0[1] == "Jonas Lindqvist" })
-    #expect(jonasRow == ["2027-01-01", "Jonas Lindqvist", "", "Note", "Introduced Jonas to Mei", "Amina Okello"])
+    #expect(jonasRow == ["2027-01-01", "Jonas Lindqvist", "", "Note", "Introduced Jonas to Mei", "Amina Okello", ""])
     let meiRow = try #require(historyRows.first { $0[1] == "Mei Tanaka" })
-    #expect(meiRow == ["2027-01-01", "Mei Tanaka", "", "Note", "Introduced Jonas to Mei", "Amina Okello"])
+    #expect(meiRow == ["2027-01-01", "Mei Tanaka", "", "Note", "Introduced Jonas to Mei", "Amina Okello", ""])
 }
 
 @Test func restoringABackupKeepsIntroductionsAndMetThrough() {

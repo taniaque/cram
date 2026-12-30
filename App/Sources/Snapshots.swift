@@ -18,9 +18,11 @@ enum Snapshots {
             ("person-late", large, { SnapshotContent.mode(.person) }),
             ("composing", large, { SnapshotContent.mode(.composing) }),
             ("introducing", large, { SnapshotContent.mode(.introducing) }),
+            ("introduced-by", tall, { SnapshotContent.mode(.introducedBy) }),
             ("introduced", tall, { SnapshotContent.mode(.introduced) }),
             ("everyone", large, { SnapshotContent.mode(.everyone) }),
             ("everyone-due", large, { SnapshotContent.mode(.everyoneDue) }),
+            ("no-reply", large, { SnapshotContent.mode(.noReply) }),
             ("not-suggested", large, { SnapshotContent.mode(.notSuggested) }),
             ("search", large, { SnapshotContent.mode(.search) }),
             ("search-notes", large, { SnapshotContent.mode(.searchNotes) }),
@@ -75,8 +77,8 @@ enum Snapshots {
 }
 
 private enum SnapshotMode {
-    case today, todayOpen, todayCard, todayDone, todayPage, person, composing, introducing, introduced,
-         everyone, everyoneDue, notSuggested, search, searchNotes, manyLate, empty, caughtUp, longList, notice
+    case today, todayOpen, todayCard, todayDone, todayPage, person, composing, introducing, introducedBy, introduced,
+         everyone, everyoneDue, noReply, notSuggested, search, searchNotes, manyLate, empty, caughtUp, longList, notice
 }
 
 private enum SnapshotContent {
@@ -115,7 +117,8 @@ private enum SnapshotContent {
         switch mode {
         case .today, .todayOpen, .todayCard, .todayDone, .todayPage, .caughtUp:
             break
-        case .person, .composing, .introducing, .introduced, .everyone, .everyoneDue, .notSuggested, .search, .searchNotes, .notice:
+        case .person, .composing, .introducing, .introducedBy, .introduced, .everyone, .everyoneDue, .noReply,
+             .notSuggested, .search, .searchNotes, .notice:
             model.filter = .everyone
             model.selection = amina
         case .manyLate:
@@ -136,6 +139,14 @@ private enum SnapshotContent {
         }
         if mode == .everyoneDue {
             model.filter = .due
+        } else if mode == .noReply, let sofie = model.library.people.first(where: { $0.name == "Sofie Maas" }),
+                  let entry = sofie.lastInteraction {
+            var library = sample
+            library.setNoReply(true, interaction: entry.id, for: sofie.id, now: Date(timeIntervalSince1970: 1_800_000_000))
+            let noReply = AppModel(library: library, saver: nil, today: { SampleData.day })
+            noReply.filter = .noReply
+            noReply.selection = sofie.id
+            return AnyView(MainWindowView().environment(noReply).environment(state))
         } else if mode == .search {
             model.search = "ba"
         } else if mode == .searchNotes {
@@ -197,6 +208,10 @@ private enum SnapshotContent {
         }
         if mode == .introducing, let id = model.selection {
             state.noteDrafts[id] = "Coffee. Introduced her to Rafael about the harvest loans. Follow up in 2 weeks"
+        }
+        if mode == .introducedBy, let mei = model.library.people.first(where: { $0.name == "Mei Tanaka" })?.id {
+            model.selection = mei
+            state.noteDrafts[mei] = "Lunch at the harbour. Jonas introduced us"
         }
         if mode == .introduced {
             model.selection = model.library.people.first { $0.name == "Jonas Lindqvist" }?.id

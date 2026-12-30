@@ -166,7 +166,7 @@ public struct LibraryFolder: Sendable {
 
     /// The stored format this Cram writes. An older library opens and is raised to it; a newer
     /// one is refused.
-    private static let formatVersion = 3
+    private static let formatVersion = 4
 
     private struct Metadata: Codable {
         var version: Int

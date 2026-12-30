@@ -10,8 +10,15 @@ public struct IntroductionMatch: Equatable, Sendable {
     public let range: Range<String.Index>
 }
 
-/// Finds whom the owner introduced to the person of a page. It looks only behind words that tell of
-/// an introduction that has happened, so that no ordinary word is taken for a name.
+/// Somebody who introduced the owner to somebody else.
+public struct IntroducedBy: Hashable, Sendable {
+    public let introducer: Person
+    public let newcomer: Person
+}
+
+/// Finds whom the owner introduced to the person of a page, and who introduced the owner. It looks
+/// only at words that tell of an introduction that has happened, so that no ordinary word is taken
+/// for a name.
 public enum IntroductionFinder {
     private static let cue = try! NSRegularExpression(
         pattern: #"(?<![\p{L}\p{N}])(?:introduced|connected(?=[^.!?\r\n]*?\s(?:with|to)\s)|put(?=[^.!?\r\n]*?\sin\s+touch\s+with\s)|made\s+an?\s+(?:introduction|intro)\s+(?:to|between))(?![\p{L}\p{N}])"#,
@@ -71,6 +78,95 @@ public enum IntroductionFinder {
             }
         }
         return matches
+    }
+
+    /// Finds who introduced the owner to whom: "Jonas introduced us", "Introduced by Jonas", "Met
+    /// through Jonas", "Introduced me to Mei". A name must fit exactly one contact, and whoever is
+    /// known to have been met through somebody is left out.
+    public static func introducers(in text: String, on page: Person, people: [Person]) -> [IntroducedBy] {
+        guard told.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil else { return [] }
+        let names = people.filter { $0.deleted == nil }.map { (person: $0, words: words(in: $0.name[...]).map(\.text)) }
+        var found: [IntroducedBy] = []
+        var start = text.startIndex
+        while start < text.endIndex {
+            let end = text.sentenceEnd(after: start)
+            let (sentence, named) = plain(words(in: text[start..<end]), names: names)
+            start = end
+            for way in ways {
+                for match in way.matches(in: sentence, range: NSRange(sentence.startIndex..., in: sentence)) {
+                    func people(_ group: String) -> [Person]? {
+                        Range(match.range(withName: group), in: sentence).map { range in
+                            sentence[range].split(separator: " ").compactMap { word in
+                                word.first == "#" ? Int(word.dropFirst()).map { named[$0] } : nil
+                            }
+                        }
+                    }
+                    guard let introducer = people("by")?.first ?? (way === byAnybody ? page : nil) else { continue }
+                    for newcomer in people("who") ?? [page]
+                    where newcomer.id != introducer.id && newcomer.metThrough == nil
+                        && !found.contains(where: { $0.newcomer.id == newcomer.id }) {
+                        found.append(IntroducedBy(introducer: introducer, newcomer: newcomer))
+                    }
+                }
+            }
+        }
+        return found
+    }
+
+    /// A quick look, so that an ordinary note costs next to nothing while it is typed.
+    private static let told = try! NSRegularExpression(
+        pattern: #"(?<!\p{L})(?:introduced|introduction|intro|connected|put\s+(?:me|us)|met\s[^.!?]*?(?:through|via))(?!\p{L})"#,
+        options: .caseInsensitive
+    )
+
+    /// The ways to tell it, read in the words of `plain`: a contact is "#" and a number, a comma ";".
+    private static let ways: [NSRegularExpression] = [byName, byAnybody, through]
+    private static let deed = {
+        let whom = #"(?: (?:to|with) (?:(?<who>#\d+(?:(?: ;)?(?: and)? #\d+)*)|her|him|them|each other|one another)(?!\S)|(?! (?:to|with) ))"#
+        return "(?:(?:introduced|connected) (?:me|us)|put (?:me|us) in touch)(?!\\S)" + whom
+    }()
+    private static let did = "(?: (?:has|have|had|just|also|already|then|kindly|finally|later))* "
+    /// "Jonas introduced us", "Jonas has introduced me to Mei", "Jonas made the introduction".
+    private static let byName = way(#"(?<by>#\d+)"# + did
+        + "(?:" + deed + #"|introduced (?:her|him|them) to (?:me|us)(?!\S)|made (?:(?:the|an|a) )?(?:introduction|intro)(?! (?:to|between|for) )(?!\S))"#)
+    /// "Introduced me to Mei", "she put me in touch with Mei": the person of the page did it.
+    private static let byAnybody = way("(?:^|; |and |but |he |she |they )(?:(?:has|have|had|just|also|already|then|kindly|finally|later) )*" + deed)
+    /// "Introduced by Jonas", "met them through Jonas", "intro from Jonas".
+    private static let through = way(
+        #"(?<!not )(?<!never )(?<!be )(?<!t been )(?<!not been )(?<!never been )(?:introduced(?: (?:me|us))?(?: to (?:me|us|her|him|them|each other))?|connected|introduction|intro|met(?: (?:her|him|them|each other))?)"#
+            + #" (?:by|through|via|from) (?<by>#\d+)(?!\S)(?! to #)"#
+    )
+
+    private static func way(_ pattern: String) -> NSRegularExpression {
+        try! NSRegularExpression(pattern: "(?<!\\S)" + pattern)
+    }
+
+    /// The words of a sentence in small letters without accents. A name that fits one contact becomes
+    /// "#" and its place in the list, any other name "?", and a comma or a dash ";".
+    private static func plain(
+        _ words: [Word], names: [(person: Person, words: [String])]
+    ) -> (sentence: String, named: [Person]) {
+        var written: [String] = []
+        var named: [Person] = []
+        var position = 0
+        while position < words.count {
+            let word = words[position]
+            if position > 0, !word.isJoined { written.append(";") }
+            var (fits, length) = word.isCapital ? whoFits(words[position...], in: names) : ([], 1)
+            // "Yesterday Jonas introduced us": the capital at the start belongs to no name.
+            if fits.isEmpty, length > 1, position == 0,
+               whoFits(words[1...], in: names).people.contains(where: { Self.words(in: $0.name[...]).first?.text == words[1].text }) {
+                length = 1
+            }
+            if fits.count == 1 {
+                written.append("#\(named.count)")
+                named.append(fits[0])
+            } else {
+                written.append(fits.isEmpty && length == 1 ? word.text : "?")
+            }
+            position += max(1, length)
+        }
+        return (written.joined(separator: " "), named)
     }
 
     /// The people the name at the start of `words` fits, and how many words it takes up. A full name

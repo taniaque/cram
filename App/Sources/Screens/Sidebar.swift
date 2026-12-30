@@ -128,10 +128,10 @@ struct SidebarView: View {
     }
 
     /// Nothing is marked while a search runs, because the results come from everywhere.
-    /// The Due pill of Everyone counts as Everyone here.
+    /// The Due and No reply pills of Everyone count as Everyone here.
     private func isShown(_ filter: PeopleFilter) -> Bool {
         guard model.search.trimmingCharacters(in: .whitespaces).isEmpty else { return false }
-        if filter == .everyone { return model.filter == .everyone || model.filter == .due }
+        if filter == .everyone { return model.filter == .everyone || model.filter == .due || model.filter == .noReply }
         return model.filter == filter
     }
 

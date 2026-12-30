@@ -160,6 +160,12 @@ struct ScreenCommands: Commands {
             }
             .keyboardShortcut("d", modifiers: .command)
             .disabled(model.selection == nil || sheetOpen)
+            if let person = selectedPerson, let entry = person.lastInteraction {
+                Button(entry.noReply ? "They replied" : "No reply") {
+                    model.setNoReply(!entry.noReply, interaction: entry.id, person: person.id)
+                }
+                .disabled(sheetOpen)
+            }
             Button("In a week") { setFollowUp(model.today.adding(days: 7)) }
                 .keyboardShortcut("1", modifiers: [.option, .command])
                 .disabled(model.selection == nil || sheetOpen)

@@ -12,6 +12,8 @@ private let british = Locale(identifier: "en_GB")
         (.changeFollowUp, "Change follow-up"),
         (.changeRhythm, "Rhythm"),
         (.changeEntryKind, "Change history type"),
+        (.markNoReply, "No reply"),
+        (.markReplied, "They replied"),
         (.editEntry, "Edit history entry"),
         (.keepPromise, "Keep promise"),
         (.deleteEntry, "Delete history entry"),
@@ -93,6 +95,11 @@ private let british = Locale(identifier: "en_GB")
     #expect(Change.stopSuggesting.notice(today: today) == "Not suggested any more.")
     #expect(Change.suggestAgain.actionName == "Suggest again")
     #expect(Change.suggestAgain.notice(today: today) == "Suggested again.")
+}
+
+@Test func markingNoReplyAndRepliedSayTheirPiece() {
+    #expect(Change.markNoReply.notice(today: today) == "Marked as no reply.")
+    #expect(Change.markReplied.notice(today: today) == "Marked as replied.")
 }
 
 @Test func anImportCountsOnePersonAndMany() {

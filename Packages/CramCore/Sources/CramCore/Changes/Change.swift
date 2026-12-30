@@ -10,6 +10,8 @@ public enum Change: Sendable {
     case stopSuggesting
     case suggestAgain
     case changeEntryKind
+    case markNoReply
+    case markReplied
     case editEntry
     case keepPromise
     case deleteEntry
@@ -33,6 +35,8 @@ public enum Change: Sendable {
         case .stopSuggesting: return "Don’t suggest"
         case .suggestAgain: return "Suggest again"
         case .changeEntryKind: return "Change history type"
+        case .markNoReply: return "No reply"
+        case .markReplied: return "They replied"
         case .editEntry: return "Edit history entry"
         case .keepPromise: return "Keep promise"
         case .deleteEntry: return "Delete history entry"
@@ -75,6 +79,10 @@ public enum Change: Sendable {
         case .changeEntryKind, .editEntry:
             guard let kind else { return nil }
             return "Saved as \(kind == .email ? "an" : "a") \(kind.rawValue)."
+        case .markNoReply:
+            return "Marked as no reply."
+        case .markReplied:
+            return "Marked as replied."
         case .deleteEntry:
             return "History entry deleted."
         case .keepPromise:

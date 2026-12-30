@@ -23,11 +23,21 @@ struct Brief: View {
                         Text(last.text).foregroundStyle(Palette.ink)
                             .lineLimit(3)
                             .fixedSize(horizontal: false, vertical: true)
-                        Text("\(last.kind.title), \(DueText.date(last.day, today: model.today))")
-                            .font(.small).foregroundStyle(Palette.secondary)
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text("\(last.kind.title), \(DueText.date(last.day, today: model.today))\(last.noReply ? ", no reply" : "")")
+                                .font(.small).foregroundStyle(Palette.secondary)
+                            if last.noReply || (last.day < model.today && [.call, .email, .note].contains(last.kind)) {
+                                Button(last.noReply ? "They replied" : "No reply?") {
+                                    model.setNoReply(!last.noReply, interaction: last.id, person: person.id)
+                                }
+                                .buttonStyle(.plain).font(.small).foregroundStyle(Palette.action)
+                                .help(last.noReply ? "\(person.firstName) did answer"
+                                      : "\(person.firstName) did not answer. Cram stops suggesting them.")
+                            }
+                        }
                     }
                     .font(.bodyText)
-                    .accessibilityElement(children: .combine)
+                    .accessibilityElement(children: .contain)
                 } else {
                     Text("No history yet").font(.bodyText).foregroundStyle(Palette.secondary)
                 }

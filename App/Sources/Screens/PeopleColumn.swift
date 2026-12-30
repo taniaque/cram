@@ -47,7 +47,7 @@ struct PeopleColumnView: View {
         if searching { return "Search" }
         switch model.filter {
         case .upcoming: return "Upcoming"
-        case .today, .everyone, .due: return "Everyone"
+        case .today, .everyone, .due, .noReply: return "Everyone"
         case .group(let id): return model.library.groups.first(where: { $0.id == id })?.name ?? "Group"
         }
     }
@@ -65,10 +65,13 @@ struct PeopleColumnView: View {
             .frame(height: 34)
             .padding(.horizontal, 20).padding(.top, 54).padding(.bottom, 18)
             searchField(text: $model.search).padding(.horizontal, 16).padding(.bottom, 18)
-            if !searching, model.filter == .everyone || model.filter == .due {
+            if !searching, model.filter == .everyone || model.filter == .due || model.filter == .noReply {
                 HStack(spacing: 4) {
                     filterPill("All", chosen: model.filter == .everyone) { model.filter = .everyone }
                     filterPill("Due", chosen: model.filter == .due) { model.filter = .due }
+                    if model.list.count(.noReply) > 0 || model.filter == .noReply {
+                        filterPill("No reply", chosen: model.filter == .noReply) { model.filter = .noReply }
+                    }
                 }
                 .padding(.horizontal, 16).padding(.bottom, 14)
             }
@@ -261,6 +264,9 @@ struct PeopleColumnView: View {
             } else if case .group = model.filter {
                 EmptyStateView(symbol: "circle", title: "No one in this group yet",
                                message: "Drag someone here from the list, or edit them and choose this group.")
+            } else if model.filter == .noReply {
+                EmptyStateView(symbol: AppIcon.everyone.symbol, title: "Everybody has replied",
+                               message: "When something gets no answer, say so under “Last time” on their page.")
             } else if model.filter == .due {
                 EmptyStateView(symbol: "calendar", title: "Nobody for today",
                                message: "Open someone to choose when to talk next.")
@@ -311,7 +317,7 @@ struct PeopleColumnView: View {
         if searching { return AppIcon.everyone.symbol }
         switch model.filter {
         case .upcoming: return AppIcon.upcoming.symbol
-        case .today, .everyone, .due: return AppIcon.everyone.symbol
+        case .today, .everyone, .due, .noReply: return AppIcon.everyone.symbol
         case .group: return "circle.fill"
         }
     }
@@ -320,7 +326,7 @@ struct PeopleColumnView: View {
         if searching { return AppIcon.everyone.colour }
         switch model.filter {
         case .upcoming: return AppIcon.upcoming.colour
-        case .today, .everyone, .due: return AppIcon.everyone.colour
+        case .today, .everyone, .due, .noReply: return AppIcon.everyone.colour
         case .group(let id): return model.library.groups.first(where: { $0.id == id })?.colour.dot ?? Palette.secondary
         }
     }

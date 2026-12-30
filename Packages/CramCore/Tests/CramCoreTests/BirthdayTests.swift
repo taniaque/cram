@@ -538,7 +538,7 @@ private func member(
     let amina = person("Amina Okello", birthday: Birthday(day: 3, month: 11, year: 2025))
     let backup = Backup(created: fixed, people: [amina], groups: [])
     let data = try backup.data()
-    #expect(String(data: data, encoding: .utf8)!.contains("\"version\":3"))
+    #expect(String(data: data, encoding: .utf8)!.contains("\"version\":4"))
     let restored = try Backup(data: data)
     #expect(restored.people.first?.birthday == amina.birthday)
 
@@ -600,7 +600,7 @@ private func member(
 @Test func aBackupKeepsQuietAndAnOldBackupStillOpens() throws {
     let quiet = Person(name: "Daniel Mensah", isQuiet: true, created: fixed)
     let data = try Backup(created: fixed, people: [quiet], groups: []).data()
-    #expect(String(decoding: data, as: UTF8.self).contains("\"version\":3"))
+    #expect(String(decoding: data, as: UTF8.self).contains("\"version\":4"))
     #expect(try Backup(data: data).people.first?.isQuiet == true)
     let old = Data("""
         {"format":"cram-backup","version":1,"created":"2026-12-21T10:00:00Z","people":[{"id":"22222222-2222-2222-2222-222222222222","name":"Daniel Mensah","created":"2026-12-20T09:00:00Z","modified":"2026-12-21T10:00:00Z"}],"groups":[]}
