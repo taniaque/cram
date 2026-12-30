@@ -33,17 +33,20 @@ struct PersonCard: View {
             if !(person.emails + person.phones + [person.linkedIn]).allSatisfy(\.isEmpty) {
                 ContactDetails(person: person, showsEdit: false)
             }
-            if !person.promised.isEmpty {
-                HStack(alignment: .top, spacing: 8) {
-                    PromiseKeepButton(person: person).padding(.top, 1)
-                    Text(person.promised).font(.bodyStrong).foregroundStyle(Palette.ink).lineLimit(3)
-                }
-            }
             if let last = person.lastInteraction {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Last time, \(DueText.date(last.day, today: model.today))")
                         .font(.small).foregroundStyle(Palette.secondary)
                     Text(last.text).font(.bodyText).foregroundStyle(Palette.ink).lineLimit(4)
+                }
+            }
+            if !person.promised.isEmpty {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("You promised").font(.small).foregroundStyle(Palette.secondary)
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(person.promised).font(.bodyText).foregroundStyle(Palette.ink).lineLimit(3)
+                        PromiseKeepButton(person: person)
+                    }
                 }
             }
             FollowUpLine(person: person)
@@ -97,7 +100,7 @@ struct PersonCardButton<Label: View>: View {
         Button { open = true } label: { label() }
             .buttonStyle(.plain)
             .popover(isPresented: $open, arrowEdge: .bottom) {
-                // Read anew, because a promise can be ticked off or the day moved on the card itself.
+                // Read anew, because a promise can be kept or the day moved on the card itself.
                 if let person = model.library.person(person.id) {
                     PersonCard(person: person) {
                         open = false

@@ -72,41 +72,22 @@ struct FollowUpLine: View {
     }
 }
 
-/// The circle beside an open promise: a click marks it as kept. Shared by the person's page and
-/// the line on the Today screen.
+/// The word beside an open promise. Shared by the person's page and their card.
 struct PromiseKeepButton: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let person: Person
-    @State private var keeping = false
 
     var body: some View {
-        Button {
-            keeping = true
+        Button("Kept") {
             let promise = person.promised
-            Task {
-                try? await Task.sleep(for: .milliseconds(350))
-                model.keepPromise(promise, for: person.id)
-                keeping = false
-            }
-        } label: {
-            ZStack {
-                Circle().stroke(Palette.secondary, lineWidth: 1.5)
-                if keeping {
-                    Circle().fill(Palette.done)
-                    Image(systemName: "checkmark")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(.white)
-                }
-            }
-            .frame(width: 16, height: 16)
-            .contentShape(Rectangle())
+            Task { model.keepPromise(promise, for: person.id) }
         }
         .buttonStyle(.plain)
-        .disabled(keeping || model.isReadOnly)
-        .accessibilityLabel("Mark as kept")
+        .font(.small)
+        .foregroundStyle(Palette.action)
+        .disabled(model.isReadOnly)
+        .accessibilityLabel("Kept")
         .accessibilityHint(person.promised)
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: keeping)
     }
 }
 

@@ -1,17 +1,16 @@
 import CramCore
 import SwiftUI
 
-/// The day on one page: who to talk to, what was promised, whose birthday comes, who deserves a
-/// hello and what is done. The note for a person unfolds in their line, so nothing opens elsewhere.
+/// The day on one page: who to talk to, whose birthday comes, who deserves a hello and who you
+/// were in touch with. The note for a person unfolds in their line, so nothing opens elsewhere.
 struct TodayView: View {
     @Environment(AppModel.self) private var model
     @Environment(WindowState.self) private var window
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState.Binding var focus: WindowFocus?
     @State private var allWaiting = false
-    @State private var allPromises = false
     @State private var allBirthdays = false
-    /// How often "Someone else" was asked for.
+    /// Where the current group of Worth a hello cards begins.
     @State private var skippedHellos = 0
     /// The line a page was opened from, so that the screen comes back there.
     @State private var lastLine: String?
@@ -42,16 +41,15 @@ struct TodayView: View {
                         sentence
                         WeekStrip(openPage: { openPage($0) })
                         talkTo
-                        // Once everybody is reached, what was done stands first.
-                        if day.waiting.isEmpty { done }
-                        promises
-                        birthdays
+                        // Once everybody is reached, who you saw stands first.
+                        if day.waiting.isEmpty { inTouchToday }
                         hello
-                        if !day.waiting.isEmpty { done }
+                        birthdays
+                        if !day.waiting.isEmpty { inTouchToday }
                     }
                 }
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.3),
-                           value: [day.waiting.map(\.id), day.done.map(\.id)])
+                           value: [day.waiting.map(\.id), day.inTouch.map(\.id)])
                 .frame(maxWidth: Metrics.dayWidth)
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, 28)
@@ -133,7 +131,7 @@ struct TodayView: View {
 
     private var title: some View {
         HStack(spacing: 14) {
-            DaySun(done: day.done.count, total: day.waiting.count + day.done.count)
+            DaySun(done: day.inTouch.count, total: day.waiting.count + day.inTouch.count)
             Text(DueText.dateWithWeekday(model.today, today: model.today))
                 .font(.pageTitle).foregroundStyle(Palette.ink).lineLimit(1)
                 .accessibilityAddTraits(.isHeader)
@@ -152,9 +150,9 @@ struct TodayView: View {
         .frame(height: 34)
     }
 
-    /// A greeting and the day in one sentence. Once the last person is done, the sentence is the finish.
+    /// A greeting and the day in one sentence. Once the last person is reached, the sentence is the finish.
     private var sentence: some View {
-        let finished = day.waiting.isEmpty && !day.done.isEmpty
+        let finished = day.waiting.isEmpty && !day.inTouch.isEmpty
         return TimelineView(.everyMinute) { context in
             Text(finished ? day.summary : "\(greeting(at: context.date)) \(day.summary)")
                 .font(.system(size: finished ? 19 : 17, weight: finished ? .semibold : .regular))
@@ -185,7 +183,7 @@ struct TodayView: View {
 
     @ViewBuilder private var talkTo: some View {
         if !day.waiting.isEmpty {
-            part("Talk to", spread: true) {
+            part("Talk to", trailing: { SpreadOutButton() }) {
                 ForEach(shownWaiting) { waiting in
                     WaitingLine(waiting: waiting, last: waiting.id == shownWaiting.last?.id,
                                 toggle: { model.openInToday == waiting.id ? close() : unfold(waiting.id) },
@@ -204,35 +202,18 @@ struct TodayView: View {
         model.selection = nil
     }
 
-    @ViewBuilder private var promises: some View {
-        if !day.promises.isEmpty {
-            part("You promised") {
-                ForEach(allPromises ? day.promises : Array(day.promises.prefix(5))) { person in
-                    HStack(alignment: .top, spacing: 9) {
-                        PromiseKeepButton(person: person).padding(.top, 9)
-                        line(person, id: "promise \(person.id)") {
-                            Text(person.promised).foregroundStyle(Palette.ink)
-                                .multilineTextAlignment(.leading).lineLimit(3)
-                            Spacer(minLength: 8)
-                            Text(person.name).foregroundStyle(Palette.secondary).lineLimit(1).layoutPriority(1)
-                        }
-                    }
-                }
-                showAll(day.promises.count, over: 5, $allPromises)
-            }
-        }
-    }
-
     @ViewBuilder private var birthdays: some View {
         if !day.birthdays.isEmpty {
             part("Birthdays") {
                 ForEach(allBirthdays ? day.birthdays : Array(day.birthdays.prefix(5))) { coming in
                     line(coming.person, id: "birthday \(coming.id)") {
-                        Text(coming.when).foregroundStyle(Palette.secondary)
-                            .frame(width: 160, alignment: .leading)
+                        PersonCircle(person: coming.person, size: 34)
                         (Text(coming.text).foregroundStyle(Palette.ink)
                             + Text("  \(coming.detail)").foregroundStyle(Palette.secondary))
                             .multilineTextAlignment(.leading).lineLimit(2)
+                        Spacer(minLength: 8)
+                        Text(coming.when).foregroundStyle(Palette.secondary)
+                            .frame(width: 160, alignment: .trailing)
                     }
                 }
                 showAll(day.birthdays.count, over: 5, $allBirthdays)
@@ -242,34 +223,32 @@ struct TodayView: View {
 
     @ViewBuilder private var hello: some View {
         if !day.hellos.isEmpty {
-            let hello = day.hellos[skippedHellos % day.hellos.count]
-            part("Worth a hello") {
-                HStack(alignment: .top, spacing: 14) {
-                    PersonCircle(person: hello.person, size: 44)
-                    VStack(alignment: .leading, spacing: 3) {
+            let start = skippedHellos % day.hellos.count
+            let shown = (0..<min(3, day.hellos.count)).map { day.hellos[(start + $0) % day.hellos.count] }
+            part("Worth a hello", trailing: {
+                if day.hellos.count > 3 {
+                    Button("Others") { skippedHellos = (skippedHellos + 3) % day.hellos.count }
+                        .buttonStyle(.plain).font(.small).foregroundStyle(Palette.action)
+                        .accessibilityLabel("Show others worth a hello")
+                }
+            }) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 190), spacing: 30)], spacing: 30) {
+                    ForEach(shown) { hello in
                         PersonCardButton(person: hello.person, openProfile: { openPage(hello.person.id, from: "hello") }) {
                             VStack(alignment: .leading, spacing: 3) {
-                                PersonName(person: hello.person)
+                                PersonCircle(person: hello.person, size: 56).padding(.bottom, 7)
+                                Text(hello.person.name).font(.system(size: 16, weight: .semibold))
+                                    .foregroundStyle(Palette.ink)
+                                Text(hello.when).font(.small).foregroundStyle(Palette.secondary)
                                 if !hello.text.isEmpty {
-                                    Text("“\(hello.text)”").font(.note).foregroundStyle(Palette.ink)
-                                        .multilineTextAlignment(.leading).lineLimit(3)
+                                    Text("“\(hello.text)”").font(.bodyText).foregroundStyle(Palette.ink)
+                                        .multilineTextAlignment(.leading).lineLimit(4)
                                 }
-                                Text(hello.when).font(.bodyText).foregroundStyle(Palette.secondary)
                             }
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                             .contentShape(Rectangle())
                         }
-                        .modifier(HoverSurface(outside: 8))
-                        HStack(spacing: 8) {
-                            Button("In a week") {
-                                model.setFollowUp(model.today.adding(days: 7), for: hello.person.id)
-                            }
-                            if day.hellos.count > 1 {
-                                Button("Someone else") { skippedHellos += 1 }
-                            }
-                        }
-                        .buttonStyle(PillButtonStyle())
-                        .padding(.top, 9)
+                        .modifier(HoverSurface(outside: 10))
                     }
                 }
                 .padding(.top, 10)
@@ -278,18 +257,18 @@ struct TodayView: View {
         }
     }
 
-    @ViewBuilder private var done: some View {
-        if !day.done.isEmpty {
-            part("Done today") {
-                ForEach(day.done) { done in
-                    line(done.person, id: "done \(done.person.id)", alignment: .center) {
-                        PersonCircle(person: done.person, size: 30)
-                            .overlay(alignment: .bottomTrailing) { DoneBadge().offset(x: 4, y: 3) }
-                            .padding(.trailing, 5)
-                        Text(done.person.name).foregroundStyle(Palette.ink).lineLimit(1).layoutPriority(1)
-                        Text(done.entry.text).foregroundStyle(Palette.secondary).lineLimit(1)
+    @ViewBuilder private var inTouchToday: some View {
+        if !day.inTouch.isEmpty {
+            part("In touch today") {
+                ForEach(day.inTouch) { touched in
+                    line(touched.person, id: "in touch \(touched.person.id)", alignment: .center) {
+                        PersonCircle(person: touched.person, size: 34).padding(.trailing, 5)
+                        Text(touched.person.name).foregroundStyle(Palette.ink).lineLimit(1).layoutPriority(1)
+                        if touched.entry.text.trimmingCharacters(in: .whitespacesAndNewlines) != "Got in touch." {
+                            Text(touched.entry.text).foregroundStyle(Palette.secondary).lineLimit(1)
+                        }
                         Spacer(minLength: 8)
-                        if let next = done.next {
+                        if let next = touched.next {
                             Text(next).foregroundStyle(Palette.secondary).lineLimit(1).layoutPriority(1)
                         }
                     }
@@ -302,21 +281,27 @@ struct TodayView: View {
 
     // MARK: What the parts share
 
-    private func part<Content: View>(
-        _ title: String, spread: Bool = false, @ViewBuilder content: () -> Content
+    private func part<Trailing: View, Content: View>(
+        _ title: String, @ViewBuilder trailing: () -> Trailing,
+        @ViewBuilder content: () -> Content
     ) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
                 Text(title).font(.sectionTitle).foregroundStyle(Palette.ink)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
-                if spread { SpreadOutButton() }
+                trailing()
             }
             .padding(.bottom, 4)
             content()
         }
         .padding(.top, 36)
     }
+
+    private func part<Content: View>(
+        _ title: String, @ViewBuilder content: () -> Content
+    ) -> some View {
+        part(title, trailing: { EmptyView() }, content: content)    }
 
     /// One line that shows a person's card when clicked.
     private func line<Content: View>(
@@ -410,8 +395,8 @@ private struct WaitingLine: View {
     }
 
     private var summary: some View {
-        HStack(alignment: .top, spacing: 14) {
-            PersonCircle(person: person, size: 44)
+        HStack(alignment: .center, spacing: 16) {
+            PersonCircle(person: person, size: 56)
             VStack(alignment: .leading, spacing: 4) {
                 PersonName(person: person)
                     .accessibilityElement(children: .ignore)
@@ -423,27 +408,19 @@ private struct WaitingLine: View {
                 if let birthday = waiting.birthday {
                     BirthdayWords(words: birthday)
                 }
-                if !person.promised.isEmpty {
-                    HStack(alignment: .top, spacing: 8) {
-                        PromiseKeepButton(person: person).padding(.top, 1)
-                        Text(person.promised).font(.bodyStrong).foregroundStyle(Palette.ink).lineLimit(3)
-                    }
+                if let last = waiting.last, !last.text.isEmpty {
+                    Text(last.text).font(.bodyText).foregroundStyle(Palette.ink)
+                        .multilineTextAlignment(.leading).lineLimit(2)
                 }
-                if let entry = person.lastInteraction {
-                    Text("\(DueText.date(entry.day, today: model.today)): \(entry.text)")
-                        .font(.bodyText).foregroundStyle(Palette.secondary).lineLimit(2)
+                if !context.isEmpty {
+                    Text(context).font(.small).foregroundStyle(Palette.secondary)
+                        .multilineTextAlignment(.leading).lineLimit(2)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            HStack(spacing: 14) {
-                if let late = waiting.late {
-                    Text(late).font(.small).foregroundStyle(Palette.late).accessibilityHidden(true)
-                }
-                GotInTouchCircle(person: person)
-            }
-            .padding(.top, 7)
+            GotInTouchButton(person: person)
         }
-        .padding(.vertical, 14)
+        .padding(.vertical, 18)
         .background {
             // Reaches outside the line, so the names stay under the heading.
             if selected && !open {
@@ -456,6 +433,15 @@ private struct WaitingLine: View {
         .onTapGesture(perform: toggle)
         .onDrag { CramDrag.start(person.id, as: CramDrag.person) }
         .personContextMenu(person)
+    }
+
+    private var context: String {
+        var words = waiting.last?.ago ?? ""
+        if !person.promised.isEmpty {
+            if !words.isEmpty { words += ". " }
+            words += "You promised: \(person.promised)"
+        }
+        return words
     }
 
     private var label: String {
@@ -482,47 +468,26 @@ private struct HoverSurface: ViewModifier {
     }
 }
 
-/// The small green tick on the circle of someone who is done.
-private struct DoneBadge: View {
-    var body: some View {
-        Image(systemName: "checkmark").font(.system(size: 7.5, weight: .heavy)).foregroundStyle(.white)
-            .frame(width: 14, height: 14)
-            .background(Palette.done, in: Circle())
-            .padding(2)
-            .background(Palette.background, in: Circle())
-            .accessibilityHidden(true)
-    }
-}
-
-/// "Got in touch" as a round tick. It fills, a ring runs out from it, and then the person moves to
-/// "Done today".
-private struct GotInTouchCircle: View {
+/// "Got in touch" fills briefly, then the person moves to "In touch today".
+private struct GotInTouchButton: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let person: Person
-    @State private var hovering = false
     @State private var touched = false
 
     var body: some View {
         Button(action: touch) {
-            ZStack {
-                Circle().strokeBorder(Palette.doneText, lineWidth: 1.5)
-                    .scaleEffect(touched && !reduceMotion ? 1.7 : 1)
-                    .opacity(touched ? 0 : 1)
-                Circle().fill(hovering || touched ? Palette.done : Color.clear)
-                if touched {
-                    AnimatedCheckMark()
-                } else {
-                    Image(systemName: "checkmark").font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(hovering ? .white : Palette.doneText)
-                }
-            }
-            .frame(width: 30, height: 30)
-            .contentShape(Circle())
+            Text(touched ? "In touch" : "Got in touch")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(touched ? .white : Palette.doneText)
+                .frame(width: 112, height: 34)
+                .background { if touched { Capsule().fill(Palette.done) } }
+                .overlay { Capsule().strokeBorder(Palette.done, lineWidth: 1) }
+                .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .disabled(model.isReadOnly)
-        .onHover { hovering = $0 }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.45), value: touched)
         .accessibilityLabel("Got in touch with \(person.name)")
         .help("Got in touch")
     }
