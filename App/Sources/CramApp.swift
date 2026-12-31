@@ -5,6 +5,17 @@ import SwiftUI
 enum Start {
     static func main() {
         if CommandLine.arguments.contains(AssistantBridge.argument) { AssistantBridge.run() }
+        if CommandLine.arguments.contains("--picture"), let address = CommandLine.arguments.last {
+            Task {
+                do throws(PictureHelper.Problem) {
+                    print("picture of \(try await PictureHelper.picture(at: address).count) bytes")
+                } catch {
+                    print("no picture: \(error.text)")
+                }
+                exit(0)
+            }
+            dispatchMain()
+        }
         CramApp.main()
     }
 }

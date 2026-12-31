@@ -33,4 +33,14 @@ sleep 3
 expect 'There is nobody in Cram yet.' "$(older -assistants.on YES)"
 expect 'There is nobody in Cram yet.' "$(newer -assistants.on YES)"
 quit
+
+echo "assistant: pictures, from public sites only"
+picture() { "$app/Contents/MacOS/Cram" --picture "$1" 2>&1; }
+icon=https://raw.githubusercontent.com/taniaque/cram/caf8f01/App/Sources/Assets.xcassets/AppIcon.appiconset/icon-512.png
+expect 'picture of ' "$(picture "$icon")"
+expect 'This address leads to a page' "$(picture https://github.com/taniaque/cram)"
+expect 'did not give the picture (404)' "$(picture "$icon.jpg")"
+expect 'beginning with https://' "$(picture http://github.com/icon.png)"
+expect 'public sites only' "$(picture https://127.0.0.1/icon.png)"
+expect 'LinkedIn does not allow' "$(picture https://media.licdn.com/icon.png)"
 echo "assistant: every answer was right"

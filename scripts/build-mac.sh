@@ -17,10 +17,15 @@ limit 780 xcodebuild -project Cram.xcodeproj -scheme Cram -configuration Release
 app=build/Build/Products/Release/Cram.app
 codesign --verify --deep --strict "$app"
 # The app its owner uses is closed to other programs: no debugger rights, and the hardened runtime is on.
-rights=$(codesign -d --entitlements - --xml "$app" 2>/dev/null)
-signature=$(codesign -d --verbose=2 "$app" 2>&1)
-grep -q app-sandbox <<< "$rights" && ! grep -q get-task-allow <<< "$rights" && grep -q 'flags=.*runtime' <<< "$signature" \
-  || { echo "error: the app is not closed to other programs"; echo "$rights"; echo "$signature"; exit 1; }
+# Only its picture helper may go online, and that one may do nothing else.
+rights() { codesign -d --entitlements - --xml "$1" 2>/dev/null | grep -o 'com\.apple\.security\.[a-z.-]*' | sort | tr '\n' ' '; }
+closed() { # program, the rights it is meant to have
+  signature=$(codesign -d --verbose=2 "$1" 2>&1)
+  [ "$(rights "$1")" = "$2" ] && grep -q 'flags=.*runtime' <<< "$signature" \
+    || { echo "error: $1 is not closed as it should be: $(rights "$1")"; echo "$signature"; exit 1; }
+}
+closed "$app" "com.apple.security.app-sandbox com.apple.security.files.user-selected.read-write com.apple.security.personal-information.addressbook "
+closed "$app/Contents/XPCServices/CramPictures.xpc" "com.apple.security.app-sandbox com.apple.security.network.client "
 lipo -archs "$app/Contents/MacOS/Cram"
 ditto -c -k --keepParent "$app" out/Cram.zip
 

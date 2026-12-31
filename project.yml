@@ -24,6 +24,7 @@ targets:
     sources: [App/Sources]
     dependencies:
       - package: CramCore
+      - target: CramPictures
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.taniaque.cram
@@ -35,6 +36,29 @@ targets:
         INFOPLIST_KEY_NSContactsUsageDescription: Cram copies the people you choose from Contacts, with their photos. They stay on this Mac.
       configs:
         # No other program may look inside the app its owner uses, or load code into it.
+        Release:
+          CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
+          ENABLE_HARDENED_RUNTIME: YES
+  # The only part that may go online. It fetches a picture and sees nothing of Cram.
+  CramPictures:
+    type: xpc-service
+    platform: macOS
+    sources:
+      - path: Pictures
+        excludes: ["*.plist", "*.entitlements"]
+      - App/Sources/Services/PictureFetching.swift
+      - App/Sources/Services/PhotoData.swift
+    dependencies:
+      - package: CramCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.taniaque.cram.pictures
+        CODE_SIGN_ENTITLEMENTS: Pictures/CramPictures.entitlements
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: Pictures/Info.plist
+        # The system calls it on queues of its own.
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+      configs:
         Release:
           CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
           ENABLE_HARDENED_RUNTIME: YES
