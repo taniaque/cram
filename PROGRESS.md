@@ -55,8 +55,8 @@ Milestone 4, two features the owner chose after a look at other products. Both a
 
 Milestone 5, assistants, asked for by the owner on 31 December 2026: Claude and others add people, notes, follow-ups and pictures through MCP. The plan is in `docs/ASSISTANTS.md`. Off by default, add only at first.
 
-- [ ] The connection, the mailbox and `find_people`, checked with the real app on every Mac build (`scripts/check-assistant.sh`)
-- [ ] The picture helper `CramPictures`, the only part with a right to go online, checked in the same place
+- [x] The connection, the mailbox and `find_people`, checked with the real app on every Mac build (`scripts/check-assistant.sh`)
+- [x] The picture helper `CramPictures`, the only part with a right to go online, checked in the same place. Run 52921643701: green on macOS 26 and Intel; GitHub had no macOS 15 machine free at first, so that check was asked for again
 - [ ] Logic: the tools that add, the list of changes, waiting pictures, hidden people
 - [ ] Interface: Settings, the question for a new assistant, "From assistants", setting up Claude
 
