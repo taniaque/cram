@@ -53,6 +53,13 @@ Milestone 4, two features the owner chose after a look at other products. Both a
 - [ ] A rhythm per person (`work/rhythm`). Reviewed. Its own step from version 1 to 2 is taken by "Don’t suggest" and the next by "No reply", so it raises the stored version from 3 to 4. For a person who is not suggested a rhythm sets no day
 - [ ] A quick note from any app (`work/shortcut`). Reviewed. Needs a try on a real Mac
 
+Milestone 5, assistants, asked for by the owner on 31 December 2026: Claude and others add people, notes, follow-ups and pictures through MCP. The plan is in `docs/ASSISTANTS.md`. Off by default, add only at first.
+
+- [ ] The connection, the mailbox and `find_people`, checked with the real app on every Mac build
+- [ ] The tools that add, and the list of what assistants changed
+- [ ] Settings, the owner's yes, setting up Claude, private people
+- [ ] Pictures
+
 Rule for the stored files: any new field, type or date format raises `version` in `library.json` and in the backup, because an older app would otherwise drop it when it saves.
 
 ## Decisions
