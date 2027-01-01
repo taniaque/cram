@@ -3,19 +3,10 @@ import CramCore
 import SwiftUI
 
 struct PersonHeader: View {
-    @Environment(AppModel.self) private var model
-    @Environment(WindowState.self) private var window
     let person: Person
-    @State private var checkID = 0
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .center, spacing: 22) { circle; words; gotInTouch }
-            VStack(alignment: .leading, spacing: 18) {
-                HStack(alignment: .center, spacing: 22) { circle; words }
-                gotInTouch
-            }
-        }
+        HStack(alignment: .center, spacing: 22) { circle; words }
     }
 
     private var circle: some View {
@@ -34,26 +25,9 @@ struct PersonHeader: View {
                 }
                 contactDetails
             }
-            // Only the name decides whether the button fits beside it; these lines may wrap.
-            .frame(minWidth: 0, idealWidth: 200, maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private var gotInTouch: some View {
-        Button {
-            model.gotInTouch(person.id)
-            checkID += 1
-        } label: {
-            HStack(spacing: 7) {
-                AnimatedCheckMark().id(checkID)
-                Text("Got in touch")
-            }
-        }
-        .buttonStyle(DoneButtonStyle())
-        .fixedSize()
-        .disabled(model.isReadOnly)
-        .accessibilityElement(children: .contain)
     }
 
     private var contactDetails: some View {
@@ -132,31 +106,5 @@ private struct ContactDetail: View {
     private func copy(_ text: String) {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
-    }
-}
-
-struct AnimatedCheckMark: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var drawn = false
-
-    var body: some View {
-        CheckMark()
-            .trim(from: 0, to: reduceMotion || drawn ? 1 : 0)
-            .stroke(.white, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
-            .frame(width: 14, height: 12)
-            .accessibilityHidden(true)
-            .onAppear {
-                withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) { drawn = true }
-            }
-    }
-}
-
-private struct CheckMark: Shape {
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        path.move(to: CGPoint(x: rect.minX, y: rect.midY))
-        path.addLine(to: CGPoint(x: rect.minX + rect.width * 0.35, y: rect.maxY))
-        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
-        return path
     }
 }

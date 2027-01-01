@@ -43,11 +43,10 @@ struct NoteBox: View {
                           notice: savedMessage.flatMap { savedEntry == nil ? nil : $0 },
                           announcesChanges: savedMessage == nil, ignoredPhrase: ignoredPhrase)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Button("Save", action: save)
-                    .buttonStyle(ActionButtonStyle())
-                    .keyboardShortcut(.return, modifiers: .command)
-                    .disabled(model.isReadOnly || text.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                action
             }
+            // As high as the blue button, so nothing moves when the button changes or goes.
+            .frame(minHeight: 38)
         }
         .padding(16)
         .background(Palette.background, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
@@ -64,6 +63,36 @@ struct NoteBox: View {
                 savedMessage = nil
             }
         }
+    }
+
+    private var hasText: Bool {
+        !text.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// The quiet choice is offered only while today has no entry yet, so it never notes twice.
+    private var showsGotInTouch: Bool {
+        model.library.person(person.id)?.history.first?.day != model.today
+    }
+
+    @ViewBuilder private var action: some View {
+        if hasText {
+            Button("Save", action: save)
+                .buttonStyle(ActionButtonStyle())
+                .keyboardShortcut(.return, modifiers: .command)
+                .disabled(model.isReadOnly)
+        } else if showsGotInTouch {
+            Button("Got in touch", action: gotInTouch)
+                .buttonStyle(QuietDoneButtonStyle())
+                .disabled(model.isReadOnly)
+                .accessibilityLabel("Got in touch with \(person.name)")
+                .help("Nothing to write? This notes that you were in touch today.")
+        }
+    }
+
+    private func gotInTouch() {
+        guard !model.isReadOnly else { return }
+        model.gotInTouch(person.id)
+        leave()
     }
 
     private var introducedBy: [IntroducedByHint] {

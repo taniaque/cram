@@ -1,7 +1,7 @@
 import CramCore
 import SwiftUI
 
-/// The welcome an empty library shows, on the Today screen and in the list.
+/// The welcome an empty library shows in the list.
 struct LibraryWelcome: View {
     @Environment(WindowState.self) private var window
 
@@ -75,7 +75,6 @@ struct TodayWelcome: View {
             }
         }
         .allowsHitTesting(false)
-        .focusable(false)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("For example, " + examples.map(label).joined(separator: ". "))
     }

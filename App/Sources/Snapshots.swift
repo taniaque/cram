@@ -222,29 +222,13 @@ enum SnapshotContent {
             return AnyView(MainWindowView().environment(late).environment(state))
         case .empty:
             let empty = AppModel(library: Library(), saver: nil, today: { SampleData.day })
-            return AnyView(TodayWelcome()
-                .environment(empty)
-                .environment(state)
-                .frame(maxWidth: Metrics.dayWidth)
-                .padding(28)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .background(Palette.background))
+            return AnyView(MainWindowView().environment(empty).environment(state))
         case .firstDay:
             // No birthdays here, so all five are new suggestions on their first day.
             let names = ["Amina Okello", "Jonas Lindqvist", "Rafael Costa", "Daniel Mensah", "Priti Sharma"]
-            let created = SampleData.day.date(hour: 12)
-            let people = names.compactMap { name in
-                SampleData.library.people.first(where: { $0.name == name }).map { person in
-                    Person(
-                        id: person.id, name: person.name, role: person.role,
-                        organisation: person.organisation, emails: person.emails, phones: person.phones,
-                        linkedIn: person.linkedIn, birthday: person.birthday, photo: person.photo,
-                        groupID: person.groupID, tags: person.tags, rhythm: nil,
-                        isQuiet: person.isQuiet, isPrivate: person.isPrivate,
-                        caresAbout: person.caresAbout, promised: person.promised, family: [],
-                        metThrough: person.metThrough, history: [], created: created, modified: created
-                    )
-                }
+            let people = SampleData.library.people.filter { names.contains($0.name) }.map {
+                Person(name: $0.name, role: $0.role, organisation: $0.organisation, photo: $0.photo,
+                       groupID: $0.groupID, created: SampleData.day.date(hour: 12))
             }
             let firstDay = AppModel(
                 library: Library(people: people, groups: SampleData.library.groups),

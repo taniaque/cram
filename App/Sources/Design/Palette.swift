@@ -18,7 +18,7 @@ enum Palette {
     static let done = lightDark("done", light: 0x0B7A5E, dark: 0x0B7A5E)
     /// The same green for words, lighter on dark so they stay easy to read.
     static let doneText = contrastAware("doneText", light: 0x0B7A5E, dark: 0x4CC9A4, lightStrong: 0x07573F, darkStrong: 0x8FE3CB)
-    /// Only for something typed that cannot be: an impossible day, a name already taken.
+    /// Only for something typed that cannot be, as an impossible day, and for removing.
     static let problem = contrastAware("problem", light: 0xC2321A, dark: 0xFF9279, lightStrong: 0x9E2410, darkStrong: 0xFFB8A6)
     static let amber = contrastAware("amber", light: 0xD98A00, dark: 0xFFC53D, lightStrong: 0xA86400, darkStrong: 0xFFD56B)
     static let rose = contrastAware("rose", light: 0xE0365E, dark: 0xFF6B8B, lightStrong: 0xB01E43, darkStrong: 0xFFA3B7)

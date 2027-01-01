@@ -38,7 +38,7 @@ Cram still shows every follow-up in the app when notifications are off.
 
 ## 3. Every day
 ### Today
-- **Talk to** lists follow-ups due today or whose day has passed. It also lists someone with a birthday today until you log something with them. The first seven show; **Show all** lists the rest.
+- **Talk to** lists everyone with a follow-up today or on an earlier day. It also lists someone with a birthday today until you log something with them. The first seven show; **Show all** lists the rest.
 - Click a line to unfold its follow-up buttons and note box. **Open full profile** opens the whole page.
 - The seven-day strip shows who is coming. Drag a person's circle onto a day to set that follow-up. Click a circle for a small card, or **+3** for the others of that day.
 - When three or fewer people are waiting, **Worth a hello** suggests three people, each with a reason: something you wrote about them around this date in an earlier year, a silence of more than three months, or somebody you have not written about yet. People you have just added appear straight away if there is nothing else to suggest. Otherwise they appear after a week. **Others** shows more.
@@ -46,8 +46,9 @@ Cram still shows every follow-up in the app when notifications are off.
 - **In touch today** lists people whose newest History entry is dated today.
 
 ### Got in touch and notes
-Click **Got in touch** on a line or page. Cram adds “Got in touch.” to History today and sets the next follow-up one month from today. On Today, the person moves to **In touch today**.
-To write more, type under **What happened with Amina?** and click **Save**. The note joins History today. Cram keeps an unfinished note if you close the window or quit.
+The note box under **What happened with Amina?** is the one place to record that you were in touch. With something written, its button is **Save**: the note joins History today. With nothing written, the button is **Got in touch**, which adds “Got in touch.” to History today and sets the next follow-up one month from today. Command-Return saves a written note.
+On Today, click **Got in touch** beside a line to open its note box, then click it once more in the box. The person moves to **In touch today** once something is noted. **Got in touch** also stands on a person's small card, and **Command-D** and the **People** menu note the selected person directly.
+The quiet **Got in touch** does not appear when the newest History entry is already from today, because then it is noted already. Cram keeps an unfinished note if you close the window or quit.
 For a quick note, choose **File > Log a note**. Type a name and click a match. You can type `Amina Okello: Coffee, follow up in 2 weeks`. Cram puts the name in **Person** and the words after the colon in **Note**. Click **Save**.
 Control-Command-L opens a small note over whatever app you are in while Cram is open, also with its window closed. Change the shortcut or turn it off in Settings under **Quick note from any app**.
 

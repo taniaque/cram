@@ -53,16 +53,11 @@ struct PersonCard: View {
             }
             FollowUpLine(person: person)
             HStack {
-                Button {
+                Button("Got in touch") {
                     model.gotInTouch(person.id)
                     dismiss()
-                } label: {
-                    HStack(spacing: 7) {
-                        AnimatedCheckMark()
-                        Text("Got in touch")
-                    }
                 }
-                .buttonStyle(DoneButtonStyle())
+                .buttonStyle(QuietDoneButtonStyle())
                 .disabled(model.isReadOnly)
                 Spacer(minLength: 8)
                 Button("Open full profile", action: openProfile)

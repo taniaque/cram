@@ -169,10 +169,34 @@ final class CramUITests: XCTestCase {
     }
 
     func testTheGotInTouchButtonLogsAPerson() {
-        app.buttons["Got in touch with Amina Okello"].firstMatch.click()
+        gotInTouch("Amina Okello")
         value(sidebar("Today"), "2 people")
         see(done("Amina Okello"))
         see("Saved. Next follow-up 30 Jan")
+    }
+
+    func testTheNoteBoxOffersGotInTouchOnlyWhileNothingIsWritten() {
+        app.typeKey("3", modifierFlags: .command)
+        title("Everyone")
+        // Amina's newest entry is from 24 days ago, so today is not noted yet.
+        row("Amina Okello").click()
+        see("What happened with Amina?")
+        let quiet = app.buttons["Got in touch with Amina Okello"].firstMatch
+        see(quiet)
+        note.click()
+        app.typeText("Lunch")
+        see(app.buttons["Save"].firstMatch)
+        gone(quiet)
+        app.typeKey("a", modifierFlags: .command)
+        app.typeKey(.delete, modifierFlags: [])
+        value(note, "")
+        see(quiet)
+        app.typeText("Lunch")
+        app.typeKey(.return, modifierFlags: .command)
+        // The note is from today now, so the quiet choice stays away.
+        gone(quiet)
+        scrollToHistory()
+        see("Lunch")
     }
 
     func testACardOpensTheFullProfile() {
@@ -372,11 +396,27 @@ final class CramUITests: XCTestCase {
         // Only the waiting line has the organisation in its label; the line in touch does not.
         let waiting = app.buttons["Mei Tanaka, Harbour Textiles"].firstMatch
         see(waiting)
-        app.buttons["Got in touch with Mei Tanaka"].firstMatch.click()
+        gotInTouch("Mei Tanaka")
         value(sidebar("Today"), "2 people")
         gone(waiting)
         see(done("Mei Tanaka"))
         see("In touch today")
+    }
+
+    func testTheFirstScreenAsksForPeopleAndSuggestsThemAtOnce() {
+        app.terminate()
+        app.launchArguments = ["--sample", "--empty"]
+        app.launch()
+        see("Who would you like to hear from more often?")
+        app.buttons["Add someone"].firstMatch.click()
+        see("New person")
+        app.typeText("Nadia Test")
+        app.typeKey(.return, modifierFlags: .command)
+        title("Everyone")
+        app.typeKey("1", modifierFlags: .command)
+        title("Today")
+        see("Worth a hello")
+        gone(element("Who would you like to hear from more often?"))
     }
 
     func testANewPersonIsShown() {
@@ -471,8 +511,7 @@ final class CramUITests: XCTestCase {
 
     func testTheSentenceTellsWhoYouWereInTouchWith() {
         for (name, remaining) in [("Amina Okello", "2 people"), ("Jonas Lindqvist", "1 person"), ("Mei Tanaka", "")] {
-            app.buttons["Got in touch with \(name)"].firstMatch.click()
-            // Each line leaves after a moment; wait before the next click moves the list.
+            gotInTouch(name)
             value(sidebar("Today"), remaining)
         }
         // Rafael's sample history already holds an entry from today.
@@ -934,6 +973,21 @@ final class CramUITests: XCTestCase {
         app.buttons.matching(NSPredicate(
             format: "(label == %@ OR label BEGINSWITH %@) AND identifier != 'week-circle'", name, name + ", "
         )).firstMatch
+    }
+
+    /// On Today, "Got in touch" takes two clicks: one on the line to open its note box, one in the
+    /// box. The two buttons share a label, but the line's is hidden while the box is open.
+    private func gotInTouch(_ name: String) {
+        let label = "Got in touch with \(name)"
+        let line = app.buttons[label].firstMatch
+        see(line)
+        scrollTo(line)
+        line.click()
+        see(note)
+        // The box opens below the line, which can stand near the bottom of the screen.
+        let box = app.buttons[label].firstMatch
+        scrollTo(box)
+        box.click()
     }
 
     /// A line under "In touch today": the name, what was written and the next day.

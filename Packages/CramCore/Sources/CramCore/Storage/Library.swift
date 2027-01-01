@@ -183,7 +183,7 @@ public struct Library: Sendable, Equatable {
     }
 
     /// What a note without a date in it leaves as the follow-up: a future one stays, a due or
-    /// late one comes round again by the rhythm or a month ahead, and a rhythm starts one
+    /// passed one comes round again by the rhythm or a month ahead, and a rhythm starts one
     /// where there is none. For a quiet person nothing is planned, and the day that is due has served.
     private static func nextFollowUp(_ person: Person, today: CalendarDay) -> CalendarDay? {
         if let current = person.followUp, current > today { return current }

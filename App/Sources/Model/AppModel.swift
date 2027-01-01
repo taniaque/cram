@@ -254,7 +254,8 @@ final class AppModel {
     }
 
     static func sample() -> AppModel {
-        let model = AppModel(library: SampleData.library, saver: nil, today: { SampleData.day })
+        let library = CommandLine.arguments.contains("--empty") ? Library() : SampleData.library
+        let model = AppModel(library: library, saver: nil, today: { SampleData.day })
         if CommandLine.arguments.contains("--sample-assistants") { model.seedSampleAssistants() }
         return model
     }
@@ -650,7 +651,7 @@ final class AppModel {
         say(.importPeople, imported: imported, updated: updated)
     }
 
-    /// Gives every late person a new day over the next two weeks. The whole spread is one change,
+    /// Gives everyone whose day has passed a new one over the next two weeks. The whole spread is one change,
     /// so one undo brings all the old dates back.
     func spreadLatePeople() {
         guard !isReadOnly else { refuseChange(); return }
