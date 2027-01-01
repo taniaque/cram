@@ -60,7 +60,7 @@ public enum AssistantDesk {
         ),
         AssistantTool(
             name: "set_follow_up", title: "Set a follow-up",
-            description: "Sets the day to get back in touch with somebody, from today to five years ahead.",
+            description: "Sets the day to get back in touch with somebody, as YYYY-MM-DD, from today to five years ahead.",
             arguments: [
                 "person": ["type": "string", "description": "The person's id, as find_people gave it. Required."],
                 "day": ["type": "string", "description": "The day, as YYYY-MM-DD. Required."],
@@ -255,9 +255,10 @@ public enum AssistantDesk {
         let groupName = line(try text(fields, "group"))
         let another = try flag(fields, "another")
 
-        // A bad contact detail is named by its argument only, never by its words.
+        // A bad contact detail is named by its argument only, never by its words or an example
+        // that could be somebody's real address.
         for email in emails where ContactLinks.email(email) == nil {
-            throw Problem(text: "The argument emails holds an email address Cram cannot use. Send a plain address, as somebody@example.org.")
+            throw Problem(text: "The argument emails holds an email address Cram cannot use. Send each one as plain text with one @.")
         }
         for phone in phones where ContactLinks.phone(phone) == nil {
             throw Problem(text: "The argument phones holds a phone number Cram cannot use. Send digits, spaces, brackets, a dash or a dot, and at most 15 digits.")
@@ -265,7 +266,7 @@ public enum AssistantDesk {
         var storedLinkedIn = ""
         if !linkedIn.isEmpty {
             guard let url = ContactLinks.linkedIn(linkedIn) else {
-                throw Problem(text: "The argument linkedin must be a LinkedIn profile, as https://linkedin.com/in/somebody.")
+                throw Problem(text: "The argument linkedin must be the address of a LinkedIn profile with /in/ in it.")
             }
             // Stored as an import stores it: the secure profile address the link opens.
             storedLinkedIn = url.absoluteString
@@ -283,13 +284,13 @@ public enum AssistantDesk {
             let same = library.people.filter { ImportKeys.nameKey($0.name) == key }
                 .sorted { Text.compare($0.name, $1.name) == .orderedAscending }
             if !same.isEmpty {
-                let lines = same.map { person -> String in
+                var lines = same.map { person -> String in
                     let details = [person.role, person.organisation].filter { !$0.isEmpty }
                     let shown = details.isEmpty ? "" : ", " + line(details.joined(separator: ", "))
-                    return "\(person.name) is in Cram already: \(person.id.uuidString)\(shown)."
+                    return "\(line(person.name)) is in Cram already: \(person.id.uuidString)\(shown)."
                 }
-                throw Problem(text: (lines + ["If this is somebody else, send it again with another set to true."])
-                    .joined(separator: "\n"))
+                lines[lines.count - 1] += " If this is somebody else, send it again with another set to true."
+                throw Problem(text: lines.joined(separator: "\n"))
             }
         }
         let person = Person(
