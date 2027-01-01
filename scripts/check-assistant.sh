@@ -2,6 +2,11 @@
 # Speaks with Cram as Claude does, started the way the file for Claude says. Usage: check-assistant.sh Cram.app
 set -euo pipefail
 app=/Applications/Cram.app
+# On the owner's own Mac this would replace the Cram in Applications and delete two settings.
+if [ -z "${CI:-}" ] && [ -e "$app" ]; then
+  echo "assistant: not checked, because that would replace the Cram in Applications"
+  exit 0
+fi
 rm -rf "$app" && ditto "$1" "$app"
 domain=io.github.taniaque.cram
 trap 'rm -rf "$app"; defaults delete $domain assistants.on || true; defaults delete $domain assistants.allowed || true' EXIT
