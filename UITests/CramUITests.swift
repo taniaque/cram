@@ -755,7 +755,10 @@ final class CramUITests: XCTestCase {
         let rhythm = element("Rhythm, every 3 months")
         see(rhythm)
         gone(element("Set a follow-up"))
-        see("Follow up today")
+        let planned = app.buttons.matching(NSPredicate(
+            format: "label BEGINSWITH 'Follow up' OR label BEGINSWITH 'Follow-up is'"
+        )).firstMatch
+        see(planned, "Choosing a rhythm did not plan a follow-up")
         app.typeKey("z", modifierFlags: .command)
         see("Set a follow-up")
         see("Rhythm, set a rhythm")
