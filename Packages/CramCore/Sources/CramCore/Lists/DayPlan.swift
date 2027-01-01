@@ -262,21 +262,19 @@ public struct DayPlan: Sendable {
             // is there; otherwise the people just added fill Today too.
             let newFaces = living.filter {
                 $0.history.isEmpty && !$0.isQuiet && $0.followUp == nil && !waitingIDs.contains($0.id)
-            }.sorted { a, b in
-                a.created != b.created ? a.created < b.created : Self.byName(a, b)
             }
-            var olderNewFaces: [Person] = []
-            var recentNewFaces: [Person] = []
-            for person in newFaces {
-                let age = CalendarDay(person.created).days(until: today)
-                if age >= 7 { olderNewFaces.append(person) }
-                else if age >= 0 { recentNewFaces.append(person) }
-                // A creation date after today keeps the old behaviour: no suggestion yet.
+            let olderNewFaces = newFaces.filter { CalendarDay($0.created).days(until: today) >= 7 }
+            // A creation date after today keeps the old behaviour: no suggestion yet.
+            let recentNewFaces = newFaces.filter {
+                (0..<7).contains(CalendarDay($0.created).days(until: today))
             }
-            let turn = CalendarDay(year: 2000, month: 1, day: 1).map { max(0, $0.days(until: today)) } ?? 0
             let faces = memories.isEmpty && silences.isEmpty && olderNewFaces.isEmpty
                 ? recentNewFaces : olderNewFaces
-            let newcomers = Self.turned(faces, by: turn).prefix(20).map { person in
+            let sortedFaces = faces.sorted { a, b in
+                a.created != b.created ? a.created < b.created : Self.byName(a, b)
+            }
+            let turn = CalendarDay(year: 2000, month: 1, day: 1).map { max(0, $0.days(until: today)) } ?? 0
+            let newcomers = Self.turned(sortedFaces, by: turn).prefix(20).map { person in
                 Hello(
                     person: person, when: "Nothing written yet",
                     text: [person.role, person.organisation].filter { !$0.isEmpty }.joined(separator: ", "),
