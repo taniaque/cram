@@ -39,10 +39,21 @@ enum Snapshots {
                 // The sample library always has Amina, with Leo on her record.
                 let amina = person!
                 let family = FamilyIndex(people: SampleData.library.people).entries(for: amina.id)
-                return FamilyEditor(page: amina, entry: family.first { $0.name == "Leo" }, onClose: {})
+                let entry = family.first { $0.name == "Leo" }
+                @State var draft = FamilyDraft(entry: entry, page: amina)
+                @State var impossibleDate = false
+                return FamilyEditor(
+                    page: amina, entry: entry, draft: $draft, impossibleDate: $impossibleDate,
+                    onSave: {}, onRemove: {}, onCancel: {}
+                )
             } }),
             ("met-through-editor", NSSize(width: 340, height: 180), { SnapshotContent.sheet { person in
-                MetThroughEditor(page: person!, name: "Jonas Lindqvist", onClose: {})
+                @State var name = "Jonas Lindqvist"
+                @State var linkedID: Person.ID? = nil
+                return MetThroughEditor(
+                    page: person!, name: $name, linkedID: $linkedID,
+                    onSave: {}, onRemove: {}, onCancel: {}
+                )
             } }),
             ("group-editor", NSSize(width: 360, height: 250), { SnapshotContent.sheet { _ in GroupEditor(group: nil) } }),
             ("quick-log", NSSize(width: 520, height: 460), { SnapshotContent.sheet { _ in QuickLog() } }),

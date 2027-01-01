@@ -2,6 +2,35 @@ import Accessibility
 import CramCore
 import SwiftUI
 
+/// What the family editor holds while its popover is open.
+struct FamilyDraft: Equatable {
+    var name: String
+    var linkedID: Person.ID?
+    var relation: FamilyRelation
+    var day: String
+    var month: Int
+    var year: String
+    var note: String
+
+    init(entry: FamilyEntry?, page: Person) {
+        // The line shows a linked contact's own birthday. The fields hold what is stored for the
+        // member, so it never lands on somebody else once the link is dropped.
+        let member = Self.stored(entry, on: page)
+        name = entry?.name ?? ""
+        linkedID = entry?.person?.id
+        relation = entry?.relation ?? .child
+        day = member?.birthday.map { String($0.day) } ?? ""
+        month = member?.birthday?.month ?? 0
+        year = member?.birthday?.year.map { String($0) } ?? ""
+        note = member?.note ?? ""
+    }
+
+    fileprivate static func stored(_ entry: FamilyEntry?, on page: Person) -> FamilyMember? {
+        guard let entry else { return nil }
+        return (entry.through ?? page).family.first { $0.id == entry.id }
+    }
+}
+
 /// The "Family" row in "Before you meet": one line per member of the person's family, and the
 /// quiet "Add family" that opens the editor. No box, no tint; it sits in the same grid as the
 /// other rows.
@@ -10,13 +39,23 @@ struct FamilyRow: View {
     let person: Person
     @State private var adding = false
     @State private var editing: FamilyEntry?
+    @State private var draft: FamilyDraft
+    @State private var opened: FamilyDraft
+    @State private var impossibleDate = false
+
+    init(person: Person) {
+        self.person = person
+        let initial = FamilyDraft(entry: nil, page: person)
+        _draft = State(initialValue: initial)
+        _opened = State(initialValue: initial)
+    }
 
     var body: some View {
         let entries = model.family.entries(for: person.id)
         VStack(alignment: .leading, spacing: 8) {
             if entries.isEmpty {
                 EditableText(value: "Add family", empty: true) { beginAdd() }
-                    .popover(isPresented: $adding) { editor(for: nil) }
+                    .popover(isPresented: addingBinding) { editor(for: nil) }
             } else {
                 ForEach(entries) { entry in
                     line(entry)
@@ -26,9 +65,11 @@ struct FamilyRow: View {
                     .buttonStyle(.plain)
                     .font(.small)
                     .foregroundStyle(Palette.action)
-                    .popover(isPresented: $adding) { editor(for: nil) }
+                    .popover(isPresented: addingBinding) { editor(for: nil) }
             }
         }
+        .onDisappear(perform: leave)
+        .onReceive(NotificationCenter.default.publisher(for: .cramWillQuit)) { _ in leave() }
     }
 
     private func line(_ entry: FamilyEntry) -> some View {
@@ -76,13 +117,23 @@ struct FamilyRow: View {
     }
 
     private func beginAdd() {
+        leave()
         guard !model.isReadOnly else { return }
+        let new = FamilyDraft(entry: nil, page: person)
+        draft = new
+        opened = new
+        impossibleDate = false
         editing = nil
         adding = true
     }
 
     private func edit(_ entry: FamilyEntry) {
+        leave()
         guard !model.isReadOnly else { return }
+        let new = FamilyDraft(entry: entry, page: person)
+        draft = new
+        opened = new
+        impossibleDate = false
         adding = false
         editing = entry
     }
@@ -93,18 +144,85 @@ struct FamilyRow: View {
         if editing?.id == entry.id { editing = nil }
     }
 
+    private var addingBinding: Binding<Bool> {
+        Binding(get: { adding }, set: { if !$0 && adding { leave() } })
+    }
+
     private func editingBinding(for entry: FamilyEntry) -> Binding<Bool> {
         Binding(
             get: { editing?.id == entry.id },
-            set: { if !$0 && editing?.id == entry.id { editing = nil } }
+            set: { if !$0 && editing?.id == entry.id { leave() } }
         )
     }
 
     private func editor(for entry: FamilyEntry?) -> some View {
-        FamilyEditor(page: person, entry: entry) {
-            adding = false
-            editing = nil
+        FamilyEditor(
+            page: person, entry: entry, draft: $draft, impossibleDate: $impossibleDate,
+            onSave: save, onRemove: remove, onCancel: close
+        )
+    }
+
+    /// False when something typed is missing or cannot be, or nothing can be saved.
+    private func store(entry: FamilyEntry?) -> Bool {
+        if let entry, entry.owner != person.id && entry.through == nil {
+            // Only the relation changes, stored the other way round in the owner's record.
+            guard var record = model.library.person(entry.owner) else { return true }
+            if let index = record.family.firstIndex(where: { $0.id == entry.id }) {
+                record.family[index].relation = draft.relation.inverse
+            }
+            return model.save(record)
         }
+        let cleanName = draft.name.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        guard !cleanName.isEmpty else { return false }
+        let typed = BirthdayField.read(day: draft.day, month: draft.month, year: draft.year, today: model.today)
+        // Half a date in the hidden fields of a linked contact must not stop the button.
+        guard typed.exists || draft.linkedID != nil else {
+            impossibleDate = true
+            return false
+        }
+        // The link to a deleted contact stays, because undo can bring them back.
+        let deletedLink = cleanName == entry?.name ? entry?.member.personID : nil
+        guard var record = model.library.person(entry?.owner ?? person.id) else { return true }
+        let updated = FamilyMember(
+            id: entry?.member.id ?? UUID(), relation: draft.relation, personID: draft.linkedID ?? deletedLink,
+            name: cleanName,
+            birthday: typed.exists ? typed.birthday : FamilyDraft.stored(entry, on: person)?.birthday,
+            note: draft.note.replacingOccurrences(of: "\r\n", with: "\n")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+        )
+        if let entry, let index = record.family.firstIndex(where: { $0.id == entry.id }) {
+            record.family[index] = updated
+        } else {
+            record.family.append(updated)
+        }
+        return model.save(record)
+    }
+
+    private func save() {
+        guard adding || editing != nil, store(entry: editing) else { return }
+        close()
+    }
+
+    /// A click beside the popover, or quitting, keeps what was typed, as leaving a field does
+    /// elsewhere. Escape, Save and Remove have closed it before.
+    private func leave() {
+        guard adding || editing != nil else { return }
+        if draft != opened { _ = store(entry: editing) }
+        close()
+    }
+
+    private func remove() {
+        guard adding || editing != nil else { return }
+        let entry = editing
+        close()
+        if let entry { model.removeFamilyMember(entry.member.id, owner: entry.owner) }
+    }
+
+    /// Once the editor has closed, a late Return must not save again.
+    private func close() {
+        guard adding || editing != nil else { return }
+        adding = false
+        editing = nil
     }
 }
 
@@ -115,42 +233,11 @@ struct FamilyEditor: View {
     let page: Person
     /// The line being edited, nil for a new member.
     let entry: FamilyEntry?
-    let onClose: () -> Void
-
-    @State private var name: String
-    @State private var linkedID: Person.ID?
-    @State private var relation: FamilyRelation
-    @State private var day = ""
-    @State private var month = 0
-    @State private var year = ""
-    @State private var note: String
-    @State private var impossibleDate = false
-    @State private var closed = false
-    /// What the popover opened with, so a click beside it saves only a real change.
-    @State private var opened: [AnyHashable]?
-
-    init(page: Person, entry: FamilyEntry?, onClose: @escaping () -> Void) {
-        self.page = page
-        self.entry = entry
-        self.onClose = onClose
-        // The line shows a linked contact's own birthday. The fields hold what is stored for the
-        // member, so it never lands on somebody else once the link is dropped.
-        let member = Self.stored(entry, on: page)
-        _name = State(initialValue: entry?.name ?? "")
-        _linkedID = State(initialValue: entry?.person?.id)
-        _relation = State(initialValue: entry?.relation ?? .child)
-        _day = State(initialValue: member?.birthday.map { String($0.day) } ?? "")
-        _month = State(initialValue: member?.birthday?.month ?? 0)
-        _year = State(initialValue: member?.birthday?.year.map { String($0) } ?? "")
-        _note = State(initialValue: member?.note ?? "")
-    }
-
-    private var fields: [AnyHashable] { [name, linkedID, relation, day, month, year, note] }
-
-    private static func stored(_ entry: FamilyEntry?, on page: Person) -> FamilyMember? {
-        guard let entry else { return nil }
-        return (entry.through ?? page).family.first { $0.id == entry.id }
-    }
+    @Binding var draft: FamilyDraft
+    @Binding var impossibleDate: Bool
+    let onSave: () -> Void
+    let onRemove: () -> Void
+    let onCancel: () -> Void
 
     /// True when the record belongs to the other person, as Jonas on Sofie's page.
     private var foreign: Bool {
@@ -163,39 +250,42 @@ struct FamilyEditor: View {
             if foreign, let entry {
                 Text(entry.name).font(.bodyText).foregroundStyle(Palette.ink)
             } else {
-                PersonNameField(name: $name, linkedID: $linkedID, excluded: onPage, onSubmit: save, onCancel: close)
-                    .onChange(of: name) { _, _ in impossibleDate = false }
+                PersonNameField(
+                    name: $draft.name, linkedID: $draft.linkedID,
+                    excluded: onPage, onSubmit: onSave, onCancel: onCancel
+                )
+                .onChange(of: draft.name) { _, _ in impossibleDate = false }
             }
             relationMenu
-            if linkedID == nil {
-                BirthdayField(day: $day, month: $month, year: $year, onSubmit: save)
-                    .onChange(of: day) { _, _ in impossibleDate = false }
-                    .onChange(of: month) { _, _ in impossibleDate = false }
-                    .onChange(of: year) { _, _ in impossibleDate = false }
+            if draft.linkedID == nil {
+                BirthdayField(day: $draft.day, month: $draft.month, year: $draft.year, onSubmit: onSave)
+                    .onChange(of: draft.day) { _, _ in impossibleDate = false }
+                    .onChange(of: draft.month) { _, _ in impossibleDate = false }
+                    .onChange(of: draft.year) { _, _ in impossibleDate = false }
                 if impossibleDate {
-                    BirthdayHint(day: day, month: month, year: year)
+                    BirthdayHint(day: draft.day, month: draft.month, year: draft.year)
                 }
-                FlowField("Note", text: $note, placeholder: "Starts school in September", onSubmit: save)
+                FlowField(
+                    "Note", text: $draft.note,
+                    placeholder: "Starts school in September", onSubmit: onSave
+                )
             }
             HStack {
                 if entry != nil {
-                    Button("Remove", role: .destructive) { remove() }
+                    Button("Remove", role: .destructive, action: onRemove)
                         .buttonStyle(.plain)
                         .foregroundStyle(Palette.late)
                 }
                 Spacer()
-                Button("Save") { save() }
+                Button("Save", action: onSave)
                     .buttonStyle(ActionButtonStyle(height: 32))
-                    .disabled(name.split(whereSeparator: \.isWhitespace).isEmpty)
+                    .disabled(draft.name.split(whereSeparator: \.isWhitespace).isEmpty)
             }
         }
         .padding(20)
         .frame(width: 300)
         .popoverSurface()
-        .onExitCommand { close() }
-        .onAppear { opened = fields }
-        .onDisappear(perform: leave)
-        .onReceive(NotificationCenter.default.publisher(for: .cramWillQuit)) { _ in leave() }
+        .onExitCommand(perform: onCancel)
     }
 
     /// Everyone already on the page, on either side of a link, except the member being edited.
@@ -207,7 +297,7 @@ struct FamilyEditor: View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Relation").font(.small).foregroundStyle(Palette.secondary)
             Menu {
-                Picker("Relation", selection: $relation) {
+                Picker("Relation", selection: $draft.relation) {
                     ForEach(FamilyRelation.allCases, id: \.self) { option in
                         Text(option.title).tag(option)
                     }
@@ -216,7 +306,7 @@ struct FamilyEditor: View {
                 .labelsHidden()
             } label: {
                 HStack(spacing: 8) {
-                    Text(relation.title)
+                    Text(draft.relation.title)
                         .foregroundStyle(Palette.ink)
                         .lineLimit(1).truncationMode(.tail)
                     Spacer(minLength: 0)
@@ -229,70 +319,9 @@ struct FamilyEditor: View {
             .menuStyle(.button)
             .buttonStyle(.plain)
             .menuIndicator(.hidden)
-            .accessibilityLabel("Relation, \(relation.title)")
+            .accessibilityLabel("Relation, \(draft.relation.title)")
             .fixedSize(horizontal: false, vertical: true)
         }
-    }
-
-    /// Once the editor has closed, a late Return must not save again.
-    private func close() {
-        guard !closed else { return }
-        closed = true
-        onClose()
-    }
-
-    /// A click beside the popover, or quitting, keeps what was typed, as leaving a field does
-    /// elsewhere. Escape, Save and Remove have closed it before.
-    private func leave() {
-        guard !closed, let opened, fields != opened else { return }
-        closed = store()
-    }
-
-    private func save() {
-        guard !closed, store() else { return }
-        close()
-    }
-
-    /// False when something typed is missing or cannot be, or nothing can be saved.
-    private func store() -> Bool {
-        if let entry, foreign {
-            // Only the relation changes, stored the other way round in the owner's record.
-            guard var record = model.library.person(entry.owner) else { return true }
-            if let index = record.family.firstIndex(where: { $0.id == entry.id }) {
-                record.family[index].relation = relation.inverse
-            }
-            return model.save(record)
-        }
-        let cleanName = name.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        guard !cleanName.isEmpty else { return false }
-        let typed = BirthdayField.read(day: day, month: month, year: year, today: model.today)
-        // Half a date in the hidden fields of a linked contact must not stop the button.
-        guard typed.exists || linkedID != nil else {
-            impossibleDate = true
-            return false
-        }
-        // The link to a deleted contact stays, because undo can bring them back.
-        let deletedLink = cleanName == entry?.name ? entry?.member.personID : nil
-        guard var record = model.library.person(entry?.owner ?? page.id) else { return true }
-        let updated = FamilyMember(
-            id: entry?.member.id ?? UUID(), relation: relation, personID: linkedID ?? deletedLink, name: cleanName,
-            birthday: typed.exists ? typed.birthday : Self.stored(entry, on: page)?.birthday,
-            note: note.replacingOccurrences(of: "\r\n", with: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
-        )
-        if let entry, let index = record.family.firstIndex(where: { $0.id == entry.id }) {
-            record.family[index] = updated
-        } else {
-            record.family.append(updated)
-        }
-        return model.save(record)
-    }
-
-    private func remove() {
-        guard !closed else { return }
-        guard let entry else { close(); return }
-        closed = true
-        model.removeFamilyMember(entry.member.id, owner: entry.owner)
-        onClose()
     }
 }
 

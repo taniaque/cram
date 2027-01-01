@@ -185,6 +185,11 @@ struct MetThroughRow: View {
     @Environment(AppModel.self) private var model
     let person: Person
     @State private var editing = false
+    @State private var name = ""
+    @State private var linkedID: Person.ID?
+    /// What the popover opened with, so a click beside it saves only a real change.
+    @State private var openedName = ""
+    @State private var openedLinkedID: Person.ID?
 
     var body: some View {
         Group {
@@ -194,9 +199,14 @@ struct MetThroughRow: View {
                 EditableText(value: "Add who introduced you", empty: true, action: edit)
             }
         }
-        .popover(isPresented: $editing) {
-            MetThroughEditor(page: person, name: person.metThrough.map { model.library.name(of: $0) } ?? "") { editing = false }
+        .popover(isPresented: binding) {
+            MetThroughEditor(
+                page: person, name: $name, linkedID: $linkedID,
+                onSave: save, onRemove: remove, onCancel: close
+            )
         }
+        .onDisappear(perform: leave)
+        .onReceive(NotificationCenter.default.publisher(for: .cramWillQuit)) { _ in leave() }
     }
 
     private func line(_ link: PersonLink) -> some View {
@@ -218,42 +228,75 @@ struct MetThroughRow: View {
     }
 
     private func edit() {
-        if !model.isReadOnly { editing = true }
+        leave()
+        guard !model.isReadOnly else { return }
+        name = person.metThrough.map { model.library.name(of: $0) } ?? ""
+        linkedID = person.metThrough?.personID
+        openedName = name
+        openedLinkedID = linkedID
+        editing = true
+    }
+
+    private var binding: Binding<Bool> {
+        Binding(get: { editing }, set: { if !$0 && editing { leave() } })
+    }
+
+    private func store() -> Bool {
+        let typed = name.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        guard !typed.isEmpty else { return false }
+        // The link to a deleted contact stays, because undo can bring them back.
+        let id = linkedID ?? (typed == openedName ? openedLinkedID : nil)
+        model.setMetThrough(PersonLink(personID: id, name: typed), for: person.id)
+        return true
+    }
+
+    private func save() {
+        guard editing, store() else { return }
+        close()
+    }
+
+    /// A click beside the popover, or quitting, keeps the name that was typed.
+    private func leave() {
+        guard editing else { return }
+        if name != openedName || linkedID != openedLinkedID { _ = store() }
+        close()
+    }
+
+    private func remove() {
+        guard editing else { return }
+        close()
+        model.setMetThrough(nil, for: person.id)
+    }
+
+    /// Once the editor has closed, a late Return must not save again.
+    private func close() {
+        guard editing else { return }
+        editing = false
     }
 }
 
 struct MetThroughEditor: View {
-    @Environment(AppModel.self) private var model
     let page: Person
-    let onClose: () -> Void
-
-    /// What the popover opened with.
-    @State private var oldName: String
-    @State private var oldLinkedID: Person.ID?
-    @State private var name: String
-    @State private var linkedID: Person.ID?
-    @State private var closed = false
-
-    init(page: Person, name: String, onClose: @escaping () -> Void) {
-        self.page = page
-        self.onClose = onClose
-        _oldName = State(initialValue: name)
-        _oldLinkedID = State(initialValue: page.metThrough?.personID)
-        _name = State(initialValue: name)
-        _linkedID = State(initialValue: page.metThrough?.personID)
-    }
+    @Binding var name: String
+    @Binding var linkedID: Person.ID?
+    let onSave: () -> Void
+    let onRemove: () -> Void
+    let onCancel: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            PersonNameField(name: $name, linkedID: $linkedID, excluded: [page.id], onSubmit: save, onCancel: close)
+            PersonNameField(
+                name: $name, linkedID: $linkedID,
+                excluded: [page.id], onSubmit: onSave, onCancel: onCancel
+            )
             HStack {
                 if page.metThrough != nil {
-                    Button("Remove", role: .destructive, action: remove)
+                    Button("Remove", role: .destructive, action: onRemove)
                         .buttonStyle(.plain)
                         .foregroundStyle(Palette.late)
                 }
                 Spacer()
-                Button("Save", action: save)
+                Button("Save", action: onSave)
                     .buttonStyle(ActionButtonStyle(height: 32))
                     .disabled(name.allSatisfy(\.isWhitespace))
             }
@@ -261,42 +304,6 @@ struct MetThroughEditor: View {
         .padding(20)
         .frame(width: 300)
         .popoverSurface()
-        .onExitCommand(perform: close)
-        .onDisappear(perform: leave)
-        .onReceive(NotificationCenter.default.publisher(for: .cramWillQuit)) { _ in leave() }
-    }
-
-    /// Once the editor has closed, a late Return must not save again.
-    private func close() {
-        guard !closed else { return }
-        closed = true
-        onClose()
-    }
-
-    private func remove() {
-        guard !closed else { return }
-        closed = true
-        model.setMetThrough(nil, for: page.id)
-        onClose()
-    }
-
-    /// A click beside the popover, or quitting, keeps the name that was typed.
-    private func leave() {
-        guard !closed, name != oldName || linkedID != oldLinkedID else { return }
-        closed = store()
-    }
-
-    private func save() {
-        guard !closed, store() else { return }
-        close()
-    }
-
-    private func store() -> Bool {
-        let typed = name.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        guard !typed.isEmpty else { return false }
-        // The link to a deleted contact stays, because undo can bring them back.
-        let id = linkedID ?? (typed == oldName ? oldLinkedID : nil)
-        model.setMetThrough(PersonLink(personID: id, name: typed), for: page.id)
-        return true
+        .onExitCommand(perform: onCancel)
     }
 }
