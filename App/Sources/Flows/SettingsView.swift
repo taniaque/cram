@@ -22,6 +22,7 @@ struct SettingsView: View {
 
     var body: some View {
         @Bindable var model = model
+        @Bindable var shortcut = GlobalShortcut.shared
         VStack(spacing: 0) {
             ScrollViewReader { proxy in
                 ScrollView {
@@ -51,6 +52,18 @@ struct SettingsView: View {
                                 .foregroundStyle(Palette.secondary)
                             Button("Open Notification Settings") { openNotificationSettings() }
                                 .buttonStyle(PillButtonStyle())
+                        }
+                        Divider()
+                        VStack(alignment: .leading, spacing: 14) {
+                            Text("Quick note from any app").font(.sectionTitle)
+                            Picker("Shortcut for a quick note", selection: $shortcut.choice) {
+                                ForEach(QuickNoteShortcut.allCases, id: \.self) { Text($0.title).tag($0) }
+                            }
+                            .labelsHidden()
+                            .fixedSize()
+                            Text(shortcut.isTaken ? "Another app uses this shortcut. Choose a different one." : "Works while Cram is open.")
+                                .font(.small)
+                                .foregroundStyle(Palette.secondary)
                         }
                         Divider()
                             .id("assistants")

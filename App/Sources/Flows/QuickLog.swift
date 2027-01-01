@@ -14,10 +14,15 @@ struct QuickLog: View {
     @State private var saving = false
     @State private var noteFocused = false
     @FocusState private var focused: Field?
+    private let close: (() -> Void)?
 
     private enum Field: Hashable { case person }
 
-    init() {}
+    init(close: (() -> Void)? = nil) { self.close = close }
+
+    private func finish() {
+        if let close { close() } else { dismiss() }
+    }
 
     private var selected: Person? { window.quickLogPerson(in: model.library) }
     private var showMatches: Bool { selected == nil && !trimmedQuery.isEmpty }
@@ -68,7 +73,7 @@ struct QuickLog: View {
         @Bindable var window = window
         VStack(spacing: 0) {
             SheetHeader(title: "Log a note", canSave: selected != nil && !noteEmpty && !saving && !model.isReadOnly,
-                        cancel: { dismiss() }, save: save)
+                        cancel: finish, save: save)
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     VStack(alignment: .leading, spacing: 6) {
@@ -96,12 +101,21 @@ struct QuickLog: View {
                                 Rectangle().fill(focused == .person ? Palette.action : Palette.line).frame(height: 1)
                             }
                         if showMatches { matchList }
+                        if selected != nil {
+                            HStack {
+                                Spacer()
+                                Button("Show") { showSelected() }
+                                    .buttonStyle(.plain)
+                                    .font(.small)
+                                    .foregroundStyle(Palette.action)
+                            }
+                        }
                     }
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Note").font(.small).foregroundStyle(Palette.secondary)
                         NoteField(text: noteText, placeholder: "What happened?", isFocused: $noteFocused,
                                   ignoredPhrase: window.quickLogDraft.ignoredPhrase,
-                                  introductions: introductions, onEscape: { dismiss() })
+                                  introductions: introductions, onEscape: finish)
                             .frame(minHeight: 140, alignment: .top)
                         NoteHints(text: window.quickLogDraft.note, person: selected, introductions: introductions,
                                   introducedBy: introducedBy,
@@ -131,7 +145,7 @@ struct QuickLog: View {
         }
         .onChange(of: model.library.people) { _, _ in refreshMatches() }
         .onDisappear { closeTask?.cancel() }
-        .onExitCommand { dismiss() }
+        .onExitCommand { finish() }
     }
 
     private var matchList: some View {
@@ -181,6 +195,16 @@ struct QuickLog: View {
             }
         }
         .overlay(alignment: .top) { Divider() }
+    }
+
+    /// Opens the chosen person in the main window, as the sheet does, and closes this note. The
+    /// words typed so far stay in the draft, so the shortcut brings them back.
+    private func showSelected() {
+        guard let selected else { return }
+        model.search = ""
+        model.open(selected.id)
+        model.showWindow?()
+        finish()
     }
 
     private func refreshMatches() {
@@ -279,7 +303,7 @@ struct QuickLog: View {
         closeTask?.cancel()
         closeTask = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(900))
-            if Task.isCancelled { saving = false } else { dismiss() }
+            if Task.isCancelled { saving = false } else { finish() }
         }
     }
 }

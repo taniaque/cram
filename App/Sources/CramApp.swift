@@ -11,7 +11,8 @@ enum Start {
 
 struct CramApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-    @State private var window = WindowState(keepsDrafts: !CommandLine.arguments.contains("--sample"))
+    /// The same state the main window has, so a note begun in the panel is not lost.
+    private var window: WindowState { appDelegate.window }
 
     var body: some Scene {
         Window("Cram", id: "main") {
@@ -71,7 +72,19 @@ struct CramApp: App {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = AppModel.live()
+    let window = WindowState(keepsDrafts: !CommandLine.arguments.contains("--sample"))
+    private lazy var quickNote = QuickLogPanel(model: model, window: window)
     private lazy var assistants = AssistantService(model: model)
+
+    /// With the shortcut on, Cram stays open in the background when its window is closed.
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        GlobalShortcut.shared.choice == .off
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        model.showWindow?()
+        return true
+    }
 
     /// Two copies of Cram, one in Downloads and one in Applications, would write over each other's
     /// changes. The second one shows the first and goes.
@@ -86,8 +99,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let arguments = CommandLine.arguments
+        guard !arguments.contains("--snapshots") else { return }
+        GlobalShortcut.shared.start { [weak self] in self?.quickNote.show() }
         // Made-up people never answer a real assistant.
-        guard !arguments.contains("--sample"), !arguments.contains("--snapshots") else { return }
+        guard !arguments.contains("--sample") else { return }
         model.onAssistantsToggle = { [weak self] in
             guard let self else { return }
             if self.model.assistantsEnabled { self.assistants.start() } else { self.assistants.stop() }
