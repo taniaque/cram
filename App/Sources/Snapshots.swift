@@ -29,6 +29,7 @@ enum Snapshots {
             ("search-notes", large, { SnapshotContent.mode(.searchNotes) }),
             ("many-late", large, { SnapshotContent.mode(.manyLate) }),
             ("empty", large, { SnapshotContent.mode(.empty) }),
+            ("first-day", large, { SnapshotContent.mode(.firstDay) }),
             ("caught-up", large, { SnapshotContent.mode(.caughtUp) }),
             ("long-list", large, { SnapshotContent.mode(.longList) }),
             ("notice", large, { SnapshotContent.mode(.notice) }),
@@ -95,7 +96,7 @@ enum Snapshots {
 
 enum SnapshotMode {
     case today, todayOpen, todayCard, todayDone, todayPage, person, composing, introducing, introducedBy, introduced,
-         everyone, everyoneDue, noReply, notSuggested, search, searchNotes, manyLate, empty, caughtUp, longList, notice
+         everyone, everyoneDue, noReply, notSuggested, search, searchNotes, manyLate, empty, firstDay, caughtUp, longList, notice
 }
 
 enum SnapshotContent {
@@ -221,7 +222,30 @@ enum SnapshotContent {
             return AnyView(MainWindowView().environment(late).environment(state))
         case .empty:
             let empty = AppModel(library: Library(), saver: nil, today: { SampleData.day })
-            return AnyView(MainWindowView().environment(empty).environment(state))
+            return AnyView(TodayWelcome()
+                .environment(empty)
+                .environment(state)
+                .frame(maxWidth: Metrics.dayWidth)
+                .padding(28)
+                .background(Palette.background))
+        case .firstDay:
+            let created = SampleData.day.date(hour: 12)
+            let people = SampleData.library.people.prefix(5).map { person in
+                Person(
+                    id: person.id, name: person.name, role: person.role,
+                    organisation: person.organisation, emails: person.emails, phones: person.phones,
+                    linkedIn: person.linkedIn, birthday: person.birthday, photo: person.photo,
+                    groupID: person.groupID, tags: person.tags, rhythm: nil,
+                    isQuiet: person.isQuiet, isPrivate: person.isPrivate,
+                    caresAbout: person.caresAbout, promised: person.promised, family: [],
+                    metThrough: person.metThrough, history: [], created: created, modified: created
+                )
+            }
+            let firstDay = AppModel(
+                library: Library(people: people, groups: SampleData.library.groups),
+                saver: nil, today: { SampleData.day }
+            )
+            return AnyView(MainWindowView().environment(firstDay).environment(state))
         case .longList:
             break
         }

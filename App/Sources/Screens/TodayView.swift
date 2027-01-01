@@ -32,7 +32,7 @@ struct TodayView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     title
                     if model.list.count(.everyone) == 0 {
-                        LibraryWelcome().frame(maxWidth: .infinity).padding(.top, 90)
+                        TodayWelcome()
                     } else {
                         sentence
                         WeekStrip(openPage: { openPage($0) })
@@ -356,20 +356,6 @@ private struct SpreadOutButton: View {
     }
 }
 
-/// The name in bold and the organisation after it.
-private struct PersonName: View {
-    let person: Person
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 7) {
-            Text(person.name).font(.system(size: 16, weight: .semibold)).foregroundStyle(Palette.ink)
-                .layoutPriority(1)
-            Text(person.organisation).font(.bodyText).foregroundStyle(Palette.secondary)
-        }
-        .lineLimit(1)
-    }
-}
-
 /// One person to talk to. A click unfolds the follow-up and the note below their line.
 private struct WaitingLine: View {
     @Environment(AppModel.self) private var model
@@ -407,29 +393,14 @@ private struct WaitingLine: View {
 
     private var summary: some View {
         HStack(spacing: 16) {
-            HStack(alignment: .top, spacing: 16) {
-                PersonCircle(person: person, size: 56)
-                VStack(alignment: .leading, spacing: 4) {
-                    PersonName(person: person)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(label)
-                        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
-                        .accessibilityHint(open ? "Closes the note" : "Opens a note")
-                        .accessibilityAction(.default, toggle)
-                        .personRowActions(person)
-                    if let birthday = waiting.birthday {
-                        BirthdayWords(words: birthday)
-                    }
-                    if let last = waiting.last, !last.text.isEmpty {
-                        Text(last.text).font(.bodyText).foregroundStyle(Palette.ink)
-                            .multilineTextAlignment(.leading).lineLimit(2)
-                    }
-                    if !context.isEmpty {
-                        Text(context).font(.small).foregroundStyle(Palette.secondary)
-                            .multilineTextAlignment(.leading).lineLimit(2)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+            WaitingSummary(waiting: waiting) {
+                PersonName(person: person)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(label)
+                    .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+                    .accessibilityHint(open ? "Closes the note" : "Opens a note")
+                    .accessibilityAction(.default, toggle)
+                    .personRowActions(person)
             }
             GotInTouchButton(person: person)
         }
@@ -441,15 +412,6 @@ private struct WaitingLine: View {
         .onTapGesture(perform: toggle)
         .onDrag { CramDrag.start(person.id, as: CramDrag.person) }
         .personContextMenu(person)
-    }
-
-    private var context: String {
-        var words = waiting.last?.ago ?? ""
-        if !person.promised.isEmpty {
-            if !words.isEmpty { words += ". " }
-            words += "You promised: \(person.promised)"
-        }
-        return words
     }
 
     private var label: String { Self.label(for: waiting) }
