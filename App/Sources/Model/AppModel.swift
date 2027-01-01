@@ -229,6 +229,7 @@ final class AppModel {
                 model?.alert = AppAlert(title: "Your library was not saved", message: message)
             }
             model.enqueueSave(initialChanges)
+            model.forgetDeletedPictures()
             model.reminderService = ReminderService(
                 open: { [weak model] reminder in model?.openReminder(reminder) },
                 permission: { [weak model] status in model?.remindersPermissionChanged(status) }
@@ -430,6 +431,13 @@ final class AppModel {
         assistants.log.remove(id)
         saveAssistants()
         say(.takeBack)
+    }
+
+    /// Only at the start: until Cram quits, undo can bring deleted people back with their pictures.
+    private func forgetDeletedPictures() {
+        let before = assistants
+        assistants.pictures.forgetDeleted(in: library)
+        if assistants != before { saveAssistants() }
     }
 
     private func saveAssistants() {

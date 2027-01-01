@@ -2,9 +2,9 @@
 # Speaks with Cram as Claude does, started the way the file for Claude says. Usage: check-assistant.sh Cram.app
 set -euo pipefail
 app=/Applications/Cram.app
-# On the owner's own Mac this would replace the Cram in Applications and delete two settings.
-if [ -z "${CI:-}" ] && [ -e "$app" ]; then
-  echo "assistant: not checked, because that would replace the Cram in Applications"
+# On the owner's own Mac this would replace the Cram in Applications and change its settings.
+if [ -z "${CI:-}" ]; then
+  echo "assistant: checked on GitHub only, because it replaces the Cram in Applications and changes its settings"
   exit 0
 fi
 rm -rf "$app" && ditto "$1" "$app"

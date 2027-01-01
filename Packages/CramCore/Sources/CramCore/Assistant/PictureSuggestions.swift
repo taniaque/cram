@@ -125,6 +125,13 @@ public struct PictureSuggestions: Hashable, Codable, Sendable {
         waiting.removeAll { ids.contains($0.personID) }
     }
 
+    /// Nothing about deleted people stays. Somebody whose record could not be read keeps theirs.
+    public mutating func forgetDeleted(in library: Library) {
+        let deleted = Set(library.allPeople.filter { $0.deleted != nil }.map(\.id))
+        remove(deleted)
+        refused = refused.filter { !deleted.contains($0.key) }
+    }
+
     public static let tool = AssistantTool(
         name: "suggest_picture", title: "Suggest a picture",
         description: """

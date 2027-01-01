@@ -347,3 +347,30 @@ private func suggestion(
     #expect(try JSONDecoder().decode(PictureSuggestions.self, from: Data(#"{}"#.utf8)) == PictureSuggestions())
     #expect(PictureSuggestions().waiting.isEmpty)
 }
+
+@Test func nothingAboutDeletedPeopleStays() {
+    let gone = Person(name: "Mei Tanaka", created: fixed)
+    let unread = Person(name: "Rafael Costa", created: fixed)
+    var library = Library(people: [amina, jose, gone, unread])
+    library.setPrivate(true, for: jose.id, now: fixed)
+    var suggestions = PictureSuggestions()
+    let everybody = Library(people: [amina, jose, gone, unread])
+    for person in [amina, jose, gone, unread] {
+        _ = suggestions.add(suggestion(person, "https://example.org/no.jpg"), in: everybody)
+        suggestions.refuse(person.id)
+        _ = suggestions.add(suggestion(person, "https://example.org/yes.jpg"), in: everybody)
+    }
+    library.deletePerson(gone.id, now: later)
+    // Rafael's file could not be read this time, so the library does not know him.
+    let opened = Library(people: library.allPeople.filter { $0.id != unread.id })
+
+    suggestions.forgetDeleted(in: opened)
+    #expect(suggestions.waiting.map(\.personID) == [amina.id, jose.id, unread.id])
+    // Were she to come back, her picture could be suggested anew; the refusals of the others stay.
+    #expect(suggestions.step(for: validCall("https://example.org/no.jpg", person: gone), in: everybody)
+        == .fetch(gone.id, address: "https://example.org/no.jpg"))
+    guard case .answer(let answer) = suggestions.step(
+        for: validCall("https://example.org/no.jpg", person: unread), in: everybody
+    ) else { Issue.record("The refusal was forgotten"); return }
+    #expect(answer.isError)
+}

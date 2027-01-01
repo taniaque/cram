@@ -459,13 +459,13 @@ struct PersonEditor: View {
         !draft.role.isEmpty || !draft.organisation.isEmpty
             || !tagText.isEmpty || !draft.tags.isEmpty || !draft.linkedIn.isEmpty
             || !draft.caresAbout.isEmpty || !draft.promised.isEmpty || draft.groupID != nil
-            || draft.followUp != nil || emailRows.contains { !$0.text.isEmpty }
+            || draft.followUp != nil || birthdayChanged || emailRows.contains { !$0.text.isEmpty }
             || phoneRows.contains { !$0.text.isEmpty }
     }
 
     private var hasChanges: Bool {
         guard let original else {
-            return !draft.name.isEmpty || hasDetailsBesidesName || birthdayChanged
+            return !draft.name.isEmpty || hasDetailsBesidesName
         }
         return draft.name != original.name || draft.role != original.role
             || draft.organisation != original.organisation || draft.linkedIn != original.linkedIn
