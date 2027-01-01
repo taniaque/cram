@@ -61,9 +61,15 @@ struct SettingsView: View {
                             }
                             .labelsHidden()
                             .fixedSize()
-                            Text(shortcut.isTaken ? "Another app uses this shortcut. Choose a different one." : "Works while Cram is open.")
-                                .font(.small)
-                                .foregroundStyle(Palette.secondary)
+                            if shortcut.isTaken {
+                                Text("Another app uses this shortcut. Choose a different one.")
+                                    .font(.small)
+                                    .foregroundStyle(Palette.secondary)
+                            } else if shortcut.choice != .off {
+                                Text("Works while Cram is open.")
+                                    .font(.small)
+                                    .foregroundStyle(Palette.secondary)
+                            }
                         }
                         Divider()
                             .id("assistants")
