@@ -44,7 +44,9 @@ After 100 changes the owner has not looked at, Cram takes no more until they hav
 - **Hide from assistants** in the menus of a person. This is a new field, so it raises the version of the stored files.
 
 ## In what order
-1. The connection, the mailbox and `find_people`; the picture helper, tried with `--picture ADDRESS`, an argument that goes away with step 4.
+Steps 1 to 4 are built.
+
+1. The connection, the mailbox and `find_people`; the picture helper.
 2. Logic, two pieces that can be written side by side: the tools that add with the list of changes, and the waiting pictures.
 3. Logic: hidden people.
 4. The interface: the switch, the question, **From assistants**, the sidebar line, `Cram.mcpb`.

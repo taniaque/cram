@@ -56,11 +56,13 @@ Milestone 4, two features the owner chose after a look at other products. Both a
 Milestone 5, assistants, asked for by the owner on 31 December 2026: Claude and others add people, notes, follow-ups and pictures through MCP. The plan is in `docs/ASSISTANTS.md`. Off by default, add only at first.
 
 - [x] The connection, the mailbox and `find_people`, checked with the real app on every Mac build (`scripts/check-assistant.sh`)
-- [x] The picture helper `CramPictures`, the only part with a right to go online, checked in the same place. Run 52921643701: green on macOS 26 and Intel; GitHub had no macOS 15 machine free, so macOS 15 is checked with the next build
-- [ ] Logic: the tools that add, the list of changes, waiting pictures, hidden people
-- [ ] Interface: Settings, the question for a new assistant, "From assistants", setting up Claude
+- [x] The picture helper `CramPictures`, the only part with a right to go online, checked in the same place. Run 52921643701: green on macOS 26 and Intel; macOS 15 followed in run 53068619009
+- [x] Logic: the tools that add, the list of changes, waiting pictures, hidden people
+- [x] Interface: Settings, the question for a new assistant, "From assistants", the sidebar line, `Cram.mcpb` for Claude. Run 53068619009: all 43 clicking tests and the conversation with the real app passed on macOS 15 and macOS 26
+- [ ] The owner tries it with Claude on their own Mac. Nobody has opened `Cram.mcpb` in the Claude app yet; only the official packaging tool has accepted it
+- [ ] Later, with the owner: letting an assistant read notes, and letting it change what is there
 
-The Mistral workers write the last two from 1 January 2027, 00:00 UTC, when their allowance resets.
+People hidden from assistants raised the version of the stored files to 4. `work/rhythm` also counts on 4 and must take 5 when it joins.
 
 Rule for the stored files: any new field, type or date format raises `version` in `library.json` and in the backup, because an older app would otherwise drop it when it saves.
 

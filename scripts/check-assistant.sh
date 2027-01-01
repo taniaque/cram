@@ -24,7 +24,7 @@ newer() {
   printf '%s\n' '{"jsonrpc":"2.0","id":"a","method":"server/discover","params":{'"$version"'}}' \
     '{"jsonrpc":"2.0","id":"b","method":"tools/call","params":{"name":"'"$tool"'","arguments":'"$arguments"','"$version"'}}' \
     | "${command[@]}"; }
-quit() { osascript -e 'tell application id "io.github.taniaque.cram" to quit' || true; for _ in $(seq 1 20); do pgrep -x Cram >/dev/null || return 0; sleep 0.5; done; pkill -9 -x Cram || true; }
+quit() { osascript -e 'tell application id "io.github.taniaque.cram" to quit' || true; for _ in $(seq 1 20); do pgrep -x Cram >/dev/null || return 0; sleep 0.5; done; fault "Cram did not quit"; pkill -9 -x Cram || true; }
 # Every fault is noted and the check goes on, so that one run shows them all.
 fault() { echo "error: $1"; failed=1; }
 expect() { echo "$2"; grep -qF -- "$1" <<< "$2" || fault "the assistant should have heard “$1”"; }
@@ -40,6 +40,7 @@ expect 'The owner has not allowed Build check yet' "$(newer find_people '{}')"
 pgrep -x Cram >/dev/null || fault "Cram did not stay open"
 sleep 2
 screencapture -x out/screenshots/real-assistant-asks.png || true
+echo "assistant: the open question does not keep Cram from quitting"
 quit
 
 echo "assistant: turned on and allowed"

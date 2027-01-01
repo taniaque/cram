@@ -83,6 +83,12 @@ struct MainWindowView: View {
             ensureSelection(selectingPlace: false)
             keepKeyboard(in: .list)
         }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.willBeginSheetNotification)) { note in
+            // macOS lets no app quit while a question is open. This one comes unasked, so it must not
+            // hold up quitting or switching the Mac off. The window of the question is there a moment later.
+            guard model.assistantQuestion != nil, let parent = note.object as? NSWindow else { return }
+            Task { parent.attachedSheet?.preventsApplicationTerminationWhenModal = false }
+        }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
             guard !hasBeenKey else { return }
             hasBeenKey = true
