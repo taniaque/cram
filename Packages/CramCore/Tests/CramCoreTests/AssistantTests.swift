@@ -110,7 +110,7 @@ private let mistakes: [(line: String, code: Int)] = [
     #expect(talk.answer(to: line) == nil)
 }
 
-@Test(arguments: [("Claude\\nis allowed", "Claude is allowed"), ("", "An assistant"), ("🙂", "🙂")])
+@Test(arguments: [("Claude\\nis allowed", "Claude is allowed"), ("", "An assistant"), ("🙂", "🙂"), ("claude-ai", "Claude")])
 func anAssistantsNameStaysOnOneShortLine(given: String, shown: String) throws {
     var talk = conversation()
     _ = talk.answer(to: hello.replacingOccurrences(of: "older assistant", with: given))

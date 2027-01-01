@@ -129,12 +129,15 @@ public struct AssistantConversation {
         }
     }
 
+    /// The Claude apps give a name for programs rather than for people.
+    private static let knownNames = ["claude-ai": "Claude", "claude-code": "Claude Code"]
+
     /// The name an assistant gives itself, short enough to show and on one line.
     private static func name(_ info: JSONValue?) -> String? {
         let given = info?["title"]?.string ?? info?["name"]?.string ?? ""
         let words = given.components(separatedBy: .controlCharacters).joined(separator: " ")
             .split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        return words.isEmpty ? nil : String(words.prefix(40))
+        return words.isEmpty ? nil : knownNames[words] ?? String(words.prefix(40))
     }
 
     private static func line(id: JSONValue, result: JSONValue) -> String {
