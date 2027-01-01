@@ -50,6 +50,7 @@ struct MainWindowView: View {
             case .group(let group): GroupEditor(group: group)
             case .importPeople: ImportFlow()
             case .quickLog: QuickLog()
+            case .assistantReview: AssistantReview()
             }
         }
         .alert(Text(model.alert?.title ?? "Cram"), isPresented: Binding(
@@ -58,6 +59,21 @@ struct MainWindowView: View {
             Button("OK") { model.alert = nil }
         } message: {
             if let alert = model.alert { Text(alert.message) }
+        }
+        .alert(Text(assistantQuestionTitle), isPresented: Binding(
+            get: { model.assistantQuestion != nil },
+            set: { if !$0 { model.dismissAssistantQuestion() } }
+        )) {
+            // First, so that Return leaves the question rather than choosing Allow.
+            Button("Not now", role: .cancel) { model.dismissAssistantQuestion() }
+                .keyboardShortcut(.defaultAction)
+            Button("Allow \(model.assistantQuestion?.assistant ?? "")") {
+                if let question = model.assistantQuestion { model.allowAssistant(question.assistant) }
+            }
+        } message: {
+            if let question = model.assistantQuestion {
+                Text("\(question.assistant) sees names, roles, organisations and groups, and whether somebody has a picture. It can add people, notes and follow-ups, and suggest pictures. It never sees your notes or how to reach people. You see everything it adds and can take it back.")
+            }
         }
         .onAppear {
             if let undoManager { model.undoManager = undoManager }
@@ -160,6 +176,10 @@ struct MainWindowView: View {
             model.selection = people.first?.id
             window.picked = model.selection
         }
+    }
+
+    private var assistantQuestionTitle: String {
+        "Let \(model.assistantQuestion?.assistant ?? "the assistant") work with Cram?"
     }
 
     /// Goes back to whoever was open before the search. Someone chosen since then stays open, even

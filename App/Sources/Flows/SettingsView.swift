@@ -8,20 +8,25 @@ private enum ExportKind {
 
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
+    @Environment(WindowState.self) private var window
 
     @State private var runningJobs = 0
     @State private var restoreBackup: Backup?
     @State private var showingRestore = false
     @State private var backupMessage: String?
+    /// Only the snapshots ask for this: Settings opens scrolled to the Assistants section.
+    private let scrollToAssistants: Bool
 
-    init() {}
+    init(scrollToAssistants: Bool = false) {
+        self.scrollToAssistants = scrollToAssistants
+    }
 
     var body: some View {
         @Bindable var model = model
         VStack(spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 32) {
-                    VStack(alignment: .leading, spacing: 14) {
+            ScrollViewReader { proxy in
+                ScrollView {
+                VStack(alignment: .leading, spacing: 32) {                    VStack(alignment: .leading, spacing: 14) {
                         Text("Reminders").font(.sectionTitle)
                         Toggle("Reminders for follow-ups and birthdays", isOn: $model.remindersEnabled)
                             .toggleStyle(.switch)
@@ -47,6 +52,10 @@ struct SettingsView: View {
                         Button("Open Notification Settings") { openNotificationSettings() }
                             .buttonStyle(PillButtonStyle())
                     }
+                    Divider()
+                    AssistantSettings()
+                        .environment(window)
+                        .id("assistants")
                     Divider()
                     VStack(alignment: .leading, spacing: 16) {
                         Text("Your data").font(.sectionTitle)
@@ -79,7 +88,9 @@ struct SettingsView: View {
                             .buttonStyle(PillButtonStyle())
                             .disabled(runningJobs > 0)
                     }
-                    Text("Cram has no account and no server. Your people stay on this Mac.")
+                    Text(model.assistantsEnabled
+                        ? "Cram has no account and no server. Your people stay on this Mac, except for what an assistant sees."
+                        : "Cram has no account and no server. Your people stay on this Mac.")
                         .font(.bodyText)
                         .foregroundStyle(Palette.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -98,6 +109,10 @@ struct SettingsView: View {
                     }
                 }
                 .padding(24)
+                }
+                .onAppear {
+                    if scrollToAssistants { proxy.scrollTo("assistants", anchor: .top) }
+                }
             }
         }
         .frame(width: 460, height: 600)

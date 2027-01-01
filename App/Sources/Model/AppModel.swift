@@ -262,21 +262,35 @@ final class AppModel {
     func seedSampleAssistants() {
         let fixed = SampleData.day.date(hour: 12, in: TimeZone(identifier: "UTC")!)
         guard let jonas = library.people.first(where: { $0.name == "Jonas Lindqvist" }) else { return }
-        var record = AssistantRecord()
-        _ = record.pictures.add(PictureSuggestion(
-            personID: jonas.id, picture: SamplePortraits.grace,
-            address: "https://norrsken.example/team/jonas.jpg", assistant: "Claude", made: fixed), in: library)
         let added = Person(
             id: UUID(uuidString: "00000000-0000-0000-0000-000000000021")!, name: "Nadia Test",
             role: "Founder", organisation: "Example Fund", created: fixed, modified: fixed)
         var changed = library
         changed.put(added, now: fixed)
         library = changed
-        record.log.add(AssistantChange(assistant: "Claude", personID: added.id, made: fixed, kind: .added))
-        if let entry = jonas.history.first {
+        seedSnapshotAssistants(
+            pictures: [(jonas.id, SamplePortraits.grace, "https://norrsken.example/team/jonas.jpg")],
+            changes: [
+                (added.id, .added),
+                (jonas.id, .note(jonas.history.first?.id ?? UUID(), followUp: nil)),
+            ],
+            made: fixed)
+    }
+
+    /// Puts a record together in memory, for the snapshots and the UI tests. Nothing is written.
+    func seedSnapshotAssistants(
+        pictures: [(Person.ID, Data, String)],
+        changes: [(Person.ID, AssistantChange.Kind)],
+        made: Date
+    ) {
+        var record = AssistantRecord()
+        for (id, picture, address) in pictures {
+            _ = record.pictures.add(PictureSuggestion(
+                personID: id, picture: picture, address: address, assistant: "Claude", made: made), in: library)
+        }
+        for (index, (id, kind)) in changes.enumerated() {
             record.log.add(AssistantChange(
-                assistant: "Claude", personID: jonas.id, made: fixed.addingTimeInterval(1),
-                kind: .note(entry.id, followUp: nil)))
+                assistant: "Claude", personID: id, made: made.addingTimeInterval(TimeInterval(index)), kind: kind))
         }
         assistants = record
     }
@@ -288,6 +302,7 @@ final class AppModel {
     var standingAssistantChanges: [AssistantChange] { assistants.log.standing(in: library) }
 
     func allowAssistant(_ name: String) {
+        if !askedAssistants.contains(name) { askedAssistants.append(name) }
         guard !allowedAssistants.contains(name) else { return }
         allowedAssistants.append(name)
         defaults?.set(allowedAssistants, forKey: AssistantService.allowedKey)

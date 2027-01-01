@@ -1,0 +1,241 @@
+import AppKit
+import CramCore
+import SwiftUI
+
+/// What assistants added and the pictures they suggest, so the owner can look at each thing and
+/// take it back. Opening it marks the log as seen.
+struct AssistantReview: View {
+    @Environment(AppModel.self) private var model
+    @Environment(WindowState.self) private var window
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var deleteQuestion: AssistantChange?
+
+    private var pictures: [PictureSuggestion] { model.waitingPictures }
+    private var changes: [AssistantChange] { model.standingAssistantChanges }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+            if pictures.isEmpty && changes.isEmpty {
+                Spacer()
+                EmptyStateView(
+                    symbol: "person.2", title: "Nothing yet",
+                    message: "What assistants add stands here, and you can take each of it back.")
+                Spacer()
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 26) {
+                        if !pictures.isEmpty { picturePart }
+                        if !changes.isEmpty { addedPart }
+                    }
+                    .padding(24)
+                }
+            }
+        }
+        .frame(width: 640, height: 560)
+        .background(Palette.background)
+        .onAppear { model.markAssistantsSeen() }
+        .onExitCommand { dismiss() }
+        .confirmationDialog(deleteTitle, isPresented: Binding(
+            get: { deleteQuestion != nil },
+            set: { if !$0 { deleteQuestion = nil } }
+        ), titleVisibility: .visible) {
+            Button("Delete", role: .destructive) {
+                if let change = deleteQuestion { model.takeBack(change) }
+                deleteQuestion = nil
+            }
+            Button("Cancel", role: .cancel) { deleteQuestion = nil }
+        } message: {
+            Text("Their notes and history go too. You can undo this until you quit.")
+        }
+    }
+
+    private var header: some View {
+        VStack(spacing: 0) {
+            ZStack {
+                Text("From assistants").font(.composerTitle).foregroundStyle(Palette.ink)
+                    .accessibilityAddTraits(.isHeader)
+                HStack {
+                    Spacer()
+                    Button("Close") { dismiss() }
+                        .keyboardShortcut(.cancelAction)
+                        .buttonStyle(.plain)
+                        .font(.bodyText)
+                        .foregroundStyle(Palette.ink)
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 12)
+            Divider()
+        }
+    }
+
+    // MARK: Pictures
+
+    private var picturePart: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Pictures").font(.sectionTitle).foregroundStyle(Palette.ink)
+                .accessibilityAddTraits(.isHeader)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16), count: 4), spacing: 20) {
+                ForEach(pictures) { suggestion in
+                    pictureCell(suggestion)
+                }
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                Button(pictureButtonTitle) { model.usePictures() }
+                    .buttonStyle(ActionButtonStyle())
+                    .keyboardShortcut(.return, modifiers: .command)
+                Text("Take out wrong ones first. People share names.")
+                    .font(.small)
+                    .foregroundStyle(Palette.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private var pictureButtonTitle: String {
+        pictures.count == 1 ? "Use this picture" : "Use these \(pictures.count) pictures"
+    }
+
+    private func pictureCell(_ suggestion: PictureSuggestion) -> AnyView {
+        guard let person = model.library.person(suggestion.personID) else { return AnyView(EmptyView()) }
+        return AnyView(
+            VStack(alignment: .center, spacing: 6) {
+                suggestedCircle(suggestion, person: person)
+                Text(person.name).font(.bodyStrong).lineLimit(1)
+                    .frame(maxWidth: .infinity)
+                if !person.role.isEmpty {
+                    Text(person.role)
+                        .font(.small).foregroundStyle(Palette.secondary).lineLimit(1)
+                        .frame(maxWidth: .infinity)
+                }
+                if !person.organisation.isEmpty {
+                    Text(person.organisation)
+                        .font(.small).foregroundStyle(Palette.secondary).lineLimit(1)
+                        .frame(maxWidth: .infinity)
+                }
+                Text("from \(suggestion.site)")
+                    .font(.small).foregroundStyle(Palette.secondary).lineLimit(1)
+                    .frame(maxWidth: .infinity)
+                if person.photo != nil {
+                    Text("Replaces the present picture")
+                        .font(.small).foregroundStyle(Palette.secondary).lineLimit(1)
+                        .frame(maxWidth: .infinity)
+                }
+                Button("Not them") { model.refusePicture(person.id) }
+                    .buttonStyle(PillButtonStyle())
+                    .accessibilityLabel("Not them, \(person.name)")
+            }
+            .frame(maxWidth: .infinity)
+        )
+    }
+
+    /// The suggested picture in a circle, not the person's present one.
+    private func suggestedCircle(_ suggestion: PictureSuggestion, person: Person) -> some View {
+        Group {
+            if let image = NSImage(data: suggestion.picture) {
+                Image(nsImage: image)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: 96, height: 96)
+                    .clipShape(.circle)
+                    .overlay { Circle().strokeBorder(Palette.line, lineWidth: 1) }
+            } else {
+                InitialsCircle(initials: person.initials, colour: nil, size: 96)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    // MARK: Added
+
+    private var addedPart: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Added").font(.sectionTitle).foregroundStyle(Palette.ink)
+                .accessibilityAddTraits(.isHeader)
+            ForEach(changes) { change in
+                changeRow(change)
+            }
+        }
+    }
+
+    private func changeRow(_ change: AssistantChange) -> AnyView {
+        guard let person = model.library.person(change.personID) else { return AnyView(EmptyView()) }
+        return AnyView(
+            HStack(alignment: .top, spacing: 14) {
+                Button {
+                    dismiss()
+                    model.open(person.id)
+                } label: {
+                    HStack(alignment: .top, spacing: 14) {
+                        PersonCircle(person: person, size: Metrics.circleSmall)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(line(for: change, person: person))
+                                .font(.bodyText).foregroundStyle(Palette.ink)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Text([person.role, person.organisation].filter { !$0.isEmpty }.joined(separator: ", "))
+                                .font(.small).foregroundStyle(Palette.secondary).lineLimit(1)
+                            if let detail = detail(for: change, person: person) {
+                                Text(detail)
+                                    .font(.small).foregroundStyle(Palette.secondary)
+                                    .lineLimit(2)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Open \(person.name)")
+                Button("Take back") { takeBack(change, person: person) }
+                    .buttonStyle(PillButtonStyle())
+                    .accessibilityLabel("Take back, \(person.name)")
+            }
+            .padding(.vertical, 6)
+        )
+    }
+
+    private func line(for change: AssistantChange, person: Person) -> String {
+        switch change.kind {
+        case .added: return "\(change.assistant) added \(person.name)"
+        case .note: return "\(change.assistant) wrote about \(person.name)"
+        case .followUp: return "\(change.assistant) set a follow-up with \(person.name)"
+        }
+    }
+
+    /// The note's own words, or the day a follow-up was set to, as DueText writes it.
+    private func detail(for change: AssistantChange, person: Person) -> String? {
+        switch change.kind {
+        case .added:
+            return nil
+        case .note(let id, followUp: _):
+            return person.history.first { $0.id == id }?.text
+        case .followUp(let followUp):
+            guard let day = followUp.after else { return "No follow-up set" }
+            return DueText.date(day, today: model.today)
+        }
+    }
+
+    private func takeBack(_ change: AssistantChange, person: Person) {
+        if case .added = change.kind, ownerHasWrittenSince(change, person: person) {
+            deleteQuestion = change
+        } else {
+            model.takeBack(change)
+        }
+    }
+
+    /// Taking back somebody who was added asks first once the owner has written in their history
+    /// or changed them since the assistant added them.
+    private func ownerHasWrittenSince(_ change: AssistantChange, person: Person) -> Bool {
+        if person.modified > change.made { return true }
+        return person.history.contains { $0.created > change.made }
+    }
+
+    private var deleteTitle: String {
+        guard let change = deleteQuestion,
+              let person = model.library.person(change.personID) else { return "Delete?" }
+        return "Delete \(person.name)?"
+    }
+}

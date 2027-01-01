@@ -8,7 +8,7 @@ struct EditorRoute: Identifiable, Hashable {
     enum Destination: Hashable {
         case person(Person?)
         case group(PersonGroup?)
-        case importPeople, quickLog
+        case importPeople, quickLog, assistantReview
     }
 
     let destination: Destination
@@ -24,6 +24,7 @@ struct EditorRoute: Identifiable, Hashable {
 
     static var importPeople: EditorRoute { EditorRoute(destination: .importPeople) }
     static var quickLog: EditorRoute { EditorRoute(destination: .quickLog) }
+    static var assistantReview: EditorRoute { EditorRoute(destination: .assistantReview) }
 }
 
 @Observable
@@ -200,6 +201,11 @@ struct ScreenCommands: Commands {
                 .disabled(model.selection == nil || sheetOpen)
             Button("Delete person…", role: .destructive) { deleteSelectedPerson() }
                 .disabled(selectedPerson == nil || sheetOpen)
+            if model.assistantsEnabled {
+                Divider()
+                Button("From Assistants") { window.sheet = .assistantReview }
+                    .disabled(sheetOpen)
+            }
         }
         CommandMenu("Group") {
             Button("Edit group") { editSelectedGroup() }

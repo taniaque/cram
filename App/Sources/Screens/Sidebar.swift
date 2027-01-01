@@ -14,6 +14,19 @@ struct SidebarView: View {
 
     private var groups: [PersonGroup] { model.library.groups }
 
+    /// One plain line at the bottom while there is something new from assistants.
+    private var assistantLine: String? {
+        let pictures = model.waitingPictures.count
+        if pictures > 0 {
+            return pictures == 1 ? "1 picture to look at" : "\(pictures) pictures to look at"
+        }
+        let fresh = model.assistants.log.unseen
+        guard fresh > 0 else { return nil }
+        let names = Set(model.assistants.log.changes.prefix(fresh).map(\.assistant))
+        let who = names.count <= 1 ? (names.first ?? "assistants") : "assistants"
+        return fresh == 1 ? "1 new from \(who)" : "\(fresh) new from \(who)"
+    }
+
     /// The rows in their visual order, so the arrow keys can walk them.
     private var filters: [PeopleFilter] {
         [.today, .upcoming, .everyone] + groups.map { .group($0.id) }
@@ -75,6 +88,18 @@ struct SidebarView: View {
         .frame(width: Metrics.sidebarWidth)
         .frame(maxHeight: .infinity, alignment: .top)
         .background(Palette.sidebar)
+        .safeAreaInset(edge: .bottom) {
+            if let line = assistantLine {
+                Button(line) { window.sheet = .assistantReview }
+                    .buttonStyle(.plain)
+                    .font(.small)
+                    .foregroundStyle(Palette.action)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 12)
+                    .contentShape(Rectangle())
+            }
+        }
         .focusable()
         .focusEffectDisabled()
         .focused($focus, equals: .sidebar)

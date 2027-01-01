@@ -39,6 +39,7 @@ struct CramApp: App {
         Settings {
             SettingsView()
                 .environment(appDelegate.model)
+                .environment(window)
                 .environment(\.locale, Locale(identifier: "en_GB"))
                 .environment(\.calendar, calendar)
                 .environment(\.layoutDirection, .leftToRight)

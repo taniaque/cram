@@ -46,6 +46,9 @@ enum Snapshots {
             ("group-editor", NSSize(width: 360, height: 250), { SnapshotContent.sheet { _ in GroupEditor(group: nil) } }),
             ("quick-log", NSSize(width: 520, height: 460), { SnapshotContent.sheet { _ in QuickLog() } }),
             ("settings", NSSize(width: 460, height: 600), { SnapshotContent.sheet { _ in SettingsView() } }),
+            ("from-assistants", NSSize(width: 640, height: 560), { SnapshotContent.assistantReview(empty: false) }),
+            ("from-assistants-empty", NSSize(width: 640, height: 560), { SnapshotContent.assistantReview(empty: true) }),
+            ("settings-assistants", NSSize(width: 460, height: 600), { SnapshotContent.settingsAssistants() }),
             ("gallery", large, { AnyView(DesignGallery()) }),
         ]
         for item in cases {
@@ -99,6 +102,51 @@ private enum SnapshotContent {
         let model = AppModel(library: sample, saver: nil, today: { SampleData.day })
         let person = model.library.people.first { $0.name == "Amina Okello" }
         return AnyView(content(person).environment(model).environment(WindowState(keepsDrafts: false)))
+    }
+
+    /// The review sheet, with two waiting pictures and three changes from Claude on the sample people.
+    @MainActor
+    static func assistantReview(empty: Bool) -> AnyView {
+        let model = AppModel(library: sample, saver: nil, today: { SampleData.day })
+        if !empty { seedAssistants(into: model) }
+        return AnyView(AssistantReview()
+            .environment(model)
+            .environment(WindowState(keepsDrafts: false)))
+    }
+
+    /// Settings with assistants on and Claude allowed, scrolled to the section.
+    @MainActor
+    static func settingsAssistants() -> AnyView {
+        let model = AppModel(library: sample, saver: nil, today: { SampleData.day })
+        model.assistantsEnabled = true
+        model.allowAssistant("Claude")
+        seedAssistants(into: model)
+        let state = WindowState(keepsDrafts: false)
+        return AnyView(SettingsView(scrollToAssistants: true)
+            .environment(model)
+            .environment(state))
+    }
+
+    /// Two pictures from the sample portraits and three changes, all from Claude.
+    @MainActor
+    private static func seedAssistants(into model: AppModel) {
+        let fixed = Date(timeIntervalSince1970: 1_800_000_000)
+        let people = model.library.people
+        guard let jonas = people.first(where: { $0.name == "Jonas Lindqvist" }),
+              let mei = people.first(where: { $0.name == "Mei Tanaka" }),
+              let amina = people.first(where: { $0.name == "Amina Okello" })
+        else { return }
+        model.seedSnapshotAssistants(
+            pictures: [
+                (jonas.id, SamplePortraits.grace, "https://norrsken.example/team/jonas.jpg"),
+                (mei.id, SamplePortraits.amina, "https://harbour.example/mei.jpg"),
+            ],
+            changes: [
+                (amina.id, .added),
+                (jonas.id, .note(jonas.history.first?.id ?? UUID(), followUp: nil)),
+                (mei.id, .followUp(.init(before: mei.followUp, after: SampleData.day.adding(days: 14)))),
+            ],
+            made: fixed)
     }
 
     /// Something the owner does once the window is on screen.
