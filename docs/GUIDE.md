@@ -49,6 +49,7 @@ Cram still shows every follow-up in the app when notifications are off.
 Click **Got in touch** on a line or page. Cram adds “Got in touch.” to History today and sets the next follow-up one month from today. On Today, the person moves to **In touch today**.
 To write more, type under **What happened with Amina?** and click **Save**. The note joins History today. Cram keeps an unfinished note if you close the window or quit.
 For a quick note, choose **File > Log a note**. Type a name and click a match. You can type `Amina Okello: Coffee, follow up in 2 weeks`. Cram puts the name in **Person** and the words after the colon in **Note**. Click **Save**.
+Control-Command-L opens a small note over whatever app you are in while Cram is open, also with its window closed. Change the shortcut or turn it off in Settings under **Quick note from any app**.
 
 ### Dates in notes
 Use **follow up**, **remind me**, **check in**, **ping**, **call back** or **catch up**, followed by a future date. The date turns blue, and Cram shows the day it understood. Click **Ignore** if that phrase is not meant as a follow-up. Cram then saves the note without using that phrase to choose a day. **Use it** turns the date back on.
@@ -84,6 +85,7 @@ The first matching word usually decides. `Met Amina for lunch` is **Over a meal*
 
 ### Follow-ups, promises, birthdays and family
 - **Follow-ups:** On a page, click the date or **Set a follow-up** to choose a day. **In a week**, **In a month** and **In 3 months** are quicker. **No follow-up** clears it.
+- **Rhythm:** Choose how often to hear from somebody with **Set a rhythm** beside the follow-up, or **People > Rhythm**. **Got in touch** and a note without a date plan the next day by it; a date in a note still wins. **No rhythm** ends it. For somebody under **Don’t suggest**, choosing a rhythm suggests them again and plans a follow-up; **Don’t suggest** clears both.
 - **Don’t suggest:** For somebody you want to keep but not be reminded of, click the follow-up line and choose **Don’t suggest**. It is also in the menu of a right-click on a person and in the **People** menu. Their page and history stay. Cram clears the follow-up, stops suggesting them and stops their birthday notices, their family's included. A day you set yourself still counts. In **Everyone** they stand under **Not suggested**. **Suggest again** turns it round.
 - **No reply:** When a call, email or note got no answer, click **No reply?** beside **Last time**. Writing `Emailed again, no reply` does the same. The person stays, but Cram stops suggesting them, and **Everyone > No reply** lists everybody who has not answered. Your next note ends it, or click **They replied**. A day you set yourself still counts.
 - **Late people:** **Spread out** appears on Today with five or more late people. **People > Spread out late people…** works with two or more. Cram gives every late person a new day over the next two weeks, skipping weekends.
@@ -109,6 +111,7 @@ When shown as links, email, phone and LinkedIn open the relevant app or website.
 | --- | --- |
 | Command-N | New person |
 | Shift-Command-L | Log a note |
+| Control-Command-L | Quick note from any app |
 | Command-F | Find someone |
 | Command-1, Command-2, Command-3 | Today, Upcoming, Everyone |
 | Command-E | Edit the selected person |
