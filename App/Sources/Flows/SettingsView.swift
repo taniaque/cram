@@ -8,7 +8,6 @@ private enum ExportKind {
 
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
-    @Environment(WindowState.self) private var window
 
     @State private var runningJobs = 0
     @State private var restoreBackup: Backup?
@@ -54,9 +53,8 @@ struct SettingsView: View {
                                 .buttonStyle(PillButtonStyle())
                         }
                         Divider()
-                        AssistantSettings()
-                            .environment(window)
                             .id("assistants")
+                        AssistantSettings()
                         Divider()
                         VStack(alignment: .leading, spacing: 16) {
                             Text("Your data").font(.sectionTitle)

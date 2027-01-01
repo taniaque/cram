@@ -22,8 +22,7 @@ struct AssistantSettings: View {
                 .fixedSize(horizontal: false, vertical: true)
             if model.assistantsEnabled {
                 setup
-                otherAssistant
-                assistants
+                if !names.isEmpty { assistants }
                 Button("Show what assistants added") {
                     // The sheet belongs to the main window, which the shared state opens there.
                     model.showWindow?()
@@ -38,15 +37,14 @@ struct AssistantSettings: View {
 
     private var setup: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Button("Set up Claude") { openBundle() }
-                .buttonStyle(PillButtonStyle())
-                .disabled(!inApplications)
-            if !inApplications {
-                Text("Move Cram into your Applications folder first.")
-                    .font(.small).foregroundStyle(Palette.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            } else if let setupMessage {
-                Text(setupMessage)
+            HStack(spacing: 10) {
+                Button("Set up Claude") { openBundle() }
+                    .disabled(!inApplications)
+                Button("Copy command for others") { copyCommand() }
+            }
+            .buttonStyle(PillButtonStyle())
+            if let words = setupMessage ?? (inApplications ? nil : "To set up Claude, move Cram into your Applications folder first.") {
+                Text(words)
                     .font(.small).foregroundStyle(Palette.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -70,14 +68,6 @@ struct AssistantSettings: View {
 
     // MARK: Another assistant
 
-    private var otherAssistant: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("For another assistant").font(.bodyStrong)
-            Button("Copy command") { copyCommand() }
-                .buttonStyle(PillButtonStyle())
-        }
-    }
-
     /// The real path, quoted when it has spaces.
     private var command: String {
         let path = "\(Bundle.main.bundleURL.path)/Contents/MacOS/Cram"
@@ -89,6 +79,7 @@ struct AssistantSettings: View {
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
         pasteboard.setString(command, forType: .string)
+        setupMessage = "Copied. Paste it where the assistant asks for the command of a local MCP server."
     }
 
     // MARK: The assistants that have asked

@@ -184,7 +184,7 @@ An assistant such as Claude can add people, notes, follow-ups and pictures for y
 ### Turn it on
 1. Move Cram into your **Applications** folder.
 2. Open **Cram > Settings…**. Under **Assistants**, turn on **Let assistants work with Cram**.
-3. Click **Set up Claude**. The Claude app opens and asks whether to install Cram. Confirm there. For another assistant, click **Copy command** and paste it where that assistant asks for the command of a local MCP server.
+3. Click **Set up Claude**. The Claude app opens and asks whether to install Cram. Confirm there. For another assistant, click **Copy command for others** and paste it where that assistant asks for the command of a local MCP server.
 4. Ask the assistant for something, such as “Find Amina Okello in Cram”. The first time, Cram's icon jumps in the Dock. Open Cram and click **Allow**. Then ask again.
 
 ### What it can do

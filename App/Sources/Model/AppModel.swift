@@ -269,7 +269,7 @@ final class AppModel {
         changed.put(added, now: fixed)
         library = changed
         seedSnapshotAssistants(
-            pictures: [(jonas.id, SamplePortraits.grace, "https://norrsken.example/team/jonas.jpg")],
+            pictures: [(jonas.id, SamplePortraits.rafael, "https://norrsken.example/team/jonas.jpg")],
             changes: [
                 (added.id, .added),
                 (jonas.id, .note(jonas.history.first?.id ?? UUID(), followUp: nil)),

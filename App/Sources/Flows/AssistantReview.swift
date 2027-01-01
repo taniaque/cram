@@ -27,7 +27,7 @@ struct AssistantReview: View {
                 Spacer()
                 EmptyStateView(
                     symbol: "person.2", title: "Nothing yet",
-                    message: "What assistants add stands here, and you can take each of it back.")
+                    message: "Everything an assistant adds shows up here, and you can take it back.")
                 Spacer()
             } else {
                 ScrollView {
@@ -84,14 +84,15 @@ struct AssistantReview: View {
     // MARK: Pictures
 
     private var picturePart: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        let most = pictures.map { lines(for: $0).count }.max() ?? 0
+        return VStack(alignment: .leading, spacing: 16) {
             Text("Pictures").font(.sectionTitle).foregroundStyle(Palette.ink)
                 .accessibilityAddTraits(.isHeader)
             LazyVGrid(
-                columns: Array(repeating: GridItem(.flexible(), spacing: 16, alignment: .top), count: 4), spacing: 24
+                columns: Array(repeating: GridItem(.flexible(), spacing: 16, alignment: .top), count: 3), spacing: 24
             ) {
                 ForEach(pictures) { suggestion in
-                    pictureCell(suggestion)
+                    pictureCell(suggestion, lineCount: most)
                 }
             }
             if morePictures > 0 {
@@ -117,36 +118,35 @@ struct AssistantReview: View {
     }
 
     @ViewBuilder
-    private func pictureCell(_ suggestion: PictureSuggestion) -> some View {
+    private func pictureCell(_ suggestion: PictureSuggestion, lineCount: Int) -> some View {
         if let person = model.library.person(suggestion.personID) {
             VStack(alignment: .center, spacing: 6) {
                 suggestedCircle(suggestion, person: person)
                 Text(person.name).font(.bodyText).foregroundStyle(Palette.ink).lineLimit(1)
                     .frame(maxWidth: .infinity)
-                if !person.role.isEmpty {
-                    Text(person.role)
-                        .font(.small).foregroundStyle(Palette.secondary).lineLimit(1)
+                let words = lines(for: suggestion)
+                ForEach(0..<max(lineCount, words.count), id: \.self) { index in
+                    // A shorter cell ends in blank lines, so that the buttons of a row stand level.
+                    Text(index < words.count ? words[index] : " ")
+                        .font(.small).foregroundStyle(Palette.secondary)
+                        .lineLimit(1).truncationMode(.middle)
                         .frame(maxWidth: .infinity)
-                }
-                if !person.organisation.isEmpty {
-                    Text(person.organisation)
-                        .font(.small).foregroundStyle(Palette.secondary).lineLimit(1)
-                        .frame(maxWidth: .infinity)
-                }
-                Text("from \(suggestion.site)")
-                    .font(.small).foregroundStyle(Palette.secondary).lineLimit(1)
-                    .frame(maxWidth: .infinity)
-                if person.photo != nil {
-                    Text("Replaces the present picture")
-                        .font(.small).foregroundStyle(Palette.secondary).lineLimit(1)
-                        .frame(maxWidth: .infinity)
+                        .accessibilityHidden(index >= words.count)
                 }
                 Button("Not them") { model.refusePicture(person.id) }
                     .buttonStyle(PillButtonStyle())
+                    .padding(.top, 4)
                     .accessibilityLabel("Not them, \(person.name)")
             }
             .frame(maxWidth: .infinity)
         }
+    }
+
+    /// What tells two people of one name apart, and where the picture comes from.
+    private func lines(for suggestion: PictureSuggestion) -> [String] {
+        guard let person = model.library.person(suggestion.personID) else { return [] }
+        return [person.role, person.organisation, "from \(suggestion.site)",
+                person.photo == nil ? "" : "Replaces their picture"].filter { !$0.isEmpty }
     }
 
     /// The suggested picture in a circle, not the person's present one.

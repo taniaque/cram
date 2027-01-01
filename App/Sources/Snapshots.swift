@@ -49,6 +49,7 @@ enum Snapshots {
             ("from-assistants", NSSize(width: 640, height: 560), { SnapshotContent.assistantReview(empty: false) }),
             ("from-assistants-empty", NSSize(width: 640, height: 560), { SnapshotContent.assistantReview(empty: true) }),
             ("settings-assistants", NSSize(width: 460, height: 600), { SnapshotContent.settingsAssistants() }),
+            ("today-assistants", large, { SnapshotContent.mainWithAssistants() }),
             ("gallery", large, { AnyView(DesignGallery()) }),
         ]
         for item in cases {
@@ -104,7 +105,17 @@ private enum SnapshotContent {
         return AnyView(content(person).environment(model).environment(WindowState(keepsDrafts: false)))
     }
 
-    /// The review sheet, with two waiting pictures and three changes from Claude on the sample people.
+    /// Today with the line at the bottom of the sidebar.
+    @MainActor
+    static func mainWithAssistants() -> AnyView {
+        let model = AppModel(library: sample, saver: nil, today: { SampleData.day })
+        seedAssistants(into: model)
+        return AnyView(MainWindowView()
+            .environment(model)
+            .environment(WindowState(keepsDrafts: false)))
+    }
+
+    /// The review sheet, with three waiting pictures and three changes from Claude on the sample people.
     @MainActor
     static func assistantReview(empty: Bool) -> AnyView {
         let model = AppModel(library: sample, saver: nil, today: { SampleData.day })
@@ -127,19 +138,22 @@ private enum SnapshotContent {
             .environment(state))
     }
 
-    /// Two pictures from the sample portraits and three changes, all from Claude.
+    /// Three pictures from the sample portraits and three changes, all from Claude.
     @MainActor
     private static func seedAssistants(into model: AppModel) {
         let fixed = Date(timeIntervalSince1970: 1_800_000_000)
         let people = model.library.people
         guard let jonas = people.first(where: { $0.name == "Jonas Lindqvist" }),
               let mei = people.first(where: { $0.name == "Mei Tanaka" }),
-              let amina = people.first(where: { $0.name == "Amina Okello" })
+              let amina = people.first(where: { $0.name == "Amina Okello" }),
+              let priti = people.first(where: { $0.name == "Priti Sharma" }),
+              let grace = people.first(where: { $0.name == "Grace Nakato" })
         else { return }
         model.seedSnapshotAssistants(
             pictures: [
-                (jonas.id, SamplePortraits.grace, "https://norrsken.example/team/jonas.jpg"),
-                (mei.id, SamplePortraits.amina, "https://harbour.example/mei.jpg"),
+                (jonas.id, SamplePortraits.rafael, "https://norrsken.example/team/jonas.jpg"),
+                (priti.id, SamplePortraits.mei, "https://kheti.example/about/priti.jpg"),
+                (grace.id, SamplePortraits.amina, "https://surveylab.example/grace.jpg"),
             ],
             changes: [
                 (amina.id, .added),
