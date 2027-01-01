@@ -15,8 +15,6 @@ struct MainWindowView: View {
     @FocusState private var focus: WindowFocus?
     @State private var keeping: Task<Void, Never>?
     @State private var hasBeenKey = false
-    /// Whether the window stands on the screen and can take a question.
-    @State private var canAsk = false
 
     /// What stands beside the sidebar.
     private struct Screen: Hashable {
@@ -64,7 +62,7 @@ struct MainWindowView: View {
         }
         .alert(Text(assistantQuestionTitle), isPresented: Binding(
             // A question cannot stand in front of a sheet, so it waits until that is closed.
-            get: { canAsk && model.assistantQuestion != nil && window.sheet == nil },
+            get: { model.assistantQuestion != nil && window.sheet == nil },
             set: { if !$0 { model.dismissAssistantQuestion() } }
         )) {
             // First, so that Return leaves the question rather than choosing Allow.
@@ -84,15 +82,6 @@ struct MainWindowView: View {
             window.dropDraftsOfDeleted(in: model.library)
             ensureSelection(selectingPlace: false)
             keepKeyboard(in: .list)
-        }
-        .task {
-            // An assistant can open Cram and ask in the same moment. A question put to a window that is not
-            // on the screen yet kept Cram from ever finishing its start on a slow Mac.
-            while !(NSRunningApplication.current.isFinishedLaunching
-                    && NSApp.windows.contains { $0.isVisible && $0.canBecomeMain }) {
-                guard (try? await Task.sleep(for: .milliseconds(100))) != nil else { return }
-            }
-            canAsk = true
         }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.willBeginSheetNotification)) { note in
             // macOS lets no app quit while a question is open. This one comes unasked, so it must not
