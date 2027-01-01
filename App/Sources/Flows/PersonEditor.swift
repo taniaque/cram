@@ -381,7 +381,8 @@ struct PersonEditor: View {
         record.photo = draft.photo
         record.groupID = draft.groupID
         record.tags = draft.tags
-        record.followUp = draft.followUp
+        // A follow-up a quick note or an assistant set meanwhile stays, unless this sheet changed it.
+        if isNew || draft.followUp != original?.followUp { record.followUp = draft.followUp }
         record.caresAbout = draft.caresAbout
         record.promised = draft.promised
         guard model.save(record) else { return }
