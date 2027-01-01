@@ -48,10 +48,10 @@ Milestone 3, the first version on the owner's Mac: accessibility pass, keyboard 
 - [x] `Cram-macos-15.zip` of that run was sent to the owner on 30 December 2026
 - [ ] The owner has installed and opened it. Not yet seen on a real Mac: the import from Contacts with real people, and a reminder arriving as a notification
 
-Milestone 4, two features the owner chose after a look at other products. Both are built and wait until the first version runs on the owner's Mac. Nothing else is added without asking.
+Milestone 4, two features the owner chose after a look at other products. Nothing else is added without asking.
 
 - [x] A rhythm per person: "Every 3 months", and the next follow-up comes by itself. It raised the stored version to 5. Choosing one for a person who is not suggested takes that back; "Don’t suggest" clears both the day and the rhythm
-- [x] A quick note from any app with Control-Command-L, in a small window that leaves the other app in front. Joined with the rhythm on 1 January 2027, when the owner said yes to both
+- [x] A quick note from any app with Control-Command-L, in a small window that leaves the other app in front. Joined with the rhythm on 1 January 2027, when the owner said yes to both. Run 53098676261: all 46 clicking tests pass on macOS 15 and macOS 26, three of them for these two
 
 Milestone 5, assistants, asked for by the owner on 31 December 2026: Claude and others add people, notes, follow-ups and pictures through MCP. The plan is in `docs/ASSISTANTS.md`. Off by default, add only at first.
 
@@ -71,6 +71,7 @@ Rule for the stored files: any new field, type or date format raises `version` i
 - The Xcode project is generated from `project.yml` with XcodeGen and is not committed.
 - macOS 14 or later, for Intel and Apple silicon. Sandboxed, signed ad hoc, no paid developer account. The Release build runs with the hardened runtime and without debugger rights, so other programs cannot look inside it; `scripts/build-mac.sh` stops if that changes.
 - `Cram --snapshots` saves pictures of the main screens in light and dark mode. Every Mac build runs it. Each screen is shown in a real window and `scripts/build-mac.sh` photographs it. The build machine has no Retina screen, so the pictures are at single resolution.
+- `Cram --snapshots --store` shows the scenes and headlines for the App Store pages, in windows four times as large. The build on macOS 26 photographs them into `screenshots-macos-26/store`; the lead sets them on pages of 2880 x 1800. Letting the app draw its own views (`cacheDisplay`) was tried and leaves out the sidebar and the person page
 
 - Mac builds run on three Macs at GitHub (macOS 26, macOS 15 and macOS 26 on Intel), because any of them can be without free machines. The first two run the clicking tests. `[skip ci]` in the last commit message pushes without starting a build.
 - On the Intel Mac at GitHub the icon service of macOS does not answer any program, and every alert waits for it without end. `scripts/check-assistant.sh` asks the service first and leaves out the question for a new assistant there. Cram is not at fault.

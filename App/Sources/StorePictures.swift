@@ -10,7 +10,7 @@ enum StorePictures {
         let scenes: [(name: String, size: NSSize, view: @MainActor () -> AnyView, title: String, line: String)] = [
             ("today", main, { SnapshotContent.mode(.today) },
              "The people to talk to today", "Who, why now, and what you last spoke about"),
-            ("note", main, { SnapshotContent.mode(.introducing) },
+            ("note", NSSize(width: 1180, height: 740), { SnapshotContent.mode(.introducing) },
              "Write what happened", "Cram picks up the day and the people you mention"),
             ("person", NSSize(width: 1120, height: 980), { SnapshotContent.mode(.person) },
              "Ready before you meet", "What you spoke about, what you promised, who is in the family"),
@@ -23,7 +23,7 @@ enum StorePictures {
              "Find it by what you wrote", "Cram looks through names and every note"),
             ("pictures", NSSize(width: 640, height: 560), { SnapshotContent.assistantReview(empty: false) },
              "Assistants find the pictures. You choose.", "Everything an assistant adds can be taken back"),
-            ("everyone", main, { SnapshotContent.mode(.everyone, selecting: "Grace Nakato") },
+            ("everyone", main, { SnapshotContent.mode(.person) },
              "No account. No server.", "Your people are stored on your Mac"),
         ]
         for scene in scenes {
