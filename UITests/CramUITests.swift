@@ -543,8 +543,7 @@ final class CramUITests: XCTestCase {
         see(sidebar("Advisers"))
 
         row("Amina Okello").rightClick()
-        app.menuItems["Group"].firstMatch.hover()
-        app.menuItems["Advisers"].firstMatch.click()
+        choose("Advisers", in: "Group")
         value(sidebar("Advisers"), "1 person")
 
         sidebar("Advisers").rightClick()
@@ -938,10 +937,23 @@ final class CramUITests: XCTestCase {
 
     private func chooseRhythm(_ title: String) {
         app.menuBarItems["People"].firstMatch.click()
-        let rhythm = app.menuItems["Rhythm"].firstMatch
-        see(rhythm)
-        rhythm.hover()
-        app.menuItems[title].firstMatch.click()
+        choose(title, in: "Rhythm")
+    }
+
+    /// The pointer jumps into a submenu faster than a hand, and now and then macOS closes the
+    /// submenu over that. Then it is opened again.
+    private func choose(_ title: String, in submenu: String) {
+        let parent = app.menuItems[submenu].firstMatch
+        let item = app.menuItems[title].firstMatch
+        see(parent)
+        for _ in 0..<3 {
+            parent.hover()
+            let open = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: item)
+            guard XCTWaiter.wait(for: [open], timeout: 3) == .completed else { continue }
+            item.hover()
+            if item.isHittable { break }
+        }
+        item.click()
     }
 
     /// The non-activating panel is exposed as a dialog on some systems and a window on others.
