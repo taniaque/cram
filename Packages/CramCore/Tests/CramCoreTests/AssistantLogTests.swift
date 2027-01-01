@@ -156,6 +156,45 @@ private func change(
     #expect(library.person(id)?.followUp == day("2027-03-01"), "Nothing is put back when nothing moved.")
 }
 
+@Test func anOwnerChangedNoteIsNoLongerOfferedToTakeBack() {
+    let personID = UUID()
+    let entryID = UUID()
+    let entry = Interaction(id: entryID, day: day("2026-12-06"), text: "Assistant words", kind: .note, created: made)
+    let person = Person(id: personID, name: "Amina Okello", history: [entry], created: made)
+    let library = Library(people: [person])
+    let added = change(person: personID, kind: .added)
+    let note = change(person: personID, kind: .note(entryID, followUp: nil))
+    let otherNote = change(person: personID, kind: .note(UUID(), followUp: nil))
+    var log = AssistantLog()
+    for item in [added, note, otherNote] { log.add(item) }
+    #expect(log.unseen == 3)
+
+    log.ownerChanged(entryID)
+    #expect(log.standing(in: library) == [added])
+    #expect(log.changes == [otherNote, added])
+    #expect(log.changes.contains(note) == false)
+    #expect(log.changes.contains(added))
+    #expect(log.unseen == 2)
+
+    let before = log
+    log.ownerChanged(UUID())
+    #expect(log == before)
+}
+
+@Test func ownerChangedRemovesOnlyUnseenNotesFromTheUnseenCount() {
+    let personID = UUID()
+    let firstID = UUID(), secondID = UUID()
+    var log = AssistantLog()
+    log.add(change(person: personID, kind: .note(firstID, followUp: nil)))
+    log.markSeen()
+    log.add(change(person: personID, kind: .note(secondID, followUp: nil)))
+    #expect(log.unseen == 1)
+    log.ownerChanged(firstID)
+    #expect(log.unseen == 1)
+    log.ownerChanged(secondID)
+    #expect(log.unseen == 0 && log.changes.isEmpty)
+}
+
 @Test func theLogRoundTripsAndHoldsNoWords() throws {
     let id = UUID()
     let entryID = UUID()

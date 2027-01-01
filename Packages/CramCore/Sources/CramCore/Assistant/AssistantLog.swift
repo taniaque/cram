@@ -65,6 +65,14 @@ public struct AssistantLog: Hashable, Codable, Sendable {
         if index < unseen { unseen -= 1 }
     }
 
+    /// The owner has changed this note, so it is theirs now and is no longer offered to take back.
+    public mutating func ownerChanged(_ entry: Interaction.ID) {
+        for change in changes {
+            guard case .note(let id, followUp: _) = change.kind, id == entry else { continue }
+            remove(change.id)
+        }
+    }
+
     /// The changes that still stand in `library`, newest first.
     public func standing(in library: Library) -> [AssistantChange] {
         changes.filter { change in
