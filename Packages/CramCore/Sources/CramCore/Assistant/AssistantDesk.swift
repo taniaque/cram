@@ -69,11 +69,9 @@ public enum AssistantDesk {
         ),
     ]
 
-    /// Does what was asked in `library` and says what came of it. Kept for the app until the lead
-    /// moves it to the signature with a log; it records nothing.
+    /// Kept for the app until the lead moves it to the signature with a log; it records nothing.
     public static func answer(_ call: AssistantCall, in library: inout Library, now: Date) -> AssistantAnswer {
-        var log = AssistantLog()
-        return answer(call, in: &library, log: &log, today: CalendarDay(now), now: now)
+        var log = AssistantLog(); return answer(call, in: &library, log: &log, today: CalendarDay(now), now: now)
     }
 
     /// Does what was asked in `library` and writes what was added into `log`. An error changes
