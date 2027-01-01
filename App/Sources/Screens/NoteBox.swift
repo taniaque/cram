@@ -74,12 +74,12 @@ struct NoteBox: View {
     }
 
     @ViewBuilder private var action: some View {
-        if hasText || !showsGotInTouch {
+        if hasText {
             Button("Save", action: save)
                 .buttonStyle(ActionButtonStyle())
                 .keyboardShortcut(.return, modifiers: .command)
-                .disabled(model.isReadOnly || !hasText)
-        } else {
+                .disabled(model.isReadOnly)
+        } else if showsGotInTouch {
             Button("Got in touch", action: gotInTouch)
                 .buttonStyle(QuietDoneButtonStyle())
                 .disabled(model.isReadOnly)
