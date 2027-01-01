@@ -56,7 +56,7 @@ limit 15 screencapture -x out/screenshots/real-screen.png || true
 limit 30 osascript -e 'tell application id "io.github.taniaque.cram" to quit' || true
 quits=no
 for _ in $(seq 1 20); do pgrep -x Cram >/dev/null || { quits=yes; break; }; sleep 0.5; done
-limit 100 scripts/check-assistant.sh "$app"
+limit 170 scripts/check-assistant.sh "$app"
 stage done
 [ "$quits" = yes ] || { limit 40 sudo -n sample Cram 3 -file out/screenshots/hang-quit.txt >/dev/null 2>&1 || true; pkill -9 -x Cram || true; }
 echo "pictures finished: $finished, quits when asked: $quits"

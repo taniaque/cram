@@ -29,7 +29,7 @@ struct AssistantSettings: View {
                     model.showWindow?()
                     window.sheet = .assistantReview
                 }
-                    .buttonStyle(PillButtonStyle())
+                .buttonStyle(PillButtonStyle())
             }
         }
     }
@@ -55,18 +55,16 @@ struct AssistantSettings: View {
 
     /// Cram.mcpb starts the copy of Cram in Applications, so the button is off anywhere else.
     private var inApplications: Bool {
-        Bundle.main.bundleURL.path.hasPrefix("/Applications/")
+        Bundle.main.bundleURL.path == "/Applications/Cram.app"
     }
 
     private func openBundle() {
         setupMessage = nil
-        guard let url = Bundle.main.url(forResource: "Cram", withExtension: "mcpb") else {
+        // False when no app on this Mac opens the file.
+        guard let url = Bundle.main.url(forResource: "Cram", withExtension: "mcpb"), NSWorkspace.shared.open(url)
+        else {
             setupMessage = "The Claude app is not on this Mac."
             return
-        }
-        // False when no app on this Mac opens the file.
-        if !NSWorkspace.shared.open(url) {
-            setupMessage = "The Claude app is not on this Mac."
         }
     }
 

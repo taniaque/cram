@@ -20,11 +20,10 @@ struct SidebarView: View {
         if pictures > 0 {
             return pictures == 1 ? "1 picture to look at" : "\(pictures) pictures to look at"
         }
-        let fresh = model.assistants.log.unseen
-        guard fresh > 0 else { return nil }
-        let names = Set(model.assistants.log.changes.prefix(fresh).map(\.assistant))
-        let who = names.count <= 1 ? (names.first ?? "assistants") : "assistants"
-        return fresh == 1 ? "1 new from \(who)" : "\(fresh) new from \(who)"
+        let new = model.newAssistantChanges
+        guard let first = new.first else { return nil }
+        let isOne = new.allSatisfy { $0.assistant == first.assistant }
+        return "\(new.count) new from \(isOne ? first.assistant : "assistants")"
     }
 
     /// The rows in their visual order, so the arrow keys can walk them.

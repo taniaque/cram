@@ -297,9 +297,14 @@ final class AppModel {
 
     // MARK: Assistants
 
-    /// The pictures and changes waiting for the owner, for the sidebar line.
     var waitingPictures: [PictureSuggestion] { assistants.pictures.standing(in: library) }
     var standingAssistantChanges: [AssistantChange] { assistants.log.standing(in: library) }
+    /// What still stands of the changes made since the owner last looked.
+    var newAssistantChanges: [AssistantChange] {
+        guard assistants.log.unseen > 0 else { return [] }
+        let new = Set(assistants.log.changes.prefix(assistants.log.unseen).map(\.id))
+        return standingAssistantChanges.filter { new.contains($0.id) }
+    }
 
     func allowAssistant(_ name: String) {
         if !askedAssistants.contains(name) { askedAssistants.append(name) }
@@ -314,13 +319,15 @@ final class AppModel {
         defaults?.set(allowedAssistants, forKey: AssistantService.allowedKey)
     }
 
-    /// A call from an assistant that is not allowed yet. Nothing is answered until the owner says.
+    /// An assistant that is not allowed yet has called. The owner is asked once; after that it stands
+    /// in Settings. The Dock icon jumps, and Cram never comes to the front by itself, where a key meant
+    /// for another app could answer.
     func assistantAsked(_ name: String) {
-        guard !askedAssistants.contains(name) else { return }
+        guard !askedAssistants.contains(name), askedAssistants.count < 10 else { return }
         askedAssistants.append(name)
         guard assistantQuestion == nil else { return }
         assistantQuestion = AssistantQuestion(assistant: name)
-        AssistantAttention.request()
+        NSApp.requestUserAttention(.criticalRequest)
     }
 
     func dismissAssistantQuestion() {
@@ -361,22 +368,17 @@ final class AppModel {
                 return answer
             }
         }
-        var added: [AssistantChange] = []
-        var result: AssistantAnswer?
+        var log = assistants.log
+        var answer = AssistantAnswer("Cram could not take this. Nothing was changed.", isError: true)
         change(.byAssistant(call.assistant), { library in
-            var log = AssistantLog()
-            result = AssistantDesk.answer(call, in: &library, log: &log, today: today, now: now)
-            added = log.changes
+            answer = AssistantDesk.answer(call, in: &library, log: &log, today: today, now: now)
         })
-        guard let result else {
-            return AssistantAnswer("Cram could not take this. Nothing was changed.", isError: true)
-        }
-        if !added.isEmpty {
-            for change in added { assistants.log.add(change) }
+        if log != assistants.log {
+            assistants.log = log
             saveAssistants()
-            sayAssistant(added[0])
+            if let newest = log.changes.first { sayAssistant(newest) }
         }
-        return result
+        return answer
     }
 
     private func sayAssistant(_ change: AssistantChange) {
@@ -395,16 +397,14 @@ final class AppModel {
         saveAssistants()
     }
 
-    /// Puts every picture that still waits on its person, as one change with one undo.
-    func usePictures() {
+    /// Puts these pictures on their people, as one change with one undo.
+    func use(_ pictures: [PictureSuggestion]) {
         guard !isReadOnly else { refuseChange(); return }
-        let waiting = waitingPictures
-        guard !waiting.isEmpty else { return }
+        guard !pictures.isEmpty else { return }
         let now = Date()
-        guard change(.addPictures, { $0.use(waiting, now: now) }) else { return }
-        assistants.pictures.remove(Set(waiting.map(\.personID)))
+        if change(.addPictures, { $0.use(pictures, now: now) }) { say(.addPictures, pictures: pictures.count) }
+        assistants.pictures.remove(Set(pictures.map(\.personID)))
         saveAssistants()
-        say(.addPictures, pictures: waiting.count)
     }
 
     /// Takes back one change that still stands. Whatever the owner changed since is left alone.

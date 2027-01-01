@@ -61,7 +61,8 @@ struct MainWindowView: View {
             if let alert = model.alert { Text(alert.message) }
         }
         .alert(Text(assistantQuestionTitle), isPresented: Binding(
-            get: { model.assistantQuestion != nil },
+            // A question cannot stand in front of a sheet, so it waits until that is closed.
+            get: { model.assistantQuestion != nil && window.sheet == nil },
             set: { if !$0 { model.dismissAssistantQuestion() } }
         )) {
             // First, so that Return leaves the question rather than choosing Allow.

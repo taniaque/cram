@@ -9,14 +9,21 @@ struct AssistantReview: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var deleteQuestion: AssistantChange?
+    /// The pictures on the screen. One that arrives while the owner looks waits behind a button, so
+    /// that none is ever used unseen.
+    @State private var shown: [PictureSuggestion] = []
 
-    private var pictures: [PictureSuggestion] { model.waitingPictures }
+    private var pictures: [PictureSuggestion] {
+        let waiting = Set(model.waitingPictures)
+        return shown.filter(waiting.contains)
+    }
+    private var morePictures: Int { model.waitingPictures.count - pictures.count }
     private var changes: [AssistantChange] { model.standingAssistantChanges }
 
     var body: some View {
         VStack(spacing: 0) {
             header
-            if pictures.isEmpty && changes.isEmpty {
+            if model.waitingPictures.isEmpty && changes.isEmpty {
                 Spacer()
                 EmptyStateView(
                     symbol: "person.2", title: "Nothing yet",
@@ -25,7 +32,7 @@ struct AssistantReview: View {
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 26) {
-                        if !pictures.isEmpty { picturePart }
+                        if !model.waitingPictures.isEmpty { picturePart }
                         if !changes.isEmpty { addedPart }
                     }
                     .padding(24)
@@ -34,8 +41,12 @@ struct AssistantReview: View {
         }
         .frame(width: 640, height: 560)
         .background(Palette.background)
-        .onAppear { model.markAssistantsSeen() }
-        .onExitCommand { dismiss() }
+        .onAppear {
+            shown = model.waitingPictures
+            model.markAssistantsSeen()
+        }
+        // What came while the sheet was open has been seen too.
+        .onDisappear { model.markAssistantsSeen() }
         .confirmationDialog(deleteTitle, isPresented: Binding(
             get: { deleteQuestion != nil },
             set: { if !$0 { deleteQuestion = nil } }
@@ -76,19 +87,27 @@ struct AssistantReview: View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Pictures").font(.sectionTitle).foregroundStyle(Palette.ink)
                 .accessibilityAddTraits(.isHeader)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16), count: 4), spacing: 20) {
+            LazyVGrid(
+                columns: Array(repeating: GridItem(.flexible(), spacing: 16, alignment: .top), count: 4), spacing: 24
+            ) {
                 ForEach(pictures) { suggestion in
                     pictureCell(suggestion)
                 }
             }
-            VStack(alignment: .leading, spacing: 8) {
-                Button(pictureButtonTitle) { model.usePictures() }
-                    .buttonStyle(ActionButtonStyle())
-                    .keyboardShortcut(.return, modifiers: .command)
-                Text("Take out wrong ones first. People share names.")
-                    .font(.small)
-                    .foregroundStyle(Palette.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+            if morePictures > 0 {
+                Button(morePictures == 1 ? "Show 1 more" : "Show \(morePictures) more") { shown = model.waitingPictures }
+                    .buttonStyle(PillButtonStyle())
+            }
+            if !pictures.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    Button(pictureButtonTitle) { model.use(pictures) }
+                        .buttonStyle(ActionButtonStyle())
+                        .keyboardShortcut(.return, modifiers: .command)
+                    Text("Take out wrong ones first. People share names.")
+                        .font(.small)
+                        .foregroundStyle(Palette.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
     }
@@ -97,12 +116,12 @@ struct AssistantReview: View {
         pictures.count == 1 ? "Use this picture" : "Use these \(pictures.count) pictures"
     }
 
-    private func pictureCell(_ suggestion: PictureSuggestion) -> AnyView {
-        guard let person = model.library.person(suggestion.personID) else { return AnyView(EmptyView()) }
-        return AnyView(
+    @ViewBuilder
+    private func pictureCell(_ suggestion: PictureSuggestion) -> some View {
+        if let person = model.library.person(suggestion.personID) {
             VStack(alignment: .center, spacing: 6) {
                 suggestedCircle(suggestion, person: person)
-                Text(person.name).font(.small).foregroundStyle(Palette.secondary).lineLimit(1)
+                Text(person.name).font(.bodyText).foregroundStyle(Palette.ink).lineLimit(1)
                     .frame(maxWidth: .infinity)
                 if !person.role.isEmpty {
                     Text(person.role)
@@ -127,7 +146,7 @@ struct AssistantReview: View {
                     .accessibilityLabel("Not them, \(person.name)")
             }
             .frame(maxWidth: .infinity)
-        )
+        }
     }
 
     /// The suggested picture in a circle, not the person's present one.
@@ -159,9 +178,9 @@ struct AssistantReview: View {
         }
     }
 
-    private func changeRow(_ change: AssistantChange) -> AnyView {
-        guard let person = model.library.person(change.personID) else { return AnyView(EmptyView()) }
-        return AnyView(
+    @ViewBuilder
+    private func changeRow(_ change: AssistantChange) -> some View {
+        if let person = model.library.person(change.personID) {
             HStack(alignment: .top, spacing: 14) {
                 Button {
                     dismiss()
@@ -193,7 +212,7 @@ struct AssistantReview: View {
                     .accessibilityLabel("Take back, \(person.name)")
             }
             .padding(.vertical, 6)
-        )
+        }
     }
 
     private func line(for change: AssistantChange, person: Person) -> String {
@@ -228,8 +247,8 @@ struct AssistantReview: View {
     /// Taking back somebody who was added asks first once the owner has written in their history
     /// or changed them since the assistant added them.
     private func ownerHasWrittenSince(_ change: AssistantChange, person: Person) -> Bool {
-        if person.modified > change.made { return true }
-        return person.history.contains { $0.created > change.made }
+        // A stored time may be rounded.
+        person.modified.timeIntervalSince(change.made) > 1
     }
 
     private var deleteTitle: String {

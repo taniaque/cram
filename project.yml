@@ -25,6 +25,22 @@ targets:
     dependencies:
       - package: CramCore
       - target: CramPictures
+    # What Claude opens to connect with Cram: a small packed file that says how to start it.
+    postBuildScripts:
+      - name: Pack Cram.mcpb
+        script: |
+          set -e
+          folder="$DERIVED_FILE_DIR/claude"
+          rm -rf "$folder" "$SCRIPT_OUTPUT_FILE_0"
+          mkdir -p "$folder"
+          cp "$SCRIPT_INPUT_FILE_0" "$folder/manifest.json"
+          cp "$SCRIPT_INPUT_FILE_1" "$folder/icon.png"
+          cd "$folder" && /usr/bin/zip -X -q "$SCRIPT_OUTPUT_FILE_0" manifest.json icon.png
+        inputFiles:
+          - $(SRCROOT)/App/Claude/manifest.json
+          - $(SRCROOT)/App/Sources/Assets.xcassets/AppIcon.appiconset/icon-512.png
+        outputFiles:
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Cram.mcpb
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.taniaque.cram
