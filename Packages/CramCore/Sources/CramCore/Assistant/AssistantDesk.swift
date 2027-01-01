@@ -37,8 +37,8 @@ public enum AssistantDesk {
                 "name": ["type": "string", "description": "The person's name, at most 200 characters. Required."],
                 "role": ["type": "string", "description": "Their role, at most 200 characters."],
                 "organisation": ["type": "string", "description": "Their organisation, at most 200 characters."],
-                "emails": ["type": "array", "description": "Up to 10 email addresses, each as text."],
-                "phones": ["type": "array", "description": "Up to 10 phone numbers, each as text."],
+                "emails": ["type": "array", "items": ["type": "string"], "description": "Up to 10 email addresses, each as text."],
+                "phones": ["type": "array", "items": ["type": "string"], "description": "Up to 10 phone numbers, each as text."],
                 "linkedin": ["type": "string", "description": "Their LinkedIn profile address."],
                 "group": ["type": "string", "description": "The name of a group that already exists in Cram."],
                 "another": ["type": "boolean", "description": "True when this is somebody else with the same name."],
@@ -123,9 +123,12 @@ public enum AssistantDesk {
         }
         let unknown = fields.keys.filter { !names.contains($0) }.sorted()
         guard unknown.isEmpty else {
-            throw Problem(text: "Cram does not know the argument \(unknown[0]). Known ones: \(names.joined(separator: ", ")).")
+            throw Problem(text: """
+                Cram does not know the argument \(line(unknown[0]).prefix(40)). Known ones: \(names.joined(separator: ", ")).
+                """)
         }
-        return fields
+        // Many assistants send null for what they leave out.
+        return fields.filter { $0.value != .null }
     }
 
     private static func text(
@@ -271,15 +274,16 @@ public enum AssistantDesk {
         }
         var groupID: PersonGroup.ID?
         if !groupName.isEmpty {
-            guard let group = library.groups.first(where: { $0.name == groupName }) else {
+            guard let group = library.groups.first(where: { Text.folded(line($0.name)) == Text.folded(groupName) }) else {
                 let there = library.groups.map(\.name).sorted()
                 throw Problem(text: "Cram has no group with this name. The groups there are: \(there.isEmpty ? "none" : there.joined(separator: ", ")).")
             }
             groupID = group.id
         }
         if !another {
+            // A name of symbols only has no key, and then only the same symbols count as the same.
             let key = ImportKeys.nameKey(name)
-            let same = library.people.filter { ImportKeys.nameKey($0.name) == key }
+            let same = library.people.filter { key.isEmpty ? line($0.name) == name : ImportKeys.nameKey($0.name) == key }
                 .sorted { Text.compare($0.name, $1.name) == .orderedAscending }
             if !same.isEmpty {
                 var lines = same.map { person -> String in

@@ -431,3 +431,27 @@ private func secrets(of person: Person) -> [String] {
     #expect(answer.text.contains("Amina Okello"))
     #expect(library.person(person.id) == person)
 }
+
+@Test func whatIsLeftOutMayBeNullAndAGroupIsFoundInAnyCapitals() throws {
+    let group = PersonGroup(name: "Climate  Funders", colour: .teal, order: 0)
+    let result = ask("add_person", [
+        "name": "Mei Tanaka", "role": .null, "emails": .null, "another": .null, "group": "climate funders",
+    ], in: Library(groups: [group]))
+    let saved = try #require(result.library.people.first)
+    #expect(saved.groupID == group.id && saved.role.isEmpty && saved.emails.isEmpty)
+    #expect(ask("add_person", ["name": .null], in: Library()).answer.isError)
+}
+
+@Test func aNameOfSymbolsIsOnlyTheSameAsItself() {
+    let library = Library(people: [Person(name: "🙂", created: now)])
+    #expect(!ask("add_person", ["name": "🌳"], in: library).answer.isError)
+    #expect(ask("add_person", ["name": "🙂"], in: library).answer.isError)
+}
+
+@Test func everyListSaysWhatItHolds() {
+    for tool in AssistantDesk.tools {
+        for schema in tool.arguments.values where schema["type"] == "array" {
+            #expect(schema["items"]?["type"] == "string")
+        }
+    }
+}
