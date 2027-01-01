@@ -6,8 +6,9 @@ public struct IntroductionRecord: Identifiable, Hashable, Sendable {
     public let id: String
     /// Nil when the owner made it.
     public let introducer: PersonLink?
+    /// The page where the note was written, or the person met through somebody.
     public let person: PersonLink
-    /// Nil when the person was introduced to the owner.
+    /// Who that page links to. Nil when the person was introduced to the owner.
     public let to: PersonLink?
     /// The day of the note. For somebody the owner was introduced to, the first day in their history.
     public let day: CalendarDay?
@@ -37,21 +38,25 @@ public enum Introductions {
             }
         }
         // Such a note stands in the history of everybody it names. The page where it was written
-        // links to most of them, so it comes first, and each pair counts once.
+        // links to most of them, so it comes first, and each pair counts once. With equally many
+        // links the note chooses: a first name absent from it, then the earliest one present.
         var seen: Set<[String]> = []
         let entries = living.flatMap { person in
             person.history.filter { !$0.introduced.isEmpty }.map { (page: person, entry: $0) }
+        }.map { copy in
+            (copy.page, copy.entry, namePosition(copy.page.firstName, in: copy.entry.text))
         }.sorted { a, b in
-            if a.entry.introduced.count != b.entry.introduced.count { return a.entry.introduced.count > b.entry.introduced.count }
-            return (a.page.name, a.page.id.uuidString) < (b.page.name, b.page.id.uuidString)
+            if a.1.introduced.count != b.1.introduced.count { return a.1.introduced.count > b.1.introduced.count }
+            if a.2 != b.2 { return a.2 < b.2 }
+            return (a.0.name, a.0.id.uuidString) < (b.0.name, b.0.id.uuidString)
         }
-        for (page, entry) in entries {
+        for (page, entry, _) in entries {
             for other in entry.introduced {
                 let pair = [page.id.uuidString, other.personID?.uuidString ?? other.name].sorted()
                 guard seen.insert([entry.id.uuidString] + pair).inserted else { continue }
                 records.append(IntroductionRecord(
                     id: "by-owner-\(entry.id)-\(pair.joined(separator: "-"))", introducer: nil,
-                    person: current(other), to: PersonLink(personID: page.id, name: page.name),
+                    person: PersonLink(personID: page.id, name: page.name), to: current(other),
                     day: entry.day, note: entry.text
                 ))
             }
@@ -61,5 +66,11 @@ public enum Introductions {
             let comparison = Text.compare(a.person.name, b.person.name)
             return comparison == .orderedSame ? a.id < b.id : comparison == .orderedAscending
         }
+    }
+
+    private static func namePosition(_ name: String, in note: String) -> Int {
+        let words = note.split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map { Text.folded(String($0)) }
+        let firstName = Text.folded(name)
+        return words.firstIndex(of: firstName) ?? -1
     }
 }

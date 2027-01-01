@@ -184,7 +184,7 @@ private func csvPeopleFixture() -> ([Person], [PersonGroup]) {
     let rows = try CSV.parse(CSVExport.introductions(library.people))
     #expect(rows[0] == ["Date", "Introduced by", "Person", "Introduced to", "Note"])
     #expect(rows.count == 3)
-    #expect(rows[1] == ["2027-01-03", "You", "Mei Tanaka", "Amina Okello", "Coffee, at the harbour"])
+    #expect(rows[1] == ["2027-01-03", "You", "Amina Okello", "Mei Tanaka", "Coffee, at the harbour"])
     #expect(rows[2] == ["2026-11-01", "Jonas Lindqvist", "Amina Okello", "You", ""])
     #expect(CSVExport.introductions([]) == bom + "Date,Introduced by,Person,Introduced to,Note\r\n")
 }

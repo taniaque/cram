@@ -120,8 +120,8 @@ private let notes: [(String, String)] = [
     let together = records.filter { $0.introducer == nil }
     #expect(together.count == 2)
     #expect(together.allSatisfy { $0.day == fixedDay("2027-01-03") && $0.note == "Coffee, \"nice\"" })
-    #expect(together.contains { $0.person.name == "Mei Chen" && $0.to?.name == "Amina Okello" })
-    #expect(together.contains { $0.person.name == "Dan Deleted" })
+    #expect(together.contains { $0.person.name == "Amina Okello" && $0.to?.name == "Mei Chen" })
+    #expect(together.contains { $0.person.name == "Amina Okello" && $0.to?.name == "Dan Deleted" })
     #expect(records.first?.day == fixedDay("2027-01-03"))
     #expect(Set(records.map(\.id)).count == records.count)
 }
@@ -139,8 +139,8 @@ private let notes: [(String, String)] = [
                 introduced: [jonas.id, mei.id], now: fixed)
     let together = Introductions.all(library.people)
     #expect(together.count == 2)
-    #expect(together.allSatisfy { $0.to?.name == "Amina Okello" })
-    #expect(together.allSatisfy { $0.person.name != "Amina Okello" })
+    #expect(together.allSatisfy { $0.person.name == "Amina Okello" })
+    #expect(together.allSatisfy { $0.to?.name != "Amina Okello" })
 }
 
 @Test func aPairStaysWhenThePageWithTheNoteIsDeleted() {
@@ -153,5 +153,50 @@ private let notes: [(String, String)] = [
     let after = Introductions.all(library.allPeople)
     #expect(after.count == 2)
     #expect(Set(after.map(\.id)) == Set(before.map(\.id)))
-    #expect(after.allSatisfy { $0.person.name == "Amina Okello" })
+    #expect(Set(after.map { $0.person.personID }) == [jonas.id, mei.id])
+    #expect(after.allSatisfy { $0.to?.personID == page.id })
+}
+
+@Test func aNameAbsentFromTheNoteChoosesThePage() throws {
+    let amina = Person(name: "Amina Okello", created: fixed)
+    let rafael = Person(name: "Rafael Costa", created: fixed)
+    var library = Library(people: [amina, rafael])
+    library.log(note: "Introduced her to Rafael over coffee", for: amina.id,
+                today: fixedDay("2027-02-01"), introduced: [rafael.id], now: fixed)
+    let record = try #require(Introductions.all(library.people).first)
+    #expect(record.person.personID == amina.id)
+    #expect(record.to?.personID == rafael.id)
+}
+
+@Test(arguments: [
+    ("Jonas Lindqvist", "Mei Tanaka"),
+    ("Mei Lindqvist", "Jonas Tanaka")
+]) func theNoteChoosesThePageForAPairRegardlessOfAlphabet(pageName: String, otherName: String) throws {
+    let page = Person(name: pageName, created: fixed)
+    let other = Person(name: otherName, created: fixed)
+    let note = pageName.hasPrefix("Jonas")
+        ? "Introduced Jonas to Mei" : "Introduced Mei to Jonas"
+    var library = Library(people: [page, other])
+    library.log(note: note, for: page.id, today: fixedDay("2027-02-01"),
+                introduced: [other.id], now: fixed)
+    let record = try #require(Introductions.all(library.people).first)
+    #expect(record.person.personID == page.id)
+    #expect(record.to?.personID == other.id)
+}
+
+@Test func theEarlierFirstNameInTheNoteChoosesItsPage() throws {
+    let amina = Person(name: "Amina Okello", created: fixed)
+    let jonas = Person(name: "Jonas Lindqvist", created: fixed)
+    let first = Interaction(id: UUID(), day: fixedDay("2027-02-01"), text: "Introduced Jonas to Mei",
+                            kind: .note, created: fixed,
+                            introduced: [PersonLink(personID: jonas.id, name: jonas.name)])
+    var second = first
+    second.introduced = [PersonLink(personID: amina.id, name: amina.name)]
+    var onAmina = amina
+    var onJonas = jonas
+    onAmina.record(first)
+    onJonas.record(second)
+    let record = try #require(Introductions.all([onAmina, onJonas]).first)
+    #expect(record.person.personID == amina.id)
+    #expect(record.to?.personID == jonas.id)
 }
