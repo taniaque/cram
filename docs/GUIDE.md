@@ -70,7 +70,7 @@ Saving sets that follow-up. The date must be after today. Without a year, Cram c
 ### Introductions
 Write `Introduced her to Rafael over coffee` on Amina's page. Cram finds Rafael, shows **Also on Rafael Costa’s page** and keeps the one note in both histories. If a name fits several people, Cram asks which one. Click **Ignore** to keep the note off the other page.
 Under the note in History, **Introduced to** names the others; click a name to open that page. Correcting the note corrects it on every page. **Delete entry from every page** removes it from all of them.
-When somebody introduced you, write that too: `Lunch. Jonas introduced us` on Mei's page, or `Introduced me to Mei` on Jonas's page. Cram shows **Jonas Lindqvist introduced you to Mei Tanaka** and keeps it under **Before you meet > Met through**, unless you click **Ignore** or somebody stands there already. You can also click that line yourself and type a name. Choose a suggestion, or keep the name as text when they are not in Cram. Click **Save**, or click elsewhere on the page to keep the name; **Escape** leaves without saving. Their own page then shows **Introduced you to**.
+When somebody introduced you, write that too: `Lunch. Jonas introduced us` on Mei's page, or `Introduced me to Mei` on Jonas's page. Cram shows **Jonas Lindqvist introduced you to Mei Tanaka** and keeps it under **Before you meet > Met through**, unless you click **Ignore** or somebody stands there already. You can also click that line yourself and type a name. Choose a suggestion, or keep the name as text when they are not in Cram. Their own page then shows **Introduced you to**.
 
 ### Types in notes
 | Example note | Type |
@@ -91,7 +91,7 @@ The first matching word usually decides. `Met Amina for lunch` is **Over a meal*
 - **Late people:** **Spread out** appears on Today with five or more late people. **People > Spread out late people…** works with two or more. Cram gives every late person a new day over the next two weeks, skipping weekends.
 - **Promises:** Under **Before you meet**, click **Add what you promised** beside **You promised**. Type, then click elsewhere to save. **Kept** or **People > Promise kept** clears it. Undo brings it back.
 - **Birthdays:** Choose **Edit person** and fill in **Birthday**. Day and month are needed; year is optional. Save. On the day, the person stays in **Talk to** until you log something with them.
-- **Family:** Under **Before you meet > Family**, click **Add family**. Enter a name and **Relation**, with a birthday or note if you wish. Click **Save**. Choose a suggestion to link someone already in Cram. The link shows on both pages and uses that person's birthday. Click **Save**, or click elsewhere on the page to keep what you typed. **Escape** leaves without saving. Click a line to open or edit it; right-click for **Remove from family**.
+- **Family:** Under **Before you meet > Family**, click **Add family**. Enter a name and **Relation**, with a birthday or note if you wish. Click **Save**. Choose a suggestion to link someone already in Cram. The link shows on both pages and uses that person's birthday. A click elsewhere on the page keeps what you typed too; **Escape** leaves without saving. Click a line to open or edit it; right-click for **Remove from family**.
 
 ### Groups, tags and search
 Click **New group** in the sidebar. Enter a name, choose a colour and click **Save**. A person can be in one group. Choose **Edit person** and use **Group**, or drag their row onto a group. Deleting a group leaves its people in **Everyone**.

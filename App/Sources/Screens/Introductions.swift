@@ -232,8 +232,6 @@ struct MetThroughEditor: View {
     @State private var name: String
     @State private var linkedID: Person.ID?
     @State private var closed = false
-    /// Kept as state: a new page must not retarget a save the old popover still owes.
-    @State private var personID: Person.ID
 
     init(page: Person, name: String, onClose: @escaping () -> Void) {
         self.page = page
@@ -242,7 +240,6 @@ struct MetThroughEditor: View {
         oldLinkedID = page.metThrough?.personID
         _name = State(initialValue: name)
         _linkedID = State(initialValue: oldLinkedID)
-        _personID = State(initialValue: page.id)
     }
 
     var body: some View {
@@ -264,10 +261,8 @@ struct MetThroughEditor: View {
         .frame(width: 300)
         .popoverSurface()
         .onExitCommand(perform: close)
-        // A click beside the popover keeps what was typed. close() runs first for Escape, Save
-        // and Remove, so this saves nothing then.
-        .onDisappear { save() }
-        .onReceive(NotificationCenter.default.publisher(for: .cramWillQuit)) { _ in save() }
+        .onDisappear(perform: leave)
+        .onReceive(NotificationCenter.default.publisher(for: .cramWillQuit)) { _ in leave() }
     }
 
     /// Once the editor has closed, a late Return must not save again.
@@ -280,17 +275,27 @@ struct MetThroughEditor: View {
     private func remove() {
         guard !closed else { return }
         closed = true
-        if model.library.person(personID) != nil { model.setMetThrough(nil, for: personID) }
+        model.setMetThrough(nil, for: page.id)
         onClose()
     }
 
-    private func save() {
+    /// A click beside the popover, or quitting, keeps the name that was typed.
+    private func leave() {
         guard !closed, name != oldName || linkedID != oldLinkedID else { return }
+        closed = store()
+    }
+
+    private func save() {
+        guard !closed, store() else { return }
+        close()
+    }
+
+    private func store() -> Bool {
         let typed = name.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        guard !typed.isEmpty, model.library.person(personID) != nil else { close(); return }
+        guard !typed.isEmpty else { return false }
         // The link to a deleted contact stays, because undo can bring them back.
         let id = linkedID ?? (typed == oldName ? oldLinkedID : nil)
-        model.setMetThrough(PersonLink(personID: id, name: typed), for: personID)
-        close()
+        model.setMetThrough(PersonLink(personID: id, name: typed), for: page.id)
+        return true
     }
 }

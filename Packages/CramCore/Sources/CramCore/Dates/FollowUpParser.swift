@@ -36,33 +36,32 @@ public enum FollowUpParser {
         return result
     }
 
-    /// The last cue with a date, and its first date phrase after it in the same sentence.
-    /// An opening date before the cue is used only when no date follows it.
+    /// The last cue that has a date. A later one without a date, as in "will call again", leaves
+    /// that date standing, but a refusal takes it back.
     private static func cuedCandidate(in text: String) -> (cue: Range<String.Index>, candidate: Candidate?)? {
-        guard let lastCue = cues(in: text).last else { return nil }
-        let allCues = cues(in: text)
-        let allCandidates = candidates(in: text)
-        for cue in allCues.reversed() {
-            if let pair = datedCue(cue, in: text, candidates: allCandidates) { return pair }
+        let cues = cues(in: text)
+        let candidates = candidates(in: text)
+        for cue in cues.reversed() {
+            if let candidate = candidate(for: cue, among: candidates, in: text) { return (cue, candidate) }
+            if isRefused(cue, in: text) { return (cue, nil) }
         }
-        return (lastCue, nil)
+        return cues.last.map { ($0, nil) }
     }
 
-    private static func datedCue(
-        _ cue: Range<String.Index>, in text: String, candidates allCandidates: [Candidate]
-    ) -> (cue: Range<String.Index>, candidate: Candidate?)? {
+    /// The first date phrase after the cue in the same sentence, else an opening date before it.
+    private static func candidate(
+        for cue: Range<String.Index>, among candidates: [Candidate], in text: String
+    ) -> Candidate? {
         let sentenceEnd = text.sentenceEnd(after: cue.upperBound)
-        if let candidate = allCandidates.first(where: {
+        if let after = candidates.first(where: {
             $0.range.lowerBound >= cue.upperBound && $0.range.upperBound <= sentenceEnd
         }) {
-            return (cue, candidate)
+            return after
         }
         guard !isPastCue(cue, in: text) else { return nil }
-        guard let candidate = allCandidates.first(where: {
-            $0.range.upperBound <= cue.lowerBound
-                && isOpeningDate($0, before: cue, in: text)
-        }) else { return nil }
-        return (cue, candidate)
+        return candidates.first {
+            $0.range.upperBound <= cue.lowerBound && isOpeningDate($0, before: cue, in: text)
+        }
     }
 
     private static func isOpeningDate(_ candidate: Candidate, before cue: Range<String.Index>, in text: String) -> Bool {
@@ -82,12 +81,16 @@ public enum FollowUpParser {
         return ["went", "was", "were", "happened"].contains(first.lowercased())
     }
 
-    private static func isRefusal(cue: Range<String.Index>, candidate: Candidate, in text: String) -> Bool {
+    private static func isRefused(_ cue: Range<String.Index>, in text: String) -> Bool {
         let start = text.sentenceStart(before: cue.lowerBound)
         var words = text[start..<cue.lowerBound].lowercased()
             .split(whereSeparator: \.isWhitespace).map(String.init)
         while let last = words.last, cueWords.contains(last) { words.removeLast() }
-        if hasRefusalSuffix(words) { return true }
+        return hasRefusalSuffix(words)
+    }
+
+    private static func isRefusal(cue: Range<String.Index>, candidate: Candidate, in text: String) -> Bool {
+        if isRefused(cue, in: text) { return true }
         guard candidate.range.lowerBound >= cue.upperBound else { return false }
         let between = text[cue.upperBound..<candidate.range.lowerBound].lowercased()
             .split(whereSeparator: \.isWhitespace).map(String.init)

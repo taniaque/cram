@@ -334,6 +334,13 @@ final class AppModel {
         assistantQuestion = nil
     }
 
+    /// A note the owner has changed is theirs, whoever wrote it first.
+    private func keepFromTakingBack(_ entry: Interaction.ID) {
+        let before = assistants.log
+        assistants.log.ownerChanged(entry)
+        if assistants.log != before { saveAssistants() }
+    }
+
     /// Opening the review marks what is there as seen.
     func markAssistantsSeen() {
         guard assistants.log.unseen > 0 else { return }
@@ -520,6 +527,7 @@ final class AppModel {
         guard let prepared = interaction.preparedForSave(replacing: stored) else { return }
         let now = Date()
         guard change(.editEntry, { $0.save(prepared, for: person, now: now) }) else { return }
+        keepFromTakingBack(interaction.id)
         say(.editEntry, kind: prepared.kind)
     }
 

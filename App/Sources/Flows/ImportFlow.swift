@@ -24,6 +24,7 @@ struct ImportFlow: View {
     @State private var unnamedCards = 0
     @State private var filledDetails: [Int: String] = [:]
     @State private var hasReviewChanges = false
+    @State private var comparedAgain = false
     @FocusState private var searchFocused: Bool
 
     private var decisionsBinding: Binding<[Int: ImportPlan.Decision]> {
@@ -285,7 +286,7 @@ struct ImportFlow: View {
             }
             Divider()
             HStack {
-                Text(unresolved == 0 ? "Ready." : "\(unresolved) possible \(unresolved == 1 ? "match will" : "matches will") be left out.")
+                Text(comparedAgain ? Self.comparedAgainText : unresolved == 0 ? "Ready." : "\(unresolved) possible \(unresolved == 1 ? "match will" : "matches will") be left out.")
                     .font(.small)
                     .foregroundStyle(Palette.secondary)
                 Spacer()
@@ -484,13 +485,32 @@ struct ImportFlow: View {
         search = ""
         self.unnamedCards = unnamedCards
         hasReviewChanges = false
+        comparedAgain = false
         step = .review
         refreshSummary()
         refreshDetails()
     }
 
+    private static let comparedAgainText = "Your people have changed, so Cram compared them again. Look once more."
+
     private func addPeople() {
-        guard let plan, let summary, !model.isReadOnly else { return }
+        guard let plan, !model.isReadOnly else { return }
+        // A quick note or an assistant can add somebody while this is open. The owner sees the new
+        // matches before anything is saved.
+        let people = model.library.people
+        let again = plan.matchedAgain(to: people, keeping: decisions)
+        guard again.plan.items.map(\.outcome) == plan.items.map(\.outcome) else {
+            self.plan = again.plan
+            existing = people
+            decisions = again.decisions
+            comparedAgain = true
+            refreshSummary()
+            refreshDetails()
+            AccessibilityNotification.Announcement(Self.comparedAgainText).post()
+            return
+        }
+        refreshSummary()
+        guard let summary else { return }
         model.apply(plan, decisions: decisions, group: selectedGroup)
         result = summary.resultText
         model.search = ""

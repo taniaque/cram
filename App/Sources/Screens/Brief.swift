@@ -71,10 +71,10 @@ struct Brief: View {
                 }
             }
             row("Family") {
-                FamilyRow(person: person)
+                FamilyRow(person: person).id(person.id)
             }
             row("Met through") {
-                MetThroughRow(person: person)
+                MetThroughRow(person: person).id(person.id)
             }
             let introduced = model.library.metThrough(person.id)
             if !introduced.isEmpty {

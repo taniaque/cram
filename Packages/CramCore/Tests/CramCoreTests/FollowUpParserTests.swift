@@ -156,7 +156,7 @@ private func day(_ text: String) -> CalendarDay { CalendarDay(text)! }
     for text in [
         "I don't need to follow up in 2 weeks", "I don’t need to follow up in 2 weeks",
         "I do not want to call back in 2 weeks", "No need to ping in 2 weeks",
-        "I cannot have to follow up in 2 weeks", "I never plan to remind me in 2 weeks"
+        "We don't have to catch up in 2 weeks", "I never plan to call back in 2 weeks"
     ] {
         #expect(FollowUpParser.parse(text, today: today) == nil, "\(text)")
     }
@@ -290,6 +290,8 @@ private func day(_ text: String) -> CalendarDay { CalendarDay(text)! }
     #expect(match.map { text[$0.range] } == "in 2 weeks")
     #expect(FollowUpParser.parse("In 2 weeks, follow up with Amina. Will call again.", today: today)?.day == day("2027-01-13"))
     #expect(FollowUpParser.parse("Follow up in 2 weeks. Ping tomorrow. Will call again.", today: today)?.day == day("2026-12-31"))
+    #expect(FollowUpParser.parse("Follow up in 2 weeks. It was good to see her again.", today: today)?.day == day("2027-01-13"))
+    #expect(FollowUpParser.parse("Follow up in 2 weeks. No, don't call back.", today: today) == nil)
     #expect(FollowUpParser.withoutFollowUp("Follow up soon. Will call again.") == "Follow up soon. Will call .")
 }
 

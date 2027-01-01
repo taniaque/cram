@@ -44,11 +44,10 @@ public enum Introductions {
         let entries = living.flatMap { person in
             person.history.filter { !$0.introduced.isEmpty }.map { (page: person, entry: $0) }
         }.map { copy in
-            (copy.page, copy.entry, namePosition(copy.page.firstName, in: copy.entry.text))
+            (page: copy.page, entry: copy.entry, place: namePosition(copy.page.firstName, in: copy.entry.text))
         }.sorted { a, b in
-            if a.1.introduced.count != b.1.introduced.count { return a.1.introduced.count > b.1.introduced.count }
-            if a.2 != b.2 { return a.2 < b.2 }
-            return (a.0.name, a.0.id.uuidString) < (b.0.name, b.0.id.uuidString)
+            if a.entry.introduced.count != b.entry.introduced.count { return a.entry.introduced.count > b.entry.introduced.count }
+            return (a.place, a.page.name, a.page.id.uuidString) < (b.place, b.page.name, b.page.id.uuidString)
         }
         for (page, entry, _) in entries {
             for other in entry.introduced {
@@ -68,6 +67,7 @@ public enum Introductions {
         }
     }
 
+    /// How many words stand before the name in the note, -1 when the note does not hold it.
     private static func namePosition(_ name: String, in note: String) -> Int {
         let words = note.split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map { Text.folded(String($0)) }
         let firstName = Text.folded(name)
