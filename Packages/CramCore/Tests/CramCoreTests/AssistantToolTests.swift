@@ -47,6 +47,8 @@ private func secrets(of person: Person) -> [String] {
 
 @Test func theToolsAreListedInOrderAndDescribedForTheAssistant() {
     #expect(AssistantDesk.tools.map(\.name) == ["find_people", "add_person", "write_note", "set_follow_up"])
+    #expect(AssistantDesk.allTools.map(\.name) == ["find_people", "add_person", "write_note", "set_follow_up", "suggest_picture"])
+    #expect(AssistantDesk.allTools.last == PictureSuggestions.tool)
     #expect(AssistantDesk.tools.map(\.onlyReads) == [true, false, false, false])
     #expect(AssistantDesk.tools[1].required == ["name"])
     #expect(AssistantDesk.tools[2].required == ["person", "text"])
@@ -355,12 +357,12 @@ private func secrets(of person: Person) -> [String] {
             isError: true))
         #expect(result.library == library && result.log == log, Comment(rawValue: tool))
     }
-    // Finding people still works, and the old signature still answers.
+    // Finding people still works, and a picture call is left to the app, which fetches it.
     #expect(ask("find_people", in: library, log: log).answer.text.contains("Amina Okello"))
-    var oldLibrary = library
-    let old = AssistantDesk.answer(call("find_people"), in: &oldLibrary, now: now)
-    #expect(old.text.contains("Amina Okello"))
-    #expect(oldLibrary == library)
+    let picture = ask("suggest_picture", ["person": .string(person.id.uuidString),
+        "address": "https://baobab.example.org/amina.jpg"], in: library, log: log)
+    #expect(picture.answer.isError)
+    #expect(picture.library == library && picture.log == log)
 }
 
 @Test func noAnswerEverHoldsSomethingPrivate() {
@@ -424,12 +426,16 @@ private func secrets(of person: Person) -> [String] {
     }
 }
 
-@Test func theOldSignatureStillAnswersFindPeople() {
+@Test func theDeskLeavesPicturesToTheApp() {
     let person = amina()
     var library = Library(people: [person])
-    let answer = AssistantDesk.answer(call("find_people", ["words": "okello"]), in: &library, now: now)
-    #expect(answer.text.contains("Amina Okello"))
-    #expect(library.person(person.id) == person)
+    var log = AssistantLog()
+    let answer = AssistantDesk.answer(
+        call("suggest_picture", ["person": .string(person.id.uuidString),
+                                 "address": "https://baobab.example.org/amina.jpg"]),
+        in: &library, log: &log, today: today, now: now)
+    #expect(answer.isError)
+    #expect(library.people == [person] && log.changes.isEmpty)
 }
 
 @Test func whatIsLeftOutMayBeNullAndAGroupIsFoundInAnyCapitals() throws {

@@ -187,8 +187,10 @@ private let call = AssistantCall(assistant: "Claude", tool: "find_people", argum
 
 private func ask(_ arguments: JSONValue, _ library: Library) -> AssistantAnswer {
     var library = library
+    var log = AssistantLog()
     return AssistantDesk.answer(
-        AssistantCall(assistant: "Claude", tool: "find_people", arguments: arguments), in: &library, now: fixed)
+        AssistantCall(assistant: "Claude", tool: "find_people", arguments: arguments),
+        in: &library, log: &log, today: CalendarDay(fixed), now: fixed)
 }
 
 @Test func findingPeopleGivesNamesAndNothingPrivate() {

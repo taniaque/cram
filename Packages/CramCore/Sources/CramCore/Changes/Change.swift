@@ -23,6 +23,10 @@ public enum Change: Sendable {
     case importPeople
     case restoreBackup
     case spreadLatePeople
+    /// One call an assistant made, named by the assistant, so undo says who did it.
+    case byAssistant(String)
+    case addPictures
+    case takeBack
 
     /// The name in the Undo menu, as in "Undo Got in touch".
     public var actionName: String {
@@ -47,6 +51,9 @@ public enum Change: Sendable {
         case .importPeople: return "Import people"
         case .restoreBackup: return "Restore backup"
         case .spreadLatePeople: return "Spread out late people"
+        case .byAssistant(let assistant): return "\(assistant)’s change"
+        case .addPictures: return "Add pictures"
+        case .takeBack: return "Take back"
         }
     }
 
@@ -54,11 +61,12 @@ public enum Change: Sendable {
     /// groups does. `followUp` is the person's next follow-up after the change, `kind` the type
     /// of a history entry, `imported` and `updated` how many people an import added and changed,
     /// `spread` how many late people were given a new day, and `alsoOn` on whose pages a new
-    /// entry stands besides the one where it was written.
+    /// entry stands besides the one where it was written, and `pictures` how many pictures were put
+    /// on their people.
     public func notice(
         today: CalendarDay, followUp: CalendarDay? = nil,
         kind: InteractionKind? = nil, imported: Int = 0, updated: Int = 0,
-        spread: Int = 0, alsoOn: [String] = [], locale: Locale = DueText.english
+        spread: Int = 0, alsoOn: [String] = [], pictures: Int = 0, locale: Locale = DueText.english
     ) -> String? {
         switch self {
         case .gotInTouch, .addEntry:
@@ -100,6 +108,13 @@ public enum Change: Sendable {
             return "Backup restored."
         case .spreadLatePeople:
             return spread == 1 ? "1 person has a new day" : "\(spread) people have a new day"
+        case .byAssistant:
+            // The app says what the assistant did, with the person's name, where it happened.
+            return nil
+        case .addPictures:
+            return pictures == 1 ? "Added 1 picture." : "Added \(pictures) pictures."
+        case .takeBack:
+            return "Taken back."
         }
     }
 

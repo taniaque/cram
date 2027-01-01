@@ -23,6 +23,8 @@ private let british = Locale(identifier: "en_GB")
         (.moveGroups, "Move groups"),
         (.importPeople, "Import people"),
         (.restoreBackup, "Restore backup"),
+        (.addPictures, "Add pictures"),
+        (.takeBack, "Take back"),
     ]
     for (change, name) in names {
         #expect(change.actionName == name)
@@ -93,6 +95,23 @@ private let british = Locale(identifier: "en_GB")
 @Test func markingNoReplyAndRepliedSayTheirPiece() {
     #expect(Change.markNoReply.notice(today: today) == "Marked as no reply.")
     #expect(Change.markReplied.notice(today: today) == "Marked as replied.")
+}
+
+@Test func anAssistantChangeNamesTheAssistantAndSaysNothingOfItsOwn() {
+    #expect(Change.byAssistant("Claude").actionName == "Claude’s change")
+    #expect(Change.byAssistant("Claude Code").actionName == "Claude Code’s change")
+    #expect(Change.byAssistant("Claude").notice(today: today) == nil)
+}
+
+@Test func addingPicturesCountsOneAndMany() {
+    #expect(Change.addPictures.actionName == "Add pictures")
+    #expect(Change.addPictures.notice(today: today, pictures: 1) == "Added 1 picture.")
+    #expect(Change.addPictures.notice(today: today, pictures: 12) == "Added 12 pictures.")
+}
+
+@Test func takingBackSaysItsPiece() {
+    #expect(Change.takeBack.actionName == "Take back")
+    #expect(Change.takeBack.notice(today: today) == "Taken back.")
 }
 
 @Test func anImportCountsOnePersonAndMany() {

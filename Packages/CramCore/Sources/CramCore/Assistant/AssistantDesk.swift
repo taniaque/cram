@@ -69,10 +69,8 @@ public enum AssistantDesk {
         ),
     ]
 
-    /// Kept for the app until the lead moves it to the signature with a log; it records nothing.
-    public static func answer(_ call: AssistantCall, in library: inout Library, now: Date) -> AssistantAnswer {
-        var log = AssistantLog(); return answer(call, in: &library, log: &log, today: CalendarDay(now), now: now)
-    }
+    /// The picture tool comes last: it fetches through the helper, so the app answers it itself.
+    public static var allTools: [AssistantTool] { tools + [PictureSuggestions.tool] }
 
     /// Does what was asked in `library` and writes what was added into `log`. An error changes
     /// neither, and a full log refuses every tool that adds; find_people still works.
@@ -84,6 +82,9 @@ public enum AssistantDesk {
         case "find_people": return findPeople(call.arguments, in: library)
         case "add_person", "write_note", "set_follow_up":
             guard !log.isFull else { return AssistantAnswer(Self.fullLog, isError: true) }
+        case "suggest_picture":
+            // The app fetches the picture itself and adds it; the desk never stores one.
+            return AssistantAnswer("Cram fetches pictures itself. Ask again through Cram.", isError: true)
         default:
             return AssistantAnswer("Cram has no tool with this name.", isError: true)
         }
