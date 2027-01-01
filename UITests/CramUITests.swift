@@ -862,3 +862,124 @@ final class CramUITests: XCTestCase {
         add(attachment)
     }
 }
+
+/// The owner looking at what an assistant did. The app starts with a record of one waiting picture
+/// and two changes in the sample, by `--sample-assistants`.
+@MainActor
+final class CramAssistantUITests: XCTestCase {
+    private let app = XCUIApplication()
+
+    override func setUp() async throws {
+        continueAfterFailure = false
+        app.launchArguments = ["--sample", "--sample-assistants"]
+        app.launch()
+        see("list-title", "The main window did not open")
+    }
+
+    override func tearDown() async throws {
+        if testRun?.hasSucceeded == false {
+            keep(XCTAttachment(screenshot: XCUIScreen.main.screenshot()), "screen")
+            keep(XCTAttachment(string: app.debugDescription), "elements")
+        }
+        app.terminate()
+    }
+
+    /// Takes back the person the assistant added, and Command-Z brings them back.
+    func testTakingBackAnAddedPersonAndUndo() {
+        app.typeKey("3", modifierFlags: .command)
+        title("Everyone")
+        see(row("Nadia Test"))
+        openReview()
+        see("From assistants")
+        // Taking back somebody added asks first, because the sample record was changed since.
+        element("Take back, Nadia Test").click()
+        let delete = element("Delete Nadia Test?")
+        if delete.waitForExistence(timeout: 2) {
+            app.sheets.buttons["Delete"].firstMatch.click()
+        }
+        gone(row("Nadia Test"))
+        closeReview()
+        gone(row("Nadia Test"))
+        app.typeKey("z", modifierFlags: .command)
+        see(row("Nadia Test"))
+    }
+
+    /// "Not them" takes one picture away.
+    func testNotThemTakesOnePictureAway() {
+        openReview()
+        see("Pictures")
+        see("Use this picture")
+        element("Not them, Jonas Lindqvist").click()
+        gone(element("Pictures"))
+        gone(element("Use this picture"))
+        // The changes are still there.
+        see("Added")
+    }
+
+    /// "Use this picture" empties the part "Pictures".
+    func testUsingThePictureEmptiesThePicturesPart() {
+        openReview()
+        see("Pictures")
+        element("Use this picture").click()
+        gone(element("Pictures"))
+        gone(element("Use this picture"))
+        see("Added")
+        see("Added 1 picture.")
+    }
+
+    // MARK: Finding and waiting
+
+    private func openReview() {
+        let line = app.buttons.matching(NSPredicate(format: "label CONTAINS 'picture' OR label CONTAINS 'new from'")).firstMatch
+        if line.waitForExistence(timeout: 3) {
+            line.click()
+        } else {
+            app.menuBarItems["People"].firstMatch.click()
+            app.menuItems["From Assistants"].firstMatch.click()
+        }
+        see("From assistants")
+    }
+
+    private func closeReview() {
+        let close = app.buttons["Close"].firstMatch
+        if close.exists { close.click() } else { app.typeKey(.escape, modifierFlags: []) }
+        gone(element("From assistants"))
+    }
+
+    private func row(_ name: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(
+            format: "(label == %@ OR label BEGINSWITH %@) AND identifier != 'week-circle'", name, name + ", "
+        )).firstMatch
+    }
+
+    private func element(_ words: String) -> XCUIElement {
+        app.windows.descendants(matching: .any).matching(NSPredicate(
+            format: "label == %@ OR title == %@ OR value == %@ OR identifier == %@", words, words, words, words
+        )).firstMatch
+    }
+
+    private func see(_ words: String, _ message: String = "", line: UInt = #line) {
+        see(element(words), message.isEmpty ? "“\(words)” is not on the screen" : message, line: line)
+    }
+
+    private func see(_ found: XCUIElement, _ message: String = "", line: UInt = #line) {
+        XCTAssertTrue(found.waitForExistence(timeout: 5), message, line: line)
+    }
+
+    private func gone(_ found: XCUIElement, line: UInt = #line) {
+        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: found)
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 5), .completed, line: line)
+    }
+
+    private func title(_ words: String, line: UInt = #line) {
+        let titles = app.windows.descendants(matching: .any).matching(identifier: "list-title")
+        let found = titles.matching(NSPredicate(format: "label == %@ OR value == %@", words, words)).firstMatch
+        XCTAssertTrue(found.waitForExistence(timeout: 5), "The title is not \(words)", line: line)
+    }
+
+    private func keep(_ attachment: XCTAttachment, _ name: String) {
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}

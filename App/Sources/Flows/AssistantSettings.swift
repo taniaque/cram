@@ -24,7 +24,11 @@ struct AssistantSettings: View {
                 setup
                 otherAssistant
                 assistants
-                Button("Show what assistants added") { window.sheet = .assistantReview }
+                Button("Show what assistants added") {
+                    // The sheet belongs to the main window, which the shared state opens there.
+                    model.showWindow?()
+                    window.sheet = .assistantReview
+                }
                     .buttonStyle(PillButtonStyle())
             }
         }
@@ -91,9 +95,16 @@ struct AssistantSettings: View {
 
     // MARK: The assistants that have asked
 
+    /// Everyone allowed, also from an earlier opening, and everyone that has asked since.
+    private var names: [String] {
+        var names = model.allowedAssistants
+        for name in model.askedAssistants where !names.contains(name) { names.append(name) }
+        return names
+    }
+
     private var assistants: some View {
         VStack(alignment: .leading, spacing: 10) {
-            ForEach(model.askedAssistants, id: \.self) { name in
+            ForEach(names, id: \.self) { name in
                 HStack(spacing: 12) {
                     Text(name).font(.bodyText).foregroundStyle(Palette.ink)
                     Spacer(minLength: 8)

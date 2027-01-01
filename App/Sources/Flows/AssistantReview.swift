@@ -6,7 +6,6 @@ import SwiftUI
 /// take it back. Opening it marks the log as seen.
 struct AssistantReview: View {
     @Environment(AppModel.self) private var model
-    @Environment(WindowState.self) private var window
     @Environment(\.dismiss) private var dismiss
 
     @State private var deleteQuestion: AssistantChange?
@@ -103,7 +102,7 @@ struct AssistantReview: View {
         return AnyView(
             VStack(alignment: .center, spacing: 6) {
                 suggestedCircle(suggestion, person: person)
-                Text(person.name).font(.bodyStrong).lineLimit(1)
+                Text(person.name).font(.small).foregroundStyle(Palette.secondary).lineLimit(1)
                     .frame(maxWidth: .infinity)
                 if !person.role.isEmpty {
                     Text(person.role)

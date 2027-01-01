@@ -67,10 +67,9 @@ public enum AssistantDesk {
             ],
             required: ["person", "day"]
         ),
+        // Last: the app answers this one itself, because it fetches the picture through the helper.
+        PictureSuggestions.tool,
     ]
-
-    /// The picture tool comes last: it fetches through the helper, so the app answers it itself.
-    public static var allTools: [AssistantTool] { tools + [PictureSuggestions.tool] }
 
     /// Does what was asked in `library` and writes what was added into `log`. An error changes
     /// neither, and a full log refuses every tool that adds; find_people still works.

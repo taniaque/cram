@@ -28,26 +28,19 @@ struct AssistantRecord: Codable, Equatable {
         return (try? JSONDecoder().decode(AssistantRecord.self, from: data)) ?? AssistantRecord()
     }
 
-    /// Written whole, beside its place and then moved there, so nobody reads half a file. Only the
-    /// owner may read it.
+    /// Written whole and atomically, so nobody reads half a file. Only the owner may read it.
     func save(to url: URL?) {
         guard let url, let data = try? JSONEncoder().encode(self) else { return }
         let folder = url.deletingLastPathComponent()
         guard (try? FileManager.default.createDirectory(
             at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])) != nil
         else { return }
-        let draft = folder.appendingPathComponent("\(UUID().uuidString).draft")
-        guard FileManager.default.createFile(
-            atPath: draft.path, contents: data, attributes: [.posixPermissions: 0o600])
-        else { return }
         do {
-            // A move over an existing file fails, so the old one goes first; the draft stays whole.
-            if FileManager.default.fileExists(atPath: url.path) {
-                try FileManager.default.removeItem(at: url)
-            }
-            try FileManager.default.moveItem(at: draft, to: url)
+            // .atomic writes a draft beside the file and renames it over the old one in one step.
+            try data.write(to: url, options: .atomic)
+            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
         } catch {
-            try? FileManager.default.removeItem(at: draft)
+            // A record that cannot be written must not stop the owner working.
         }
     }
 }

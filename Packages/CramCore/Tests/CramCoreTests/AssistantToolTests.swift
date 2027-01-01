@@ -46,16 +46,15 @@ private func secrets(of person: Person) -> [String] {
 }
 
 @Test func theToolsAreListedInOrderAndDescribedForTheAssistant() {
-    #expect(AssistantDesk.tools.map(\.name) == ["find_people", "add_person", "write_note", "set_follow_up"])
-    #expect(AssistantDesk.allTools.map(\.name) == ["find_people", "add_person", "write_note", "set_follow_up", "suggest_picture"])
-    #expect(AssistantDesk.allTools.last == PictureSuggestions.tool)
-    #expect(AssistantDesk.tools.map(\.onlyReads) == [true, false, false, false])
+    #expect(AssistantDesk.tools.map(\.name) == ["find_people", "add_person", "write_note", "set_follow_up", "suggest_picture"])
+    #expect(AssistantDesk.tools.last == PictureSuggestions.tool)
+    #expect(AssistantDesk.tools.map(\.onlyReads) == [true, false, false, false, false])
     #expect(AssistantDesk.tools[1].required == ["name"])
     #expect(AssistantDesk.tools[2].required == ["person", "text"])
     #expect(AssistantDesk.tools[3].required == ["person", "day"])
     for tool in AssistantDesk.tools {
         let described = tool.description + tool.arguments.values.compactMap { $0["description"]?.string }.joined()
-        #expect(described.contains("YYYY-MM-DD") || tool.name == "find_people" || tool.name == "add_person")
+        #expect(described.contains("YYYY-MM-DD") || ["find_people", "add_person", "suggest_picture"].contains(tool.name))
         for (name, schema) in tool.arguments {
             #expect(schema["description"]?.string?.isEmpty == false, "\(tool.name) \(name)")
         }

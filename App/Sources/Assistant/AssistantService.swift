@@ -66,7 +66,7 @@ final class AssistantService {
             // A copy an assistant started answers by itself once the owner turns assistants off.
             let reply = self.running ? answer : Self.off
             try? mailbox.reply(reply, to: letter.id)
-            self.queue.removeFirst()
+            if !self.queue.isEmpty, self.queue.first?.id == letter.id { self.queue.removeFirst() }
             self.working = false
             self.answerNext(from: mailbox)
         }
