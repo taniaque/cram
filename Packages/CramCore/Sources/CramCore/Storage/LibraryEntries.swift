@@ -21,14 +21,14 @@ extension Library {
     /// day, and the type is detected from the words unless the owner chose one.
     /// An ignored date leaves the note and the ordinary follow-up rules unchanged.
     public mutating func log(
-        note text: String, for id: Person.ID, today: CalendarDay,
+        note text: String, for id: Person.ID, today: CalendarDay, day: CalendarDay? = nil,
         kind: InteractionKind? = nil, ignoreFollowUp: Bool = false, introduced: [Person.ID] = [],
         metThrough: [IntroducedBy] = [], now: Date
     ) {
         let known = Set(person(id)?.history.map(\.id) ?? [])
         log(
-            text, for: id, today: today,
-            followUp: ignoreFollowUp ? nil : FollowUpParser.parse(text, today: today)?.day,
+            text, for: id, today: today, day: day,
+            followUp: ignoreFollowUp ? nil : FollowUpParser.parse(text, today: day ?? today)?.day,
             kind: kind ?? KindDetector.detect(text), now: now, kindIsChosen: kind != nil,
             introduced: introduced, metThrough: metThrough
         )
