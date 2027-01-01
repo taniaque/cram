@@ -71,11 +71,8 @@ struct CramApp: App {
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    let model = AppDelegate.store ? AppModel.sample() : AppModel.live()
-    let window = WindowState(keepsDrafts: !AppDelegate.store && !CommandLine.arguments.contains("--sample"))
-    private static var store: Bool {
-        CommandLine.arguments.contains("--snapshots") && CommandLine.arguments.contains("--store")
-    }
+    let model = AppModel.live()
+    let window = WindowState(keepsDrafts: !CommandLine.arguments.contains("--sample"))
     private lazy var quickNote = QuickLogPanel(model: model, window: window)
     private lazy var assistants = AssistantService(model: model)
 

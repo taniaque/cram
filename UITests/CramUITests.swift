@@ -1,16 +1,5 @@
 import XCTest
 
-#if !os(macOS)
-// The Linux type checker has a smaller XCTest interface; the clicking tests run on macOS.
-private extension XCUIApplication {
-    convenience init(bundleIdentifier _: String) { self.init() }
-    var dialogs: XCUIElementQuery { windows }
-}
-private extension XCUIElement.KeyModifierFlags {
-    static var control: Self { Self(rawValue: 1 << 18) }
-}
-#endif
-
 /// Uses the real app with made-up people, by keyboard and mouse, as its owner does.
 @MainActor
 final class CramUITests: XCTestCase {

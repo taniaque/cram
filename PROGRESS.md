@@ -50,7 +50,7 @@ Milestone 3, the first version on the owner's Mac: accessibility pass, keyboard 
 
 Milestone 4, two features the owner chose after a look at other products. Both are built and wait until the first version runs on the owner's Mac. Nothing else is added without asking.
 
-- [x] A rhythm per person: "Every 3 months", and the next follow-up comes by itself. It raised the stored version to 5. For a person who is not suggested a rhythm sets no day
+- [x] A rhythm per person: "Every 3 months", and the next follow-up comes by itself. It raised the stored version to 5. Choosing one for a person who is not suggested takes that back; "Don’t suggest" clears both the day and the rhythm
 - [x] A quick note from any app with Control-Command-L, in a small window that leaves the other app in front. Joined with the rhythm on 1 January 2027, when the owner said yes to both
 
 Milestone 5, assistants, asked for by the owner on 31 December 2026: Claude and others add people, notes, follow-ups and pictures through MCP. The plan is in `docs/ASSISTANTS.md`. Off by default, add only at first.

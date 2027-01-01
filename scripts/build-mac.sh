@@ -48,15 +48,15 @@ wait "$reader" || true
 cat out/snapshots.log
 ls -l out/screenshots
 
-# A Retina picture needs no Retina screen: the app draws these itself, twice over.
+# The App Store pages need finer pictures than this screen can show, so the app draws them itself.
 if [ "$(sw_vers -productVersion | cut -d. -f1)" = 26 ] && [ "$(uname -m)" = arm64 ]; then
   stage "drawing store pictures"
   if mkdir -p out/screenshots/store \
-    && limit 150 "$app/Contents/MacOS/Cram" -AppleShowScrollBars WhenScrolling --snapshots --store > build/store.txt 2>&1 \
+    && limit 150 "$app/Contents/MacOS/Cram" -AppleShowScrollBars WhenScrolling --snapshots --store > build/store.txt 2>build/store.err \
     && python3 scripts/unpack-pictures.py build/store.txt out/screenshots/store; then
     :
   else
-    echo "warning: the store pictures could not be drawn; see build/store.txt" >&2
+    echo "warning: the store pictures could not be drawn; here is what it said" >&2; tail -5 build/store.err >&2
   fi
 fi
 

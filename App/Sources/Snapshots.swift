@@ -46,6 +46,10 @@ enum Snapshots {
             } }),
             ("group-editor", NSSize(width: 360, height: 250), { SnapshotContent.sheet { _ in GroupEditor(group: nil) } }),
             ("quick-log", NSSize(width: 520, height: 460), { SnapshotContent.sheet { _ in QuickLog() } }),
+            ("quick-note", NSSize(width: 520, height: 460), {
+                SnapshotContent.sheet(quickPerson: "Mei Tanaka", quickNote: "Call about the spring order. Follow up in 3 weeks") { _ in QuickLog() }
+            }),
+            ("rhythm", large, { SnapshotContent.mode(.notice, selecting: "Jonas Lindqvist") }),
             ("settings", NSSize(width: 460, height: 600), { SnapshotContent.sheet { _ in SettingsView() } }),
             ("from-assistants", NSSize(width: 640, height: 560), { SnapshotContent.assistantReview(empty: false) }),
             ("from-assistants-empty", NSSize(width: 640, height: 560), { SnapshotContent.assistantReview(empty: true) }),
@@ -185,7 +189,7 @@ enum SnapshotContent {
     }
 
     @MainActor
-    static func mode(_ mode: SnapshotMode, selecting name: String? = nil) -> AnyView {
+    static func mode(_ mode: SnapshotMode, selecting name: String? = nil, searching words: String = "growth") -> AnyView {
         let state = WindowState(keepsDrafts: false)
         let model = AppModel(library: sample, saver: nil, today: { SampleData.day })
         let amina = model.library.people.first(where: { $0.name == "Amina Okello" })?.id
@@ -212,6 +216,7 @@ enum SnapshotContent {
         case .longList:
             break
         }
+        if let name { model.selection = model.library.people.first { $0.name == name }?.id }
         if mode == .everyoneDue {
             model.filter = .due
         } else if mode == .noReply, let sofie = model.library.people.first(where: { $0.name == "Sofie Maas" }),
@@ -225,7 +230,7 @@ enum SnapshotContent {
         } else if mode == .search {
             model.search = "ba"
         } else if mode == .searchNotes {
-            model.search = "growth"
+            model.search = words
         }
         if mode == .todayOpen, let amina {
             model.openInToday = amina
@@ -294,7 +299,6 @@ enum SnapshotContent {
         if mode == .composing, let id = model.selection {
             state.noteDrafts[id] = "Coffee, wants the term sheet. Follow up in 2 weeks"
         }
-        if let name { model.selection = model.library.people.first { $0.name == name }?.id }
         return AnyView(MainWindowView().environment(model).environment(state))
     }
 }
