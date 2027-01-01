@@ -102,8 +102,14 @@ public enum FollowUpParser {
 
     private static func hasRefusalSuffix(_ words: [String]) -> Bool {
         guard let last = words.last else { return false }
-        return ["not", "never", "cannot", "no"].contains(last) || last.hasSuffix("n't") || last.hasSuffix("n’t")
-            || words.suffix(3) == ["no", "need", "to"]
+        if isRefusal(last) { return true }
+        guard words.count >= 3, ["need", "have", "want", "plan"].contains(words[words.count - 2]),
+              last == "to" else { return false }
+        return isRefusal(words[words.count - 3])
+    }
+
+    private static func isRefusal(_ word: String) -> Bool {
+        ["not", "never", "cannot", "no"].contains(word) || word.hasSuffix("n't") || word.hasSuffix("n’t")
     }
 
     /// Uncued text only sets a date when it ends in a relative phrase, such as "in 2 weeks".

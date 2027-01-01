@@ -152,6 +152,18 @@ private func day(_ text: String) -> CalendarDay { CalendarDay(text)! }
     #expect(FollowUpParser.parse("Do not follow up in 2 weeks. Ping Amina tomorrow", today: monday)?.day == day("2027-03-02"))
 }
 
+@Test func aRefusalBeforeNeedHaveWantOrPlanToSetsNoDate() {
+    for text in [
+        "I don't need to follow up in 2 weeks", "I don’t need to follow up in 2 weeks",
+        "I do not want to call back in 2 weeks", "No need to ping in 2 weeks",
+        "I cannot have to follow up in 2 weeks", "I never plan to remind me in 2 weeks"
+    ] {
+        #expect(FollowUpParser.parse(text, today: today) == nil, "\(text)")
+    }
+    #expect(FollowUpParser.parse("I need to follow up in 2 weeks", today: today)?.day == day("2027-01-13"))
+    #expect(FollowUpParser.parse("I want to call her in 2 weeks", today: today)?.day == day("2027-01-13"))
+}
+
 @Test func anOpeningDateBeforeTheCueCountsWhenNoDateFollows() {
     let cases: [(String, String)] = [
         ("In 2 weeks, follow up with Amina", "2027-03-15"),
