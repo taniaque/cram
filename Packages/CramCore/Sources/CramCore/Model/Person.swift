@@ -23,6 +23,9 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
     /// "Don’t suggest": Cram starts nothing by itself for this person. A follow-up the owner sets
     /// still counts.
     public var isQuiet: Bool
+    /// "Hide from assistants": an assistant never learns this person is in Cram. The owner sees
+    /// everything as before. An unreadable one reads as false, and a deleted record is cleared of it.
+    public var isPrivate: Bool
     public var caresAbout: String
     public var promised: String
     /// The family members on this person's record.
@@ -42,7 +45,7 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
         emails: [String] = [], phones: [String] = [], linkedIn: String = "",
         birthday: Birthday? = nil, photo: Data? = nil,
         groupID: PersonGroup.ID? = nil, tags: [String] = [], followUp: CalendarDay? = nil,
-        isQuiet: Bool = false,
+        isQuiet: Bool = false, isPrivate: Bool = false,
         caresAbout: String = "", promised: String = "", family: [FamilyMember] = [],
         metThrough: PersonLink? = nil,
         history: [Interaction] = [],
@@ -61,6 +64,7 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
         self.tags = tags
         self.followUp = followUp
         self.isQuiet = isQuiet
+        self.isPrivate = isPrivate
         self.caresAbout = caresAbout
         self.promised = promised
         self.family = family
@@ -87,6 +91,7 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
         tags = try container.decodeIfPresent([String].self, forKey: .tags) ?? []
         followUp = try container.decodeIfPresent(CalendarDay.self, forKey: .followUp)
         isQuiet = (try? container.decodeIfPresent(Bool.self, forKey: .isQuiet)) ?? false
+        isPrivate = (try? container.decodeIfPresent(Bool.self, forKey: .isPrivate)) ?? false
         caresAbout = try container.decodeIfPresent(String.self, forKey: .caresAbout) ?? ""
         promised = try container.decodeIfPresent(String.self, forKey: .promised) ?? ""
         // A missing list reads as []; one damaged member is skipped, never fatal.
@@ -106,6 +111,7 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case id, name, role, organisation, emails, phones, linkedIn, birthday, photo, groupID, tags, followUp
         case isQuiet = "quiet"
+        case isPrivate = "private"
         case caresAbout, promised, family, metThrough, history, created, modified, deleted
     }
 

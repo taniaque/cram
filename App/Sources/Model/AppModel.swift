@@ -280,6 +280,16 @@ final class AppModel {
         say(quiet ? .stopSuggesting : .suggestAgain)
     }
 
+    func setPrivate(_ isPrivate: Bool, for id: Person.ID) {
+        guard !isReadOnly else { refuseChange(); return }
+        let now = Date()
+        guard change(isPrivate ? .hideFromAssistants : .showToAssistants, {
+            $0.setPrivate(isPrivate, for: id, now: now)
+        }) else { return }
+        say(isPrivate ? .hideFromAssistants : .showToAssistants)
+    }
+
+
     func setKind(_ kind: InteractionKind, interaction: Interaction.ID, person: Person.ID) {
         guard !isReadOnly else { refuseChange(); return }
         let now = Date()

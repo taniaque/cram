@@ -107,6 +107,7 @@ struct Highlight: ViewModifier {
 struct PersonContextMenu: ViewModifier {
     @Environment(AppModel.self) private var model
     @Environment(WindowState.self) private var window
+    @AppStorage(AssistantService.onKey) private var assistantsOn = false
     let person: Person
 
     func body(content: Content) -> some View {
@@ -124,6 +125,11 @@ struct PersonContextMenu: ViewModifier {
             Button("In 3 months") { model.setFollowUp(model.today.adding(months: 3), for: person.id) }
             Button(person.isQuiet ? "Suggest again" : "Don’t suggest") {
                 model.setQuiet(!person.isQuiet, for: person.id)
+            }
+            if assistantsOn {
+                Button(person.isPrivate ? "Show to assistants" : "Hide from assistants") {
+                    model.setPrivate(!person.isPrivate, for: person.id)
+                }
             }
             Divider()
             Picker("Group", selection: Binding(
