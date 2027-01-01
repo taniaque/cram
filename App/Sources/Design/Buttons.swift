@@ -1,12 +1,5 @@
 import SwiftUI
 
-/// Green button for the main action of a screen.
-struct DoneButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        SolidFace(configuration: configuration, fill: Palette.done, height: 44, radius: Metrics.buttonRadius, font: .bodyStrong)
-    }
-}
-
 /// Blue button that saves or adds what was entered.
 struct ActionButtonStyle: ButtonStyle {
     var height: CGFloat = 38
@@ -20,6 +13,14 @@ struct ActionButtonStyle: ButtonStyle {
 struct PillButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         PillFace(configuration: configuration)
+    }
+}
+
+/// The quiet "Got in touch": an outlined pill whose words and outline are green.
+struct QuietDoneButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        PillFace(configuration: configuration, outline: Palette.line, hover: Palette.done,
+                 words: Palette.doneText, font: .system(size: 13, weight: .semibold))
     }
 }
 
@@ -61,22 +62,26 @@ private struct SolidFace: View {
 
 private struct PillFace: View {
     let configuration: ButtonStyleConfiguration
+    var outline = Palette.line
+    var hover = Palette.action
+    var words = Palette.ink
+    var font = Font.system(size: 13.5)
     @State private var hovering = false
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var focused: Bool
 
     private var anim: Animation? { reduceMotion ? nil : .easeInOut(duration: 0.15) }
-    private var ink: Color { hovering ? Palette.action : Palette.ink }
+    private var ink: Color { hovering ? hover : words }
 
     var body: some View {
         configuration.label
-            .font(.system(size: 13.5))
+            .font(font)
             .foregroundStyle(ink)
             .frame(height: 34)
             .padding(.horizontal, 14)
             .background {
-                Capsule().strokeBorder(hovering ? Palette.action : Palette.line, lineWidth: 1)
+                Capsule().strokeBorder(hovering ? hover : outline, lineWidth: 1)
                 if configuration.isPressed {
                     Capsule().fill(Color.black.opacity(0.06))
                 }

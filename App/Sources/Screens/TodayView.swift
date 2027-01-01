@@ -191,6 +191,7 @@ struct TodayView: View {
                 ForEach(shownWaiting) { waiting in
                     WaitingLine(waiting: waiting, last: waiting.id == shownWaiting.last?.id,
                                 toggle: { model.openInToday == waiting.id ? close() : unfold(waiting.id) },
+                                unfold: { unfold(waiting.id) },
                                 openPage: { openPage(waiting.id, from: waitingLine(waiting.id)) },
                                 onLeaveNote: { window.focusRequest = .list })
                         .id(waitingLine(waiting.id))
@@ -377,6 +378,7 @@ private struct WaitingLine: View {
     let waiting: DayPlan.Waiting
     let last: Bool
     let toggle: () -> Void
+    let unfold: () -> Void
     let openPage: () -> Void
     let onLeaveNote: () -> Void
 
@@ -407,40 +409,47 @@ private struct WaitingLine: View {
 
     private var summary: some View {
         HStack(spacing: 16) {
-            HStack(alignment: .top, spacing: 16) {
-                PersonCircle(person: person, size: 56)
-                VStack(alignment: .leading, spacing: 4) {
-                    PersonName(person: person)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(label)
-                        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
-                        .accessibilityHint(open ? "Closes the note" : "Opens a note")
-                        .accessibilityAction(.default, toggle)
-                        .personRowActions(person)
-                    if let birthday = waiting.birthday {
-                        BirthdayWords(words: birthday)
-                    }
-                    if let last = waiting.last, !last.text.isEmpty {
-                        Text(last.text).font(.bodyText).foregroundStyle(Palette.ink)
-                            .multilineTextAlignment(.leading).lineLimit(2)
-                    }
-                    if !context.isEmpty {
-                        Text(context).font(.small).foregroundStyle(Palette.secondary)
-                            .multilineTextAlignment(.leading).lineLimit(2)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            GotInTouchButton(person: person)
+            // The click that folds the line stands on the words alone, so the button beside them
+            // never also counts as a click on the line.
+            words
+                .contentShape(Rectangle())
+                .onTapGesture(perform: toggle)
+            GotInTouchButton(person: person, unfold: unfold, open: open)
         }
         .padding(.vertical, 18)
         // Reaches outside the line, so the names stay under the heading.
         .modifier(Highlight(shown: selected && !open, outside: 10, inset: 4))
         .modifier(HoverSurface(enabled: !open && !selected, inset: 4))
-        .contentShape(Rectangle())
-        .onTapGesture(perform: toggle)
         .onDrag { CramDrag.start(person.id, as: CramDrag.person) }
         .personContextMenu(person)
+    }
+
+    private var words: some View {
+        HStack(alignment: .top, spacing: 16) {
+            PersonCircle(person: person, size: 56)
+            VStack(alignment: .leading, spacing: 4) {
+                PersonName(person: person)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(label)
+                    .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+                    .accessibilityHint(open ? "Closes the note" : "Opens a note")
+                    .accessibilityAction(.default, toggle)
+                    .personRowActions(person)
+                if let birthday = waiting.birthday {
+                    BirthdayWords(words: birthday)
+                }
+                if let last = waiting.last, !last.text.isEmpty {
+                    Text(last.text).font(.bodyText).foregroundStyle(Palette.ink)
+                        .multilineTextAlignment(.leading).lineLimit(2)
+                }
+                if !context.isEmpty {
+                    Text(context).font(.small).foregroundStyle(Palette.secondary)
+                        .multilineTextAlignment(.leading).lineLimit(2)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var context: String {
@@ -479,39 +488,24 @@ private struct HoverSurface: ViewModifier {
     }
 }
 
-/// "Got in touch" fills briefly, then the person moves to "In touch today".
+/// Opens the line's note box, where "Got in touch" waits when there is nothing to write. The button
+/// keeps its place while the line is open, so the words beside it do not move.
 private struct GotInTouchButton: View {
     @Environment(AppModel.self) private var model
     let person: Person
-    @State private var hovering = false
-    @State private var touched = false
+    let unfold: () -> Void
+    let open: Bool
 
     var body: some View {
-        Button(action: touch) {
-            Text(touched ? "In touch" : "Got in touch")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(touched ? .white : Palette.doneText)
-                .frame(width: 112, height: 34)
-                .background {
-                    Capsule().fill(touched ? Palette.done : Color.clear)
-                    Capsule().strokeBorder(hovering || touched ? Palette.done : Palette.line, lineWidth: 1)
-                }
-                .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .disabled(model.isReadOnly)
-        .onHover { hovering = $0 }
-        .accessibilityLabel("Got in touch with \(person.name)")
-        .help("Got in touch")
-    }
-
-    private func touch() {
-        guard !touched else { return }
-        touched = true
-        // Two frames, so that the filled pill is drawn before its line begins to leave.
-        Task { [model, id = person.id] in
-            try? await Task.sleep(for: .milliseconds(30))
-            model.gotInTouch(id)
-        }
+        Button("Got in touch", action: unfold)
+            .buttonStyle(QuietDoneButtonStyle())
+            .frame(width: 112)
+            .disabled(model.isReadOnly || open)
+            .allowsHitTesting(!open)
+            .opacity(open ? 0 : 1)
+            .accessibilityHidden(open)
+            .accessibilityLabel("Got in touch with \(person.name)")
+            .accessibilityHint("Opens a note")
+            .help("Opens a note")
     }
 }
