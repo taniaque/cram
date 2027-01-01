@@ -200,3 +200,35 @@ private let notes: [(String, String)] = [
     #expect(record.person.personID == amina.id)
     #expect(record.to?.personID == jonas.id)
 }
+
+@Test(arguments: ["Jean-Pierre Moreau", "D’Angelo Russo", "D'Angelo Russo", "Anne‑Marie Berg"])
+func aFirstNameOfSeveralPartsIsFoundInTheNote(name: String) throws {
+    let mei = Person(name: "Mei Tanaka", created: fixed)
+    let other = Person(name: name, created: fixed)
+    var library = Library(people: [mei, other])
+    library.log(note: "Introduced Mei to \(other.firstName)", for: mei.id, today: fixedDay("2027-02-01"),
+                introduced: [other.id], now: fixed)
+    let record = try #require(Introductions.all(library.people).first)
+    #expect(record.person.personID == mei.id)
+    #expect(record.to?.personID == other.id)
+}
+
+@Test(arguments: ["Introduced Mei's friend to Jonas", "Introduced “Mei” to 'Jonas'", "Introduced Mei’s – to Jonas."])
+func aNameIsFoundNextToOtherSigns(note: String) throws {
+    let mei = Person(name: "Mei Tanaka", created: fixed)
+    let jonas = Person(name: "Jonas Brandt", created: fixed)
+    var library = Library(people: [mei, jonas])
+    library.log(note: note, for: mei.id, today: fixedDay("2027-02-01"), introduced: [jonas.id], now: fixed)
+    let record = try #require(Introductions.all(library.people).first)
+    #expect(record.person.personID == mei.id)
+}
+
+@Test func halfOfAFirstNameIsNotThatName() throws {
+    let marie = Person(name: "Marie Berg", created: fixed)
+    let jean = Person(name: "Jean-Marie Moreau", created: fixed)
+    var library = Library(people: [marie, jean])
+    library.log(note: "Introduced Marie to Jean-Marie", for: marie.id, today: fixedDay("2027-02-01"),
+                introduced: [jean.id], now: fixed)
+    let record = try #require(Introductions.all(library.people).first)
+    #expect(record.person.personID == marie.id)
+}

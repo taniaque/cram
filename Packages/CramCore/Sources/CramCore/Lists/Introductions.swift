@@ -67,10 +67,18 @@ public enum Introductions {
         }
     }
 
-    /// How many words stand before the name in the note, -1 when the note does not hold it.
+    /// How many words stand before the name in the note, -1 when the note does not hold it. A hyphen
+    /// or an apostrophe keeps a word together, so "Marie" is not found in "Jean-Marie".
     private static func namePosition(_ name: String, in note: String) -> Int {
-        let words = note.split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map { Text.folded(String($0)) }
-        let firstName = Text.folded(name)
-        return words.firstIndex(of: firstName) ?? -1
+        let name = plain(name)
+        guard !name.isEmpty else { return -1 }
+        let words = plain(note).split { !$0.isLetter && !$0.isNumber && $0 != "-" && $0 != "'" }
+            .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "-'")) }
+        return words.firstIndex { $0 == name || $0 == name + "'s" } ?? -1
+    }
+
+    /// Folded, with one kind of hyphen and one kind of apostrophe.
+    private static func plain(_ text: String) -> String {
+        Text.folded(String(text.map { "‐‑".contains($0) ? "-" : "‘’ʼ".contains($0) ? "'" : $0 }))
     }
 }

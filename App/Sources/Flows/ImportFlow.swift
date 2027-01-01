@@ -105,12 +105,8 @@ struct ImportFlow: View {
         }
         .frame(width: 640, height: 560)
         .background(Palette.background)
-        // Escape reaches a shortcut wherever the keyboard is, and onExitCommand only a focused view.
-        .background {
-            Button("Cancel") {
-                if searchFocused, !search.isEmpty { search = "" } else { requestLeave() }
-            }
-            .keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true)
+        .onEscape {
+            if searchFocused, !search.isEmpty { search = "" } else { requestLeave() }
         }
         .onChange(of: decisions, initial: true) { old, _ in
             refreshSummary()

@@ -230,8 +230,10 @@ struct MetThroughRow: View {
     private func edit() {
         leave()
         guard !model.isReadOnly else { return }
-        name = person.metThrough.map { model.library.name(of: $0) } ?? ""
-        linkedID = person.metThrough?.personID
+        // leave() may just have saved, so the page is read again.
+        guard let page = model.library.person(person.id) else { return }
+        name = page.metThrough.map { model.library.name(of: $0) } ?? ""
+        linkedID = page.metThrough?.personID
         openedName = name
         openedLinkedID = linkedID
         editing = true
@@ -302,6 +304,6 @@ struct MetThroughEditor: View {
         .padding(20)
         .frame(width: 300)
         .popoverSurface()
-        .onExitCommand(perform: onCancel)
+        .onEscape(perform: onCancel)
     }
 }

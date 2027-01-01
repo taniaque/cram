@@ -131,11 +131,7 @@ struct SettingsView: View {
         }
         .frame(width: 460, height: 600)
         .background(Palette.background)
-        // Escape reaches a shortcut wherever the keyboard is, and onExitCommand only a focused view.
-        .background {
-            Button("Close") { NSApp.keyWindow?.performClose(nil) }
-                .keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true)
-        }
+        .onEscape { NSApp.keyWindow?.performClose(nil) }
         .confirmationDialog("Restore this backup?", isPresented: $showingRestore, titleVisibility: .visible) {
             Button("Restore backup") {
                 if let restoreBackup { model.restore(restoreBackup) }

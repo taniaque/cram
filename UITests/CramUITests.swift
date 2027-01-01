@@ -592,6 +592,47 @@ final class CramUITests: XCTestCase {
         gone(familyLine("Someone else, child"))
     }
 
+    func testClickingAwayKeepsTheNameWithoutHalfABirthday() {
+        app.typeKey("3", modifierFlags: .command)
+        title("Everyone")
+        row("Rafael Costa").click()
+        see("What happened with Rafael?")
+        scrollToFamily()
+        element("Add family").click()
+        let name = familyField("Name")
+        see(inPopover("Name"))
+        name.click()
+        app.typeText("Nia")
+        // A day without a month is half a birthday: the name is still kept, the birthday is not.
+        replaceText(familyField("Day"), with: "15")
+        clickAwayFromPopover()
+        gone(familyField("Name"))
+        see(familyLine("Nia, child"))
+    }
+
+    func testEscapeCancelsTheFamilyEditorWithoutAFocusedField() {
+        app.typeKey("3", modifierFlags: .command)
+        title("Everyone")
+        row("Rafael Costa").click()
+        see("What happened with Rafael?")
+        scrollToFamily()
+        element("Add family").click()
+        let name = familyField("Name")
+        see(inPopover("Name"))
+        name.click()
+        app.typeText("Nia")
+        // The menu leaves no field with the keyboard, so Escape must still cancel, not save.
+        let relation = app.menuButtons["Relation, Child"].firstMatch
+        see(relation)
+        relation.click()
+        app.menuItems["Partner"].firstMatch.click()
+        app.typeKey(.escape, modifierFlags: [])
+        gone(familyField("Name"))
+        gone(familyLine("Nia, partner"))
+        gone(familyLine("Nia, child"))
+        see("Add family")
+    }
+
     func testClickingAwayKeepsWhoIntroducedYou() {
         app.typeKey("3", modifierFlags: .command)
         title("Everyone")

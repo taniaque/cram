@@ -25,7 +25,7 @@ struct FamilyDraft: Equatable {
         note = member?.note ?? ""
     }
 
-    fileprivate static func stored(_ entry: FamilyEntry?, on page: Person) -> FamilyMember? {
+    private static func stored(_ entry: FamilyEntry?, on page: Person) -> FamilyMember? {
         guard let entry else { return nil }
         return (entry.through ?? page).family.first { $0.id == entry.id }
     }
@@ -119,7 +119,9 @@ struct FamilyRow: View {
     private func beginAdd() {
         leave()
         guard !model.isReadOnly else { return }
-        let new = FamilyDraft(entry: nil, page: person)
+        // leave() may just have saved, so the page is read again.
+        guard let page = model.library.person(person.id) else { return }
+        let new = FamilyDraft(entry: nil, page: page)
         draft = new
         opened = new
         impossibleDate = false
@@ -130,12 +132,16 @@ struct FamilyRow: View {
     private func edit(_ entry: FamilyEntry) {
         leave()
         guard !model.isReadOnly else { return }
-        let new = FamilyDraft(entry: entry, page: person)
+        // leave() may just have saved, so the page and the line are read again.
+        guard let page = model.library.person(person.id),
+              let current = model.family.entries(for: page.id).first(where: { $0.id == entry.id })
+        else { return }
+        let new = FamilyDraft(entry: current, page: page)
         draft = new
         opened = new
         impossibleDate = false
         adding = false
-        editing = entry
+        editing = current
     }
 
     private func remove(_ entry: FamilyEntry) {
@@ -164,8 +170,10 @@ struct FamilyRow: View {
         )
     }
 
-    /// False when something typed is missing or cannot be, or nothing can be saved.
-    private func store(entry: FamilyEntry?) -> Bool {
+    /// False when something typed is missing or cannot be, or nothing can be saved. With
+    /// `keepBirthday`, a birthday that is half filled in or cannot be keeps the stored one, so
+    /// leaving the popover still saves the name, the relation and the note.
+    private func store(entry: FamilyEntry?, keepBirthday: Bool = false) -> Bool {
         if let entry, entry.owner != person.id && entry.through == nil {
             // Only the relation changes, stored the other way round in the owner's record.
             guard var record = model.library.person(entry.owner) else { return true }
@@ -178,17 +186,18 @@ struct FamilyRow: View {
         guard !cleanName.isEmpty else { return false }
         let typed = BirthdayField.read(day: draft.day, month: draft.month, year: draft.year, today: model.today)
         // Half a date in the hidden fields of a linked contact must not stop the button.
-        guard typed.exists || draft.linkedID != nil else {
+        guard typed.exists || draft.linkedID != nil || keepBirthday else {
             impossibleDate = true
             return false
         }
         // The link to a deleted contact stays, because undo can bring them back.
         let deletedLink = cleanName == entry?.name ? entry?.member.personID : nil
         guard var record = model.library.person(entry?.owner ?? person.id) else { return true }
+        let stored = record.family.first { $0.id == entry?.id }
         let updated = FamilyMember(
             id: entry?.member.id ?? UUID(), relation: draft.relation, personID: draft.linkedID ?? deletedLink,
             name: cleanName,
-            birthday: typed.exists ? typed.birthday : FamilyDraft.stored(entry, on: person)?.birthday,
+            birthday: typed.exists ? typed.birthday : stored?.birthday,
             note: draft.note.replacingOccurrences(of: "\r\n", with: "\n")
                 .trimmingCharacters(in: .whitespacesAndNewlines)
         )
@@ -210,7 +219,7 @@ struct FamilyRow: View {
     /// elsewhere. Escape, Save and Remove have closed it before.
     private func leave() {
         guard adding || editing != nil else { return }
-        if draft != opened { _ = store(entry: editing) }
+        if draft != opened { _ = store(entry: editing, keepBirthday: true) }
         close()
     }
 
@@ -286,7 +295,7 @@ struct FamilyEditor: View {
         .padding(20)
         .frame(width: 300)
         .popoverSurface()
-        .onExitCommand(perform: onCancel)
+        .onEscape(perform: onCancel)
     }
 
     /// Everyone already on the page, on either side of a link, except the member being edited.
