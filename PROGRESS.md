@@ -50,8 +50,8 @@ Milestone 3, the first version on the owner's Mac: accessibility pass, keyboard 
 
 Milestone 4, two features the owner chose after a look at other products. Both are built and wait until the first version runs on the owner's Mac. Nothing else is added without asking.
 
-- [ ] A rhythm per person (`work/rhythm`). Reviewed. Its own step from version 1 to 2 is taken by "Don’t suggest" and the next by "No reply", so it raises the stored version from 3 to 4. For a person who is not suggested a rhythm sets no day
-- [ ] A quick note from any app (`work/shortcut`). Reviewed. Needs a try on a real Mac
+- [x] A rhythm per person: "Every 3 months", and the next follow-up comes by itself. It raised the stored version to 5. For a person who is not suggested a rhythm sets no day
+- [x] A quick note from any app with Control-Command-L, in a small window that leaves the other app in front. Joined with the rhythm on 1 January 2027, when the owner said yes to both
 
 Milestone 5, assistants, asked for by the owner on 31 December 2026: Claude and others add people, notes, follow-ups and pictures through MCP. The plan is in `docs/ASSISTANTS.md`. Off by default, add only at first.
 
@@ -61,8 +61,6 @@ Milestone 5, assistants, asked for by the owner on 31 December 2026: Claude and 
 - [x] Interface: Settings, the question for a new assistant, "From assistants", the sidebar line, `Cram.mcpb` for Claude. Run 53075029906: all 43 clicking tests and the conversation with the real app passed on macOS 15 and macOS 26, and the conversation on Intel
 - [ ] The owner tries it with Claude on their own Mac. Nobody has opened `Cram.mcpb` in the Claude app yet; only the official packaging tool has accepted it
 - [ ] Later, with the owner: letting an assistant read notes, and letting it change what is there
-
-People hidden from assistants raised the version of the stored files to 4. `work/rhythm` also counts on 4 and must take 5 when it joins.
 
 Rule for the stored files: any new field, type or date format raises `version` in `library.json` and in the backup, because an older app would otherwise drop it when it saves.
 
