@@ -364,6 +364,55 @@ private func firstTurn(of count: Int) -> CalendarDay {
     #expect(Set(firsts).count == 5)
 }
 
+@Test func fivePeopleAddedTodayAreSuggestedToday() {
+    let people = (1...5).map { newFace("New \($0)", createdDaysAgo: 0) }
+    let plan = DayPlan(people: people, today: today)
+    #expect(plan.waiting.isEmpty)
+    #expect(plan.hellos.count == 5)
+    #expect(Set(plan.hellos.map(\.person.name)) == Set(people.map(\.name)))
+    #expect(plan.hellos.allSatisfy { $0.isNew && $0.when == "Nothing written yet" })
+}
+
+@Test func anOlderNewFaceTakesThePlaceOfPeopleAddedThisWeek() {
+    let plan = DayPlan(people: [
+        newFace("Added today", createdDaysAgo: 0),
+        newFace("Added six days ago", createdDaysAgo: 6),
+        newFace("Added seven days ago", createdDaysAgo: 7),
+    ], today: today)
+    #expect(plan.hellos.map(\.person.name) == ["Added seven days ago"])
+}
+
+@Test func aMemoryOrSilenceStillTakesThePlaceOfSomebodyAddedToday() {
+    let recent = newFace("Added today", createdDaysAgo: 0)
+    let memory = DayPlan(people: [
+        recent, person("Memory", history: [entry("Coffee", on: "2026-01-10")]),
+    ], today: today)
+    #expect(memory.hellos.map(\.person.name) == ["Memory"])
+    let silence = DayPlan(people: [
+        recent, person("Silence", history: [entry("Hello", on: "2026-08-01")]),
+    ], today: today)
+    #expect(silence.hellos.map(\.person.name) == ["Silence"])
+}
+
+@Test func quietNewcomersAndNewcomersWithAFollowUpAreNotSuggested() {
+    var quiet = newFace("Quiet", createdDaysAgo: 0)
+    quiet.isQuiet = true
+    let plan = DayPlan(people: [
+        quiet,
+        newFace("Follow-up", createdDaysAgo: 0, followUp: day("2027-02-01")),
+        newFace("Ordinary", createdDaysAgo: 0),
+    ], today: today)
+    #expect(plan.hellos.map(\.person.name) == ["Ordinary"])
+}
+
+@Test func moreThanThreeWaitingStillLeavesNoNewcomerSuggestions() {
+    let people = (1...4).map { person("Waiting \($0)", followUp: today) }
+        + [newFace("Added today", createdDaysAgo: 0)]
+    let plan = DayPlan(people: people, today: today)
+    #expect(plan.waiting.count == 4)
+    #expect(plan.hellos.isEmpty)
+}
+
 @Test func aNewFaceWaitsAWeekAndNeedsAReason() {
     let plan = DayPlan(people: [
         newFace("Six days", createdDaysAgo: 6),

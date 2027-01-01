@@ -12,7 +12,7 @@ Cram needs macOS 14 or later. It runs on Apple silicon and Intel Macs.
 6. Open **System Settings > Privacy & Security**. Find the message about Cram. Click **Open Anyway**, then confirm.
 
 ## 2. The first ten minutes
-If Cram is empty, click **Import** on Today. Otherwise choose **File > Import…**. Cram shows a review before adding anything.
+When Cram is empty, Today asks for five people. Click **Add someone** to enter one yourself, or **Bring in from Contacts or LinkedIn** to choose people to bring in. Start with five people who matter to you; you can bring in the others at any time. Otherwise choose **File > Import…**. Cram shows a review before adding anything.
 
 ### Apple Contacts
 1. Under **From Contacts on this Mac**, click **Choose from Contacts**. Allow Cram to read Contacts when macOS asks.
@@ -41,7 +41,7 @@ Cram still shows every follow-up in the app when notifications are off.
 - **Talk to** lists follow-ups due today or whose day has passed. It also lists someone with a birthday today until you log something with them. The first seven show; **Show all** lists the rest.
 - Click a line to unfold its follow-up buttons and note box. **Open full profile** opens the whole page.
 - The seven-day strip shows who is coming. Drag a person's circle onto a day to set that follow-up. Click a circle for a small card, or **+3** for the others of that day.
-- When three or fewer people are waiting, **Worth a hello** suggests three people, each with a reason: something you wrote about them around this date in an earlier year, a silence of more than three months, or somebody you have not written about yet. People you just imported are suggested after a week. **Others** shows more.
+- When three or fewer people are waiting, **Worth a hello** suggests three people, each with a reason: something you wrote about them around this date in an earlier year, a silence of more than three months, or somebody you have not written about yet. People you have just added appear straight away if there is nothing else to suggest. Otherwise they appear after a week. **Others** shows more.
 - **Birthdays** lists birthdays from tomorrow to 14 days ahead, including family birthdays.
 - **In touch today** lists people whose newest History entry is dated today.
 

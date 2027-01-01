@@ -353,23 +353,6 @@ struct PeopleColumnView: View {
     }
 }
 
-/// The welcome an empty library shows, on the Today screen and in the list.
-struct LibraryWelcome: View {
-    @Environment(WindowState.self) private var window
-
-    var body: some View {
-        VStack(spacing: 14) {
-            EmptyStateView(symbol: "person.2", title: "Start with the people you already know",
-                           message: "Bring them in from Contacts or add someone yourself.")
-            HStack(spacing: 10) {
-                Button("Import") { window.sheet = .importPeople }
-                Button("Add someone") { window.sheet = .person(nil) }
-            }
-            .buttonStyle(PillButtonStyle())
-        }
-    }
-}
-
 /// Typing in the sidebar or the list starts the search with what was typed.
 private struct TypeToSearch: ViewModifier {
     @Environment(AppModel.self) private var model

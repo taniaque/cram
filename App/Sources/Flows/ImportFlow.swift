@@ -221,6 +221,12 @@ struct ImportFlow: View {
             VStack(alignment: .leading, spacing: 14) {
                 Text("Here is what will happen").font(.listTitle).foregroundStyle(Palette.ink)
                     .accessibilityAddTraits(.isHeader)
+                if source == .contacts, !existing.contains(where: { $0.deleted == nil }) {
+                    Text("Start with five people who matter to you. You can bring in the others at any time.")
+                        .font(.bodyText).foregroundStyle(Palette.secondary)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 HStack(spacing: 8) {
                     Image(systemName: "magnifyingglass").foregroundStyle(Palette.ink).accessibilityHidden(true)
                     TextField("Find someone", text: $search)
