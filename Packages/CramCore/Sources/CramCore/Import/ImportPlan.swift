@@ -85,17 +85,29 @@ public struct ImportPlan: Sendable {
         }
     }
 
-    /// The same rows against the library as it is now. An answer is kept where the row still says what it said, and a row the owner left out stays out.
+    /// The answers a review begins with. Contacts leaves everybody new out until the owner ticks them.
+    public func startingDecisions(leavingNewOut: Bool) -> [Int: Decision] {
+        guard leavingNewOut else { return [:] }
+        return Dictionary(uniqueKeysWithValues: items.filter { $0.outcome == .new }.map { ($0.id, .skip) })
+    }
+
+    /// The same rows against the library as it is now. An answer is kept where the row still says what
+    /// it said, and a row the owner left out stays out. That a new row was left out from the start is
+    /// no answer, so it is filled in like the others once the person is in Cram.
     public func matchedAgain(
-        to existing: [Person], keeping decisions: [Int: Decision]
+        to existing: [Person], keeping decisions: [Int: Decision], leavingNewOut: Bool = false
     ) -> (plan: ImportPlan, decisions: [Int: Decision]) {
         let index = PersonIndex(existing: existing)
         var plan = self
         var kept: [Int: Decision] = [:]
         plan.items = items.map { item in
             let outcome = index.outcome(for: item.candidate)
-            if let decision = decisions[item.id], outcome == item.outcome || decision == .skip {
+            let nobodyChose = leavingNewOut && item.outcome == .new
+            if let decision = decisions[item.id],
+               outcome == item.outcome || (decision == .skip && !nobodyChose) {
                 kept[item.id] = decision
+            } else if leavingNewOut, outcome == .new {
+                kept[item.id] = .skip
             }
             return Item(id: item.id, candidate: item.candidate, outcome: outcome, entries: item.entries)
         }

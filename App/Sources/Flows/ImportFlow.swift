@@ -31,7 +31,10 @@ struct ImportFlow: View {
         Binding {
             decisions
         } set: { answers in
-            if decisions != answers { hasReviewChanges = true }
+            if decisions != answers {
+                hasReviewChanges = true
+                comparedAgain = false
+            }
             decisions = answers
         }
     }
@@ -55,11 +58,7 @@ struct ImportFlow: View {
         _plan = State(initialValue: plan)
         _existing = State(initialValue: existing)
         _source = State(initialValue: source)
-        var choices: [Int: ImportPlan.Decision] = [:]
-        for item in plan.items {
-            if case .new = item.outcome, source == .contacts { choices[item.id] = .skip }
-        }
-        _decisions = State(initialValue: choices)
+        _decisions = State(initialValue: plan.startingDecisions(leavingNewOut: source == .contacts))
     }
 
     static func sample() -> ImportFlow {
@@ -286,10 +285,18 @@ struct ImportFlow: View {
             }
             Divider()
             HStack {
-                Text(comparedAgain ? Self.comparedAgainText : unresolved == 0 ? "Ready." : "\(unresolved) possible \(unresolved == 1 ? "match will" : "matches will") be left out.")
-                    .font(.small)
-                    .foregroundStyle(Palette.secondary)
-                Spacer()
+                VStack(alignment: .leading, spacing: 4) {
+                    if comparedAgain {
+                        Text(Self.comparedAgainText)
+                    }
+                    if !comparedAgain || unresolved > 0 {
+                        Text(unresolved == 0 ? "Ready." : "\(unresolved) possible \(unresolved == 1 ? "match will" : "matches will") be left out.")
+                    }
+                }
+                .font(.small)
+                .foregroundStyle(Palette.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 16)
                 Button(importButtonTitle) { addPeople() }
                     .buttonStyle(ActionButtonStyle())
                     .keyboardShortcut(.return, modifiers: .command)
@@ -478,10 +485,7 @@ struct ImportFlow: View {
         plan = result
         existing = people
         self.source = source
-        decisions = source == .contacts ? Dictionary(uniqueKeysWithValues: result.items.filter {
-            if case .new = $0.outcome { return true }
-            return false
-        }.map { ($0.id, ImportPlan.Decision.skip) }) : [:]
+        decisions = result.startingDecisions(leavingNewOut: source == .contacts)
         search = ""
         self.unnamedCards = unnamedCards
         hasReviewChanges = false
@@ -498,7 +502,7 @@ struct ImportFlow: View {
         // A quick note or an assistant can add somebody while this is open. The owner sees the new
         // matches before anything is saved.
         let people = model.library.people
-        let again = plan.matchedAgain(to: people, keeping: decisions)
+        let again = plan.matchedAgain(to: people, keeping: decisions, leavingNewOut: source == .contacts)
         guard again.plan.items.map(\.outcome) == plan.items.map(\.outcome) else {
             self.plan = again.plan
             existing = people
@@ -872,11 +876,7 @@ private struct ImportReview: View {
     }
 
     private func isChosen(_ id: Int) -> Bool {
-        switch decisions[id] {
-        case .skip?: return false
-        case .add?, .merge?: return true
-        case nil: return source == .linkedIn
-        }
+        decisions[id] != .skip
     }
 
     private func setAll(_ items: [ImportPlan.Item], add: Bool) {

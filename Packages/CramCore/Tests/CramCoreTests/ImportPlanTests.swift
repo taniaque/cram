@@ -894,3 +894,54 @@ import Testing
     let son = ImportCandidate(name: "John Example", organisation: "Acme", birthday: Birthday(day: 9, month: 8, year: 1988))
     #expect(ImportPlan(candidates: [father, son], existing: []).items.map(\.entries) == [1, 1])
 }
+
+/// What the review of Contacts does: everybody new is left out until the owner ticks them.
+@Suite struct LeavingNewOutTests {
+    private let now = Date(timeIntervalSince1970: 1_800_000_000)
+    private let amina = Person(name: "Amina Okello", role: "Director", emails: ["amina@example.com"])
+    private let candidates = [
+        ImportCandidate(name: "Amina Okello", organisation: "Baobab", emails: ["amina@example.com"]),
+        ImportCandidate(name: "Mei Tanaka", emails: ["mei@example.com"]),
+        ImportCandidate(name: "Jonas Lindqvist", emails: ["jonas@example.com"]),
+    ]
+
+    @Test func everybodyNewBeginsLeftOutOnlyWhenAsked() {
+        let plan = ImportPlan(candidates: candidates, existing: [amina])
+        #expect(plan.startingDecisions(leavingNewOut: false) == [:])
+        #expect(plan.startingDecisions(leavingNewOut: true) == [1: .skip, 2: .skip])
+    }
+
+    @Test func somebodyWhoBecomesNewIsLeftOutToo() {
+        let plan = ImportPlan(candidates: candidates, existing: [amina])
+        var decisions = plan.startingDecisions(leavingNewOut: true)
+        decisions[1] = .add
+        // Amina was deleted while the review was open, so her row now offers somebody new.
+        let again = plan.matchedAgain(to: [], keeping: decisions, leavingNewOut: true)
+        #expect(again.plan.items.map(\.outcome) == [.new, .new, .new])
+        #expect(again.decisions == [0: .skip, 1: .add, 2: .skip])
+        #expect(again.plan.apply(again.decisions, existing: [], now: now).map(\.name) == ["Mei Tanaka"])
+    }
+
+    @Test func somebodyAddedMeanwhileIsFilledInLikeEverybodyAlreadyHere() {
+        let plan = ImportPlan(candidates: candidates, existing: [])
+        let decisions = plan.startingDecisions(leavingNewOut: true)
+        let again = plan.matchedAgain(to: [amina], keeping: decisions, leavingNewOut: true)
+        #expect(again.plan.items[0].outcome == .same(amina.id))
+        #expect(again.decisions == [1: .skip, 2: .skip])
+        let saved = again.plan.apply(again.decisions, existing: [amina], now: now)
+        #expect(saved.map(\.id) == [amina.id])
+        #expect(saved.first?.organisation == "Baobab")
+    }
+
+    @Test func somebodyAlreadyHereWhomTheOwnerLeftOutStaysOut() {
+        let plan = ImportPlan(candidates: candidates, existing: [amina])
+        var decisions = plan.startingDecisions(leavingNewOut: true)
+        decisions[0] = .skip
+        // The same address is on a second card now, and hers may be somebody else.
+        let other = Person(name: "Amina Okello")
+        let again = plan.matchedAgain(to: [other], keeping: decisions, leavingNewOut: true)
+        #expect(again.plan.items[0].outcome == .perhaps(other.id))
+        #expect(again.decisions[0] == .skip)
+        #expect(again.plan.apply(again.decisions, existing: [other], now: now).isEmpty)
+    }
+}
