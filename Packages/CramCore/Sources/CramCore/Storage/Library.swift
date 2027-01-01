@@ -197,6 +197,13 @@ public struct Library: Sendable, Equatable {
         put(person, now: now)
     }
 
+    /// "Hide from assistants" and "Show to assistants". Nothing else on the record changes.
+    public mutating func setPrivate(_ isPrivate: Bool, for id: Person.ID, now: Date) {
+        guard var person = peopleByID[id], person.deleted == nil, person.isPrivate != isPrivate else { return }
+        person.isPrivate = isPrivate
+        put(person, now: now)
+    }
+
     public mutating func setFollowUp(_ day: CalendarDay?, for id: Person.ID, now: Date) {
         guard var person = peopleByID[id], person.deleted == nil, person.followUp != day else { return }
         person.followUp = day

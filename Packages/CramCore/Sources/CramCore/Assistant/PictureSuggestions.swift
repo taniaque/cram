@@ -58,7 +58,7 @@ public struct PictureSuggestions: Hashable, Codable, Sendable {
             return .answer(AssistantAnswer(
                 "suggest_picture needs \"person\", the id that find_people gave.", isError: true))
         }
-        guard let id = UUID(uuidString: given), let person = library.person(id) else {
+        guard let id = UUID(uuidString: given), let person = library.person(id), !person.isPrivate else {
             return .answer(AssistantAnswer(
                 "Nobody in Cram has this id. Look them up with find_people.", isError: true))
         }
@@ -89,17 +89,23 @@ public struct PictureSuggestions: Hashable, Codable, Sendable {
     /// Keeps the fetched picture and says what the assistant is told. It takes the place of an
     /// earlier one for the same person.
     public mutating func add(_ suggestion: PictureSuggestion, in library: Library) -> AssistantAnswer {
-        guard let person = library.person(suggestion.personID) else {
+        guard let person = library.person(suggestion.personID), !person.isPrivate else {
             return AssistantAnswer("Nobody in Cram has this id. Look them up with find_people.", isError: true)
         }
-        waiting.removeAll { $0.personID == suggestion.personID || library.person($0.personID) == nil }
+        waiting.removeAll { $0.personID == suggestion.personID || !Self.isThere($0.personID, in: library) }
         waiting.append(suggestion)
         return AssistantAnswer("The owner sees this picture for \(person.name) in Cram and decides.")
     }
 
     /// The waiting ones whose person is still there, oldest first.
     public func standing(in library: Library) -> [PictureSuggestion] {
-        waiting.filter { library.person($0.personID) != nil }
+        waiting.filter { Self.isThere($0.personID, in: library) }
+    }
+
+    /// Neither deleted nor hidden from assistants.
+    private static func isThere(_ id: Person.ID, in library: Library) -> Bool {
+        guard let person = library.person(id) else { return false }
+        return !person.isPrivate
     }
 
     /// "Not them": the picture goes, and the same address is never taken for this person again.

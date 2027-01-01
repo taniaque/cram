@@ -199,10 +199,15 @@ public enum AssistantDesk {
     /// The person an id names. The answer never repeats details of the id it was given.
     private static func person(_ fields: [String: JSONValue], in library: Library) throws(Problem) -> Person {
         let id = try text(fields, "person", required: true) ?? ""
-        guard let uuid = UUID(uuidString: id), let person = library.person(uuid) else {
+        guard let uuid = UUID(uuidString: id), let person = library.person(uuid), !person.isPrivate else {
             throw Problem(text: "Nobody in Cram has this id. Look them up with find_people.")
         }
         return person
+    }
+
+    /// Who an assistant may learn is in Cram. A hidden person is as absent as a deleted one.
+    private static func visible(_ library: Library) -> [Person] {
+        library.people.filter { !$0.isPrivate }
     }
 
     // MARK: The tools
@@ -221,13 +226,14 @@ public enum AssistantDesk {
         let after = try number(fields, "after") ?? 0
         let withoutPicture = try flag(fields, "without_picture")
         let words = Text.folded(wordsText).split(whereSeparator: \.isWhitespace)
-        let found = library.people.filter { person in
+        let there = visible(library)
+        let found = there.filter { person in
             guard !withoutPicture || person.photo == nil else { return false }
             let about = Text.folded("\(person.name) \(person.role) \(person.organisation)")
             return words.allSatisfy { about.contains($0) }
         }.sorted { Text.compare($0.name, $1.name) == .orderedAscending }
         guard !found.isEmpty else {
-            return AssistantAnswer(library.people.isEmpty ? "There is nobody in Cram yet." : "Nobody in Cram fits.")
+            return AssistantAnswer(there.isEmpty ? "There is nobody in Cram yet." : "Nobody in Cram fits.")
         }
         let shown = found.dropFirst(max(0, after)).prefix(page)
         let lines = shown.map { person -> String in
@@ -283,7 +289,7 @@ public enum AssistantDesk {
         if !another {
             // A name of symbols only has no key, and then only the same symbols count as the same.
             let key = ImportKeys.nameKey(name)
-            let same = library.people.filter { key.isEmpty ? line($0.name) == name : ImportKeys.nameKey($0.name) == key }
+            let same = visible(library).filter { key.isEmpty ? line($0.name) == name : ImportKeys.nameKey($0.name) == key }
                 .sorted { Text.compare($0.name, $1.name) == .orderedAscending }
             if !same.isEmpty {
                 var lines = same.map { person -> String in
