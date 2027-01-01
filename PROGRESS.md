@@ -76,6 +76,9 @@ Then the lead read the whole app line by line, asked for by the owner the same d
 - [x] Pictures waiting for somebody who was deleted, and the addresses refused for them, go away at the next start
 - [x] A typed birthday is asked about before "Show" on a possible duplicate throws it away
 - [x] The introductions list finds first names with a hyphen or an apostrophe
+- [x] The owner asked on 1 January 2027 how a stranger would see the app, and chose three changes. Nobody is called late any more: the list says "Waiting", the page "Last in touch 3 weeks ago", and red only marks what cannot be and removing. The note box is the one place to record a contact; its button is "Got in touch" while nothing is written and "Save" after. An empty Cram shows what Today will look like and asks for five people, and new people are suggested at once while there is nobody else to suggest
+- [x] Two bugs the clicking tests found on macOS 26: Escape in a field of the family editor saved instead of dropping the change, because a text field closes the popover before the shortcut hears the key (`onEscapeInPopover` listens in both places); and a menu whose label has a `Spacer` only opened on its words until it got a `contentShape`
+- [ ] A real name and logo. Suggested on 1 January 2027: Speak Soon, Coffee Soon, Write Soon. The owner decides; the bundle id and folders change with it, which is easiest before the first install
 - Known and left: a reminder for two people still arrives when one of them was reached; importing Contacts again replaces a picture an assistant found
 - macOS 26 tells the content of a popover too late that it closed. The view that opens a popover holds what is typed in it and saves when the binding turns false. Run 53113120300 at `6e0b405`, the first with that: every check green on all three Macs
 
