@@ -73,3 +73,12 @@ import Testing
     #expect(KindDetector.detect("Call her next week") == .call)
     #expect(KindDetector.detect("I will call her next week") == .call)
 }
+
+@Test func noCueTellsTheKindWhereverItStands() {
+    #expect(KindDetector.detect("Follow up in 2 weeks. Will call back.") == .note)
+    #expect(KindDetector.detect("Sent the draft. Call back in 2 weeks. She may call back sooner.") == .note)
+    #expect(KindDetector.detect("He asked me to call back. Follow up in 2 weeks") == .note)
+    #expect(KindDetector.detect("Coffee. Follow up in 2 weeks. Will call back.") == .meal)
+    #expect(KindDetector.detect("Catch up over lunch on Monday. Follow up in 2 weeks") == .meal)
+    #expect(KindDetector.detect("Follow up by email in 2 weeks. Great to see her again") == .note)
+}

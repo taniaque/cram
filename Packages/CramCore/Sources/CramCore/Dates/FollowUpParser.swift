@@ -17,35 +17,42 @@ public struct FollowUpMatch: Equatable, Sendable {
 public enum FollowUpParser {
     public static func parse(_ text: String, today: CalendarDay) -> FollowUpMatch? {
         guard (1...9999).contains(today.year) else { return nil }
-        if let (cue, candidate) = cuedCandidate(in: text) {
-            guard let candidate, !isRefusal(cue: cue, candidate: candidate, in: text),
-                  let day = candidate.day(today), day > today else { return nil }
-            return FollowUpMatch(day: day, range: candidate.range, in: text)
+        let candidates = candidates(in: text)
+        var passedOver: [Range<String.Index>] = []
+        for cue in cues(in: text).reversed() {
+            let candidate = candidate(for: cue, among: candidates, in: text)
+            let refusal = refusal(of: cue, candidate: candidate, in: text)
+            if refusal == .byOwner { return nil }
+            guard let candidate else { continue }
+            if refusal == nil, !isPastEvent(cue, candidate: candidate, in: text),
+               let day = candidate.day(today), day > today {
+                return FollowUpMatch(day: day, range: candidate.range, in: text)
+            }
+            passedOver.append(candidate.range)
         }
-        guard let candidate = uncuedCandidate(in: text),
+        guard let candidate = uncuedCandidate(in: text, among: candidates), !passedOver.contains(candidate.range),
               let day = candidate.day(today), day > today else { return nil }
         return FollowUpMatch(day: day, range: candidate.range, in: text)
     }
 
+    /// The text without its last cue and that cue's date, and without the words of any other cue: a
+    /// plan to "call back" is no call.
     internal static func withoutFollowUp(_ text: String) -> String {
-        guard let (cue, candidate) = cuedCandidate(in: text) else { return text }
-        var result = text
-        let lower = candidate.map { min(cue.lowerBound, $0.range.lowerBound) } ?? cue.lowerBound
-        let upper = candidate.map { max(cue.upperBound, $0.range.upperBound) } ?? cue.upperBound
-        result.removeSubrange(lower..<upper)
-        return result
-    }
-
-    /// The last cue that has a date. A later one without a date, as in "will call again", leaves
-    /// that date standing, but a refusal takes it back.
-    private static func cuedCandidate(in text: String) -> (cue: Range<String.Index>, candidate: Candidate?)? {
-        let cues = cues(in: text)
+        var spans = cues(in: text)
         let candidates = candidates(in: text)
-        for cue in cues.reversed() {
-            if let candidate = candidate(for: cue, among: candidates, in: text) { return (cue, candidate) }
-            if isRefused(cue, in: text) { return (cue, nil) }
+        for cue in spans.reversed() {
+            guard let date = candidate(for: cue, among: candidates, in: text)?.range else { continue }
+            let plan = min(cue.lowerBound, date.lowerBound)..<max(cue.upperBound, date.upperBound)
+            spans = spans.filter { !$0.overlaps(plan) } + [plan]
+            break
         }
-        return cues.last.map { ($0, nil) }
+        var result = ""
+        var start = text.startIndex
+        for span in spans.sorted(by: { $0.lowerBound < $1.lowerBound }) {
+            result += text[start..<span.lowerBound]
+            start = span.upperBound
+        }
+        return result + text[start...]
     }
 
     /// The first date phrase after the cue in the same sentence, else an opening date before it.
@@ -81,20 +88,45 @@ public enum FollowUpParser {
         return ["went", "was", "were", "happened"].contains(first.lowercased())
     }
 
-    private static func isRefused(_ cue: Range<String.Index>, in text: String) -> Bool {
-        let start = text.sentenceStart(before: cue.lowerBound)
-        var words = text[start..<cue.lowerBound].lowercased()
-            .split(whereSeparator: \.isWhitespace).map(String.init)
-        while let last = words.last, cueWords.contains(last) { words.removeLast() }
-        return hasRefusalSuffix(words)
+    /// "Had a long overdue catch up on Monday" tells of the past; "had lunch, catch up on Monday" does not.
+    private static func isPastEvent(_ cue: Range<String.Index>, candidate: Candidate, in text: String) -> Bool {
+        guard !candidate.relative, ["catch up", "check in"].contains(words(text[cue]).joined(separator: " ")) else {
+            return false
+        }
+        let before = words(text[text.clauseStart(before: cue.lowerBound)..<cue.lowerBound]).suffix(5)
+        guard let had = before.lastIndex(of: "had"), had + 1 < before.endIndex else { return false }
+        return ["a", "an", "another", "our", "my", "the"].contains(before[had + 1])
     }
 
-    private static func isRefusal(cue: Range<String.Index>, candidate: Candidate, in text: String) -> Bool {
-        if isRefused(cue, in: text) { return true }
-        guard candidate.range.lowerBound >= cue.upperBound else { return false }
-        let between = text[cue.upperBound..<candidate.range.lowerBound].lowercased()
-            .split(whereSeparator: \.isWhitespace).map(String.init)
-        return between == ["not"] || between == ["never"]
+    /// "Don't call back" takes back a date before it. "She didn't call back" only passes its own date over.
+    private enum Refusal { case byOwner, didNotHappen }
+
+    private static func refusal(
+        of cue: Range<String.Index>, candidate: Candidate?, in text: String
+    ) -> Refusal? {
+        var before = words(text[text.sentenceStart(before: cue.lowerBound)..<cue.lowerBound])
+        while let last = before.last, cueWords.contains(last) { before.removeLast() }
+        if before.count >= 3, before.last == "to", ["need", "have", "want", "plan"].contains(before[before.count - 2]) {
+            before.removeLast(2)
+        }
+        if let last = before.last, ["not", "never", "cannot", "no"].contains(last) || last.hasSuffix("n't") {
+            return tellsWhatDidNotHappen(before[...]) ? .didNotHappen : .byOwner
+        }
+        guard let candidate, candidate.range.lowerBound >= cue.upperBound else { return nil }
+        return [["not"], ["never"]].contains(words(text[cue.upperBound..<candidate.range.lowerBound])) ? .byOwner : nil
+    }
+
+    private static let negated = Set(
+        ["did", "has", "have", "had", "was", "were", "could", "does", "is"].flatMap { ["\($0)n't", "\($0) not"] }
+    )
+
+    /// Whether the words end in "didn't", "has not" and the like.
+    private static func tellsWhatDidNotHappen(_ words: ArraySlice<String>) -> Bool {
+        negated.contains(words.last ?? "") || negated.contains(words.suffix(2).joined(separator: " "))
+    }
+
+    private static func words(_ text: Substring) -> [String] {
+        text.lowercased().replacingOccurrences(of: "’", with: "'").split(whereSeparator: \.isWhitespace).map(String.init)
     }
 
     private static let cueWords: Set<String> = [
@@ -103,27 +135,20 @@ public enum FollowUpParser {
         "reconnect", "chase", "nudge", "f/u", "fu", "again"
     ]
 
-    private static func hasRefusalSuffix(_ words: [String]) -> Bool {
-        guard let last = words.last else { return false }
-        if isRefusal(last) { return true }
-        guard words.count >= 3, ["need", "have", "want", "plan"].contains(words[words.count - 2]),
-              last == "to" else { return false }
-        return isRefusal(words[words.count - 3])
-    }
-
-    private static func isRefusal(_ word: String) -> Bool {
-        ["not", "never", "cannot", "no"].contains(word) || word.hasSuffix("n't") || word.hasSuffix("n’t")
-    }
-
-    /// Uncued text only sets a date when it ends in a relative phrase, such as "in 2 weeks".
-    private static func uncuedCandidate(in text: String) -> Candidate? {
+    /// Uncued text only sets a date when it ends in a relative phrase, such as "in 2 weeks". "We
+    /// haven't spoken in 2 years" ends in one too, but tells of the past.
+    private static func uncuedCandidate(in text: String, among candidates: [Candidate]) -> Candidate? {
         guard let last = text.indices.reversed().first(where: {
             let character = text[$0]
             return !character.isWhitespace && !character.isPunctuation
         }) else { return nil }
         let end = text.index(after: last)
-        guard let candidate = candidates(in: text).last,
-              candidate.range.upperBound == end, candidate.relative else { return nil }
+        guard let candidate = candidates.last, candidate.range.upperBound == end, candidate.relative else { return nil }
+        let start = candidate.range.lowerBound
+        let clause = words(text[text.clauseStart(before: start)..<start])
+        guard !clause.indices.contains(where: { clause[$0] == "never" || tellsWhatDidNotHappen(clause[...$0]) }) else {
+            return nil
+        }
         return candidate
     }
 
@@ -402,6 +427,17 @@ public enum FollowUpParser {
 }
 
 extension String {
+    /// After the last comma, semicolon or end of a sentence before `end`.
+    fileprivate func clauseStart(before end: Index) -> Index {
+        var start = end
+        while start > startIndex {
+            let previous = index(before: start)
+            if self[previous] == "," || self[previous] == ";" || isSentenceBreak(at: previous) { break }
+            start = previous
+        }
+        return start
+    }
+
     func sentenceEnd(after start: Index) -> Index {
         guard let index = indices.first(where: { $0 >= start && isSentenceBreak(at: $0) }) else { return endIndex }
         return self.index(after: index)

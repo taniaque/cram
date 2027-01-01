@@ -292,7 +292,7 @@ private func day(_ text: String) -> CalendarDay { CalendarDay(text)! }
     #expect(FollowUpParser.parse("Follow up in 2 weeks. Ping tomorrow. Will call again.", today: today)?.day == day("2026-12-31"))
     #expect(FollowUpParser.parse("Follow up in 2 weeks. It was good to see her again.", today: today)?.day == day("2027-01-13"))
     #expect(FollowUpParser.parse("Follow up in 2 weeks. No, don't call back.", today: today) == nil)
-    #expect(FollowUpParser.withoutFollowUp("Follow up soon. Will call again.") == "Follow up soon. Will call .")
+    #expect(FollowUpParser.withoutFollowUp("Follow up soon. Will call again.") == " soon. Will call .")
 }
 
 @Test func thePhraseStaysTheSameWhileOtherWordsChange() {
@@ -303,4 +303,68 @@ private func day(_ text: String) -> CalendarDay { CalendarDay(text)! }
     #expect(first?.phrase.contains("in 2 weeks") == true)
     #expect(first?.phrase == longer?.phrase)
     #expect(first?.phrase != other?.phrase)
+}
+
+@Test func aCatchUpThatWasIsNoPlan() {
+    for text in [
+        "Had a catch up on Monday.", "Had a catch up on Monday. Great to see her again.",
+        "We had our long overdue catch up on Friday", "Had a quick check in on 4 January. Lovely to talk again!"
+    ] {
+        #expect(FollowUpParser.parse(text, today: today) == nil, "\(text)")
+    }
+    for (text, expected) in [
+        ("Follow up in 2 weeks. Had a catch up on Monday.", "2027-01-13"),
+        ("Had a catch up on Monday. Follow up in 2 weeks", "2027-01-13"),
+        ("Had a coffee, catch up on Monday", "2027-01-04"), ("Had lunch. Catch up on Monday", "2027-01-04"),
+        ("Had a call follow up in 2 weeks", "2027-01-13"), ("Had a coffee catch up next week", "2027-01-06")
+    ] {
+        #expect(FollowUpParser.parse(text, today: today)?.day == day(expected), "\(text)")
+    }
+}
+
+@Test func tellingWhatDidNotHappenTakesNoDateBack() {
+    for text in [
+        "Follow up in 2 weeks. She didn't get back to me.", "Follow up in 2 weeks. He didn’t call back on Monday.",
+        "Follow up in 2 weeks. They have not got time to talk again.", "Follow up in 2 weeks. She has not called back.",
+        "Follow up in 2 weeks. She did not get back in 3 days.", "Follow up in 2 weeks. He hasn't had time to check in."
+    ] {
+        #expect(FollowUpParser.parse(text, today: today)?.day == day("2027-01-13"), "\(text)")
+    }
+    for text in [
+        "She didn't get back on Monday.", "She did not get back in 2 weeks", "He hasn't checked, didn't check back in 3 days",
+        "Follow up in 2 weeks. No need to chase.", "Follow up in 2 weeks. Do not call back.",
+        "Follow up in 2 weeks. Please don’t ping on Monday.", "Follow up in 2 weeks. I won't chase."
+    ] {
+        #expect(FollowUpParser.parse(text, today: today) == nil, "\(text)")
+    }
+}
+
+@Test func aDayThatHasPassedLeavesAnEarlierDateStanding() {
+    for text in [
+        "Follow up in 2 weeks. The first follow up was on 3 March 2024.",
+        "Follow up in 2 weeks. Check in 2026-12-30 went fine."
+    ] {
+        #expect(FollowUpParser.parse(text, today: today)?.day == day("2027-01-13"), "\(text)")
+    }
+    #expect(FollowUpParser.parse("Follow up on 3 March 2024", today: today) == nil)
+}
+
+@Test func aCueWithoutADateLeavesTheClosingDateStanding() {
+    let text = "Great to see her again. Coffee in 2 weeks."
+    let match = FollowUpParser.parse(text, today: today)
+    #expect(match?.day == day("2027-01-13"))
+    #expect(match.map { text[$0.range] } == "in 2 weeks")
+    #expect(FollowUpParser.parse("She didn't get back to me. Lunch next week", today: today)?.day == day("2027-01-06"))
+    #expect(FollowUpParser.parse("No need to call back. Coffee in 2 weeks", today: today) == nil)
+}
+
+@Test func whatHasNotHappenedForSoLongIsNoPlan() {
+    for text in [
+        "We haven't spoken in 2 years", "Have not seen her in a year.", "Hadn’t met in 6 months",
+        "She never wrote back in 3 months", "We have not talked in a couple of years!"
+    ] {
+        #expect(FollowUpParser.parse(text, today: today) == nil, "\(text)")
+    }
+    #expect(FollowUpParser.parse("We haven't spoken for years. Lunch in 2 weeks", today: today)?.day == day("2027-01-13"))
+    #expect(FollowUpParser.parse("She hasn't decided, call her in 2 weeks", today: today)?.day == day("2027-01-13"))
 }
