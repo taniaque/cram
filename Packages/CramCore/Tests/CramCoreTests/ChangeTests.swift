@@ -90,6 +90,13 @@ private let british = Locale(identifier: "en_GB")
     #expect(Change.suggestAgain.notice(today: today) == "Suggested again.")
 }
 
+@Test func hidingFromAndShowingToAssistantsSayTheirPiece() {
+    #expect(Change.hideFromAssistants.actionName == "Hide from assistants")
+    #expect(Change.hideFromAssistants.notice(today: today) == "Hidden from assistants.")
+    #expect(Change.showToAssistants.actionName == "Show to assistants")
+    #expect(Change.showToAssistants.notice(today: today) == "Assistants can find them again.")
+}
+
 @Test func markingNoReplyAndRepliedSayTheirPiece() {
     #expect(Change.markNoReply.notice(today: today) == "Marked as no reply.")
     #expect(Change.markReplied.notice(today: today) == "Marked as replied.")
