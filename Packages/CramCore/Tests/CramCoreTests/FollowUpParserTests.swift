@@ -271,6 +271,16 @@ private func day(_ text: String) -> CalendarDay { CalendarDay(text)! }
     }
 }
 
+@Test func anEarlierCueKeepsItsDateWhenALaterCueHasNone() {
+    let text = "Coffee. Follow up in 2 weeks. Will call again."
+    let match = FollowUpParser.parse(text, today: today)
+    #expect(match?.day == day("2027-01-13"))
+    #expect(match.map { text[$0.range] } == "in 2 weeks")
+    #expect(FollowUpParser.parse("In 2 weeks, follow up with Amina. Will call again.", today: today)?.day == day("2027-01-13"))
+    #expect(FollowUpParser.parse("Follow up in 2 weeks. Ping tomorrow. Will call again.", today: today)?.day == day("2026-12-31"))
+    #expect(FollowUpParser.withoutFollowUp("Follow up soon. Will call again.") == "Follow up soon. Will call .")
+}
+
 @Test func thePhraseStaysTheSameWhileOtherWordsChange() {
     let today = CalendarDay("2027-03-01")!
     let first = FollowUpParser.parse("Coffee. Follow up in 2 weeks", today: today)

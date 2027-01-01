@@ -36,22 +36,32 @@ public enum FollowUpParser {
         return result
     }
 
-    /// The last cue in the text and the first date phrase after it in the same sentence.
+    /// The last cue with a date, and its first date phrase after it in the same sentence.
     /// An opening date before the cue is used only when no date follows it.
     private static func cuedCandidate(in text: String) -> (cue: Range<String.Index>, candidate: Candidate?)? {
-        guard let cue = cues(in: text).last else { return nil }
-        let sentenceEnd = text.sentenceEnd(after: cue.upperBound)
+        guard let lastCue = cues(in: text).last else { return nil }
+        let allCues = cues(in: text)
         let allCandidates = candidates(in: text)
+        for cue in allCues.reversed() {
+            if let pair = datedCue(cue, in: text, candidates: allCandidates) { return pair }
+        }
+        return (lastCue, nil)
+    }
+
+    private static func datedCue(
+        _ cue: Range<String.Index>, in text: String, candidates allCandidates: [Candidate]
+    ) -> (cue: Range<String.Index>, candidate: Candidate?)? {
+        let sentenceEnd = text.sentenceEnd(after: cue.upperBound)
         if let candidate = allCandidates.first(where: {
             $0.range.lowerBound >= cue.upperBound && $0.range.upperBound <= sentenceEnd
         }) {
             return (cue, candidate)
         }
-        guard !isPastCue(cue, in: text) else { return (cue, nil) }
-        let candidate = allCandidates.first {
+        guard !isPastCue(cue, in: text) else { return nil }
+        guard let candidate = allCandidates.first(where: {
             $0.range.upperBound <= cue.lowerBound
                 && isOpeningDate($0, before: cue, in: text)
-        }
+        }) else { return nil }
         return (cue, candidate)
     }
 
