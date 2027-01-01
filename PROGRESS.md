@@ -62,6 +62,12 @@ Milestone 5, assistants, asked for by the owner on 31 December 2026: Claude and 
 - [ ] The owner tries it with Claude on their own Mac. Nobody has opened `Cram.mcpb` in the Claude app yet; only the official packaging tool has accepted it
 - [ ] Later, with the owner: letting an assistant read notes, and letting it change what is there
 
+Second opinion on the whole app, asked for by the owner on 1 January 2027. A model that wrote none of it read all of it and named 17 points, each checked against the code: no crash and no way to the notes for an assistant.
+
+- [x] Fixed: a follow-up set while "Edit person" was open was lost; a click beside the small family and "Met through" windows lost what was typed; an import could add somebody twice who was added during the review; "Take back" could delete a note the owner had rewritten; a date before "see her again" was missed and one after "don't need to" was taken; the introductions export read the wrong way round; a picture could arrive after assistants were turned off; no limit on the length of an email address from an assistant
+- Left on purpose: an introduction moves the follow-up of both people, and a file that cannot be read stays where it is
+- Known and left: two different copies of Cram started in the same instant could write over each other; a crash between two files can leave an introduction on one page only; an export is readable for others for an instant before it is closed to them
+
 Rule for the stored files: any new field, type or date format raises `version` in `library.json` and in the backup, because an older app would otherwise drop it when it saves.
 
 ## Decisions

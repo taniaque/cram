@@ -226,9 +226,10 @@ struct MetThroughEditor: View {
     @Environment(AppModel.self) private var model
     let page: Person
     let onClose: () -> Void
-    private let oldName: String
-    private let oldLinkedID: Person.ID?
 
+    /// What the popover opened with.
+    @State private var oldName: String
+    @State private var oldLinkedID: Person.ID?
     @State private var name: String
     @State private var linkedID: Person.ID?
     @State private var closed = false
@@ -236,10 +237,10 @@ struct MetThroughEditor: View {
     init(page: Person, name: String, onClose: @escaping () -> Void) {
         self.page = page
         self.onClose = onClose
-        oldName = name
-        oldLinkedID = page.metThrough?.personID
+        _oldName = State(initialValue: name)
+        _oldLinkedID = State(initialValue: page.metThrough?.personID)
         _name = State(initialValue: name)
-        _linkedID = State(initialValue: oldLinkedID)
+        _linkedID = State(initialValue: page.metThrough?.personID)
     }
 
     var body: some View {
