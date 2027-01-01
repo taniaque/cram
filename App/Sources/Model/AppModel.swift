@@ -361,6 +361,13 @@ final class AppModel {
                     // The helper's own words, so the assistant hears why its address was refused.
                     return AssistantAnswer(error.text, isError: true)
                 }
+                // Fetching takes a while: the owner may have turned assistants off or taken this
+                // one's permission away meanwhile. Then the picture is stored nowhere.
+                guard assistantsEnabled else { return AssistantService.off }
+                guard allowedAssistants.contains(call.assistant) else {
+                    return AssistantAnswer(
+                        "The owner no longer allows \(call.assistant). Nothing was changed.", isError: true)
+                }
                 let suggestion = PictureSuggestion(
                     personID: id, picture: picture, address: address, assistant: call.assistant, made: now)
                 let answer = assistants.pictures.add(suggestion, in: library)
