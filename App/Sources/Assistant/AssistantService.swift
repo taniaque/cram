@@ -28,11 +28,10 @@ final class AssistantService {
 
     /// While assistants are on. Turning them off ends the watch at once.
     func start() {
-        guard !running else { return }
-        running = true
-        guard let mailbox = Self.mailbox, (try? mailbox.open()) != nil else { return }
+        guard !running, let mailbox = Self.mailbox, (try? mailbox.open()) != nil else { return }
         let folder = open(mailbox.folder.path, O_EVTONLY)
         guard folder >= 0 else { return }
+        running = true
         let watch = DispatchSource.makeFileSystemObjectSource(fileDescriptor: folder, eventMask: .write, queue: .main)
         watch.setEventHandler { [weak self] in
             MainActor.assumeIsolated { self?.collect(from: mailbox) }
@@ -66,7 +65,8 @@ final class AssistantService {
             // A copy an assistant started answers by itself once the owner turns assistants off.
             let reply = self.running ? answer : Self.off
             try? mailbox.reply(reply, to: letter.id)
-            if !self.queue.isEmpty, self.queue.first?.id == letter.id { self.queue.removeFirst() }
+            // Turning assistants off empties the queue in the meantime.
+            if self.queue.first?.id == letter.id { self.queue.removeFirst() }
             self.working = false
             self.answerNext(from: mailbox)
         }

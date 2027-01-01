@@ -85,14 +85,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        let arguments = CommandLine.arguments
+        // Made-up people never answer a real assistant.
+        guard !arguments.contains("--sample"), !arguments.contains("--snapshots") else { return }
         model.onAssistantsToggle = { [weak self] in
             guard let self else { return }
             if self.model.assistantsEnabled { self.assistants.start() } else { self.assistants.stop() }
         }
-        let arguments = CommandLine.arguments
-        if !arguments.contains("--sample"), !arguments.contains("--snapshots"), model.assistantsEnabled {
-            assistants.start()
-        }
+        if model.assistantsEnabled { assistants.start() }
     }
 
     func applicationDidBecomeActive(_ notification: Notification) {

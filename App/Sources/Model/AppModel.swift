@@ -323,9 +323,9 @@ final class AppModel {
     /// in Settings. The Dock icon jumps, and Cram never comes to the front by itself, where a key meant
     /// for another app could answer.
     func assistantAsked(_ name: String) {
-        guard !askedAssistants.contains(name), askedAssistants.count < 10 else { return }
+        // One question at a time: another assistant is asked about when it calls again.
+        guard assistantQuestion == nil, !askedAssistants.contains(name), askedAssistants.count < 10 else { return }
         askedAssistants.append(name)
-        guard assistantQuestion == nil else { return }
         assistantQuestion = AssistantQuestion(assistant: name)
         NSApp.requestUserAttention(.criticalRequest)
     }
