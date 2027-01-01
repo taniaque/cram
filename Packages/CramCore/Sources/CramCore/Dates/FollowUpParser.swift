@@ -429,26 +429,15 @@ public enum FollowUpParser {
 extension String {
     /// After the last comma, semicolon or end of a sentence before `end`.
     fileprivate func clauseStart(before end: Index) -> Index {
-        var start = end
-        while start > startIndex {
-            let previous = index(before: start)
-            if self[previous] == "," || self[previous] == ";" || isSentenceBreak(at: previous) { break }
-            start = previous
-        }
-        return start
-    }
-
-    func sentenceEnd(after start: Index) -> Index {
-        guard let index = indices.first(where: { $0 >= start && isSentenceBreak(at: $0) }) else { return endIndex }
-        return self.index(after: index)
+        indices[..<end].last { ",;".contains(self[$0]) || isSentenceBreak(at: $0) }.map(index(after:)) ?? startIndex
     }
 
     func sentenceStart(before end: Index) -> Index {
-        var start = startIndex
-        for index in indices where index < end && isSentenceBreak(at: index) {
-            start = self.index(after: index)
-        }
-        return start
+        indices[..<end].last(where: isSentenceBreak).map(index(after:)) ?? startIndex
+    }
+
+    func sentenceEnd(after start: Index) -> Index {
+        indices[start...].first(where: isSentenceBreak).map(index(after:)) ?? endIndex
     }
 
     private func isSentenceBreak(at index: Index) -> Bool {
