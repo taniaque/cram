@@ -585,6 +585,7 @@ final class CramUITests: XCTestCase {
         added.click()
         see(inPopover("Name"))
         replaceText(familyField("Name"), with: "Someone else")
+        familyField("Note").click()
         app.typeKey(.escape, modifierFlags: [])
         gone(familyField("Name"))
         see(familyLine("Nia, child"))

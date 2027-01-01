@@ -40,18 +40,15 @@ enum Snapshots {
                 let amina = person!
                 let family = FamilyIndex(people: SampleData.library.people).entries(for: amina.id)
                 let entry = family.first { $0.name == "Leo" }
-                @State var draft = FamilyDraft(entry: entry, page: amina)
-                @State var impossibleDate = false
                 return FamilyEditor(
-                    page: amina, entry: entry, draft: $draft, impossibleDate: $impossibleDate,
+                    page: amina, entry: entry, draft: .constant(FamilyDraft(entry: entry, page: amina)),
+                    impossibleDate: .constant(false),
                     onSave: {}, onRemove: {}, onCancel: {}
                 )
             } }),
             ("met-through-editor", NSSize(width: 340, height: 180), { SnapshotContent.sheet { person in
-                @State var name = "Jonas Lindqvist"
-                @State var linkedID: Person.ID? = nil
-                return MetThroughEditor(
-                    page: person!, name: $name, linkedID: $linkedID,
+                MetThroughEditor(
+                    page: person!, name: .constant("Jonas Lindqvist"), linkedID: .constant(person?.metThrough?.personID),
                     onSave: {}, onRemove: {}, onCancel: {}
                 )
             } }),
@@ -214,7 +211,8 @@ enum SnapshotContent {
         case .manyLate:
             var library = sample
             let fixed = Date(timeIntervalSince1970: 1_800_000_000)
-            for (index, person) in library.people.enumerated() {
+            // By name, so that every run gives the same picture.
+            for (index, person) in library.people.sorted(by: { $0.name < $1.name }).enumerated() {
                 library.setFollowUp(SampleData.day.adding(days: -3 * (index + 1)), for: person.id, now: fixed)
             }
             let late = AppModel(library: library, saver: nil, today: { SampleData.day })

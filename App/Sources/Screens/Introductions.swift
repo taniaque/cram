@@ -199,7 +199,7 @@ struct MetThroughRow: View {
                 EditableText(value: "Add who introduced you", empty: true, action: edit)
             }
         }
-        .popover(isPresented: binding) {
+        .popover(isPresented: isOpen) {
             MetThroughEditor(
                 page: person, name: $name, linkedID: $linkedID,
                 onSave: save, onRemove: remove, onCancel: close
@@ -237,8 +237,9 @@ struct MetThroughRow: View {
         editing = true
     }
 
-    private var binding: Binding<Bool> {
-        Binding(get: { editing }, set: { if !$0 && editing { leave() } })
+    /// SwiftUI sets it to false when a click beside the popover closes it.
+    private var isOpen: Binding<Bool> {
+        Binding(get: { editing }, set: { if !$0 { leave() } })
     }
 
     private func store() -> Bool {
@@ -250,6 +251,7 @@ struct MetThroughRow: View {
         return true
     }
 
+    /// Once the editor has closed, a late Return must not save again.
     private func save() {
         guard editing, store() else { return }
         close()
@@ -268,11 +270,7 @@ struct MetThroughRow: View {
         model.setMetThrough(nil, for: person.id)
     }
 
-    /// Once the editor has closed, a late Return must not save again.
-    private func close() {
-        guard editing else { return }
-        editing = false
-    }
+    private func close() { editing = false }
 }
 
 struct MetThroughEditor: View {

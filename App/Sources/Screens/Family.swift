@@ -144,6 +144,8 @@ struct FamilyRow: View {
         if editing?.id == entry.id { editing = nil }
     }
 
+    /// SwiftUI sets these to false when a click beside the popover closes it. Its content hears of
+    /// that too late on macOS 26, so the row holds what is typed and saves it.
     private var addingBinding: Binding<Bool> {
         Binding(get: { adding }, set: { if !$0 && adding { leave() } })
     }
@@ -198,6 +200,7 @@ struct FamilyRow: View {
         return model.save(record)
     }
 
+    /// Once the editor has closed, a late Return must not save again.
     private func save() {
         guard adding || editing != nil, store(entry: editing) else { return }
         close()
@@ -218,9 +221,7 @@ struct FamilyRow: View {
         if let entry { model.removeFamilyMember(entry.member.id, owner: entry.owner) }
     }
 
-    /// Once the editor has closed, a late Return must not save again.
     private func close() {
-        guard adding || editing != nil else { return }
         adding = false
         editing = nil
     }
