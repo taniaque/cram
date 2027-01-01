@@ -15,14 +15,14 @@ struct FollowUpLine: View {
         Group {
             if showsDay {
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 10) { due; rhythmMenu; pills }
-                    VStack(alignment: .leading, spacing: 10) { due; HStack(spacing: 10) { rhythmMenu; pills } }
-                    VStack(alignment: .leading, spacing: 10) { due; rhythmMenu; pills }
+                    HStack(spacing: 14) { due; pills; rhythmMenu }
+                    VStack(alignment: .leading, spacing: 10) { due; HStack(spacing: 14) { pills; rhythmMenu } }
+                    VStack(alignment: .leading, spacing: 10) { due; pills; rhythmMenu }
                 }
             } else {
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 10) { rhythmMenu; pills }
-                    VStack(alignment: .leading, spacing: 10) { rhythmMenu; pills }
+                    HStack(spacing: 14) { pills; rhythmMenu }
+                    VStack(alignment: .leading, spacing: 10) { pills; rhythmMenu }
                 }
             }
         }
@@ -82,7 +82,8 @@ struct FollowUpLine: View {
         }
     }
 
-    /// The rhythm, as one quiet menu between the due text and the pills: no icon, no box.
+    /// The rhythm, as one quiet menu after the pills: no icon, no box. Blue while it is an offer,
+    /// like every other word that can be clicked, and grey once it is a fact about the person.
     /// The choices are a Picker, so macOS draws the mark of the current one itself.
     private var rhythmMenu: some View {
         Menu {
@@ -96,12 +97,13 @@ struct FollowUpLine: View {
             .labelsHidden()
         } label: {
             Text(person.rhythm.map { $0.title } ?? "Set a rhythm")
-                .foregroundStyle(Palette.secondary)
+                .foregroundStyle(person.rhythm == nil ? Palette.action : Palette.secondary)
         }
         .menuStyle(.button)
         .buttonStyle(.plain)
         .menuIndicator(.hidden)
-        .font(.bodyText)
+        .font(.small)
+        .fixedSize()
         .accessibilityLabel("Rhythm, " + (person.rhythm.map { $0.title.lowercased() } ?? "set a rhythm"))
         .help("Choose a rhythm")
     }
