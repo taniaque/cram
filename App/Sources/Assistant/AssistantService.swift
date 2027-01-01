@@ -2,7 +2,9 @@ import AppKit
 import CramCore
 
 /// Answers what assistants ask, in the Cram the owner uses. Off until the owner turns it on, and
-/// each assistant needs the owner's yes.
+/// each assistant needs the owner's yes. Calls are answered one after another, in their order, so a
+/// picture being fetched never lets a later call overtake it.
+@MainActor
 final class AssistantService {
     static let onKey = "assistants.on"
     static let allowedKey = "assistants.allowed"
@@ -15,43 +17,69 @@ final class AssistantService {
     }
 
     private let model: AppModel
-    private let defaults: UserDefaults
     private var watch: (any DispatchSourceFileSystemObject)?
+    private var queue: [AssistantMailbox.Letter] = []
+    private var working = false
+    private var running = false
 
-    init(model: AppModel, defaults: UserDefaults = .standard) {
+    init(model: AppModel) {
         self.model = model
-        self.defaults = defaults
     }
 
+    /// While assistants are on. Turning them off ends the watch at once.
     func start() {
-        guard watch == nil, let mailbox = Self.mailbox, (try? mailbox.open()) != nil else { return }
+        guard !running else { return }
+        running = true
+        guard let mailbox = Self.mailbox, (try? mailbox.open()) != nil else { return }
         let folder = open(mailbox.folder.path, O_EVTONLY)
         guard folder >= 0 else { return }
         let watch = DispatchSource.makeFileSystemObjectSource(fileDescriptor: folder, eventMask: .write, queue: .main)
         watch.setEventHandler { [weak self] in
-            MainActor.assumeIsolated { self?.answerAll(from: mailbox) }
+            MainActor.assumeIsolated { self?.collect(from: mailbox) }
         }
         watch.setCancelHandler { close(folder) }
         watch.resume()
         self.watch = watch
         // What was asked while Cram was still opening.
-        answerAll(from: mailbox)
+        collect(from: mailbox)
     }
 
-    private func answerAll(from mailbox: AssistantMailbox) {
-        for letter in mailbox.take(now: Date()) {
-            try? mailbox.reply(answer(letter.call), to: letter.id)
+    func stop() {
+        running = false
+        watch?.cancel()
+        watch = nil
+        queue.removeAll()
+    }
+
+    private func collect(from mailbox: AssistantMailbox) {
+        guard running else { return }
+        queue.append(contentsOf: mailbox.take(now: Date()))
+        answerNext(from: mailbox)
+    }
+
+    private func answerNext(from mailbox: AssistantMailbox) {
+        guard running, !working, let letter = queue.first else { return }
+        working = true
+        Task { [weak self] in
+            guard let self else { return }
+            let answer = await self.answer(letter.call)
+            // A copy an assistant started answers by itself once the owner turns assistants off.
+            let reply = self.running ? answer : Self.off
+            try? mailbox.reply(reply, to: letter.id)
+            self.queue.removeFirst()
+            self.working = false
+            self.answerNext(from: mailbox)
         }
     }
 
-    private func answer(_ call: AssistantCall) -> AssistantAnswer {
-        guard defaults.bool(forKey: Self.onKey) else { return Self.off }
-        guard defaults.stringArray(forKey: Self.allowedKey)?.contains(call.assistant) == true else {
+    private func answer(_ call: AssistantCall) async -> AssistantAnswer {
+        guard model.assistantsEnabled else { return Self.off }
+        guard model.allowedAssistants.contains(call.assistant) else {
+            model.assistantAsked(call.assistant)
             return AssistantAnswer(
                 "The owner has not allowed \(call.assistant) yet. Ask them to allow it in Cram, then try again.",
                 isError: true)
         }
-        var library = model.library
-        return AssistantDesk.answer(call, in: &library, now: Date())
+        return await model.answer(call)
     }
 }

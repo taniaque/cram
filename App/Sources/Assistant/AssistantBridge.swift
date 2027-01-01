@@ -11,7 +11,7 @@ enum AssistantBridge {
         signal(SIGPIPE, SIG_IGN)
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
         var conversation = AssistantConversation(
-            appVersion: version, instructions: AssistantDesk.instructions, tools: AssistantDesk.tools, deliver: deliver)
+            appVersion: version, instructions: AssistantDesk.instructions, tools: AssistantDesk.allTools, deliver: deliver)
         while let line = readLine() {
             guard let answer = conversation.answer(to: line) else { continue }
             FileHandle.standardOutput.write(Data((answer + "\n").utf8))

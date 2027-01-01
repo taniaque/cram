@@ -5,17 +5,6 @@ import SwiftUI
 enum Start {
     static func main() {
         if CommandLine.arguments.contains(AssistantBridge.argument) { AssistantBridge.run() }
-        if CommandLine.arguments.contains("--picture"), let address = CommandLine.arguments.last {
-            Task {
-                do throws(PictureHelper.Problem) {
-                    print("picture of \(try await PictureHelper.picture(at: address).count) bytes")
-                } catch {
-                    print("no picture: \(error.text)")
-                }
-                exit(0)
-            }
-            dispatchMain()
-        }
         CramApp.main()
     }
 }
@@ -95,8 +84,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        model.onAssistantsToggle = { [weak self] in
+            guard let self else { return }
+            if self.model.assistantsEnabled { self.assistants.start() } else { self.assistants.stop() }
+        }
         let arguments = CommandLine.arguments
-        if !arguments.contains("--sample"), !arguments.contains("--snapshots") { assistants.start() }
+        if !arguments.contains("--sample"), !arguments.contains("--snapshots"), model.assistantsEnabled {
+            assistants.start()
+        }
     }
 
     func applicationDidBecomeActive(_ notification: Notification) {
