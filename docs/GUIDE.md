@@ -38,7 +38,7 @@ Cram still shows every follow-up in the app when notifications are off.
 
 ## 3. Every day
 ### Today
-- **Talk to** lists follow-ups due today or late. It also lists someone with a birthday today until you log something with them. The first seven show; **Show all** lists the rest.
+- **Talk to** lists follow-ups due today or whose day has passed. It also lists someone with a birthday today until you log something with them. The first seven show; **Show all** lists the rest.
 - Click a line to unfold its follow-up buttons and note box. **Open full profile** opens the whole page.
 - The seven-day strip shows who is coming. Drag a person's circle onto a day to set that follow-up. Click a circle for a small card, or **+3** for the others of that day.
 - When three or fewer people are waiting, **Worth a hello** suggests three people, each with a reason: something you wrote about them around this date in an earlier year, a silence of more than three months, or somebody you have not written about yet. People you just imported are suggested after a week. **Others** shows more.
@@ -88,7 +88,7 @@ The first matching word usually decides. `Met Amina for lunch` is **Over a meal*
 - **Rhythm:** Choose how often to hear from somebody with **Set a rhythm** after the follow-up, or **People > Rhythm**. **Got in touch** and a note without a date plan the next day by it; a date in a note still wins. **No rhythm** ends it. For somebody under **Don’t suggest**, choosing a rhythm suggests them again and plans a follow-up; **Don’t suggest** clears both.
 - **Don’t suggest:** For somebody you want to keep but not be reminded of, click the follow-up line and choose **Don’t suggest**. It is also in the menu of a right-click on a person and in the **People** menu. Their page and history stay. Cram clears the follow-up, stops suggesting them and stops their birthday notices, their family's included. A day you set yourself still counts. In **Everyone** they stand under **Not suggested**. **Suggest again** turns it round.
 - **No reply:** When a call, email or note got no answer, click **No reply?** beside **Last time**. Writing `Emailed again, no reply` does the same. The person stays, but Cram stops suggesting them, and **Everyone > No reply** lists everybody who has not answered. Your next note ends it, or click **They replied**. A day you set yourself still counts.
-- **Late people:** **Spread out** appears on Today with five or more late people. **People > Spread out late people…** works with two or more. Cram gives every late person a new day over the next two weeks, skipping weekends.
+- **People waiting:** In **Everyone**, people whose follow-up day has passed stand under **Waiting**. Their row says when you were last in touch, such as “3 weeks ago”, or “No reply since 6 December” when they have not answered; a day that has passed without any history shows its date instead. **Spread out** appears on Today with five or more of them. **People > Spread out people waiting…** works with two or more. Cram gives each of them a new day over the next two weeks, skipping weekends.
 - **Promises:** Under **Before you meet**, click **Add what you promised** beside **You promised**. Type, then click elsewhere to save. **Kept** or **People > Promise kept** clears it. Undo brings it back.
 - **Birthdays:** Choose **Edit person** and fill in **Birthday**. Day and month are needed; year is optional. Save. On the day, the person stays in **Talk to** until you log something with them.
 - **Family:** Under **Before you meet > Family**, click **Add family**. Enter a name and **Relation**, with a birthday or note if you wish. Click **Save**. Choose a suggestion to link someone already in Cram. The link shows on both pages and uses that person's birthday. A click elsewhere on the page keeps what you typed too; **Escape** leaves without saving. Click a line to open or edit it; right-click for **Remove from family**.
@@ -175,7 +175,7 @@ Cram groups people into one follow-up notification for a day, and one birthday n
 - “This file is cut off at the end” means that the download stopped early. Download it from LinkedIn again.
 
 ### Undo
-Click **Undo** in the message at the bottom of the window soon after a change. You can also choose **Edit > Undo**. Cram keeps up to 50 steps while it stays open. One Undo reverses a whole import or spread of late people. Quitting clears the undo history.
+Click **Undo** in the message at the bottom of the window soon after a change. You can also choose **Edit > Undo**. Cram keeps up to 50 steps while it stays open. One Undo reverses a whole import or a spread of people waiting. Quitting clears the undo history.
 
 ### A damaged file
 If Cram says some records could not be read, it names the files. Readable records still open. Files it cannot decode are moved to **Unreadable** inside `Library`, with their contents unchanged. Do not delete that folder. Restore a good backup to bring back missing people.

@@ -66,7 +66,7 @@ extension DayPlan.Hello {
     #expect(plan.waiting.map(\.person.name) == [
         "Zulu Late", "Alpha Late", "Aaron Due", "Bella Due", "Birthday Bri", "Future Fay"
     ])
-    #expect(plan.waiting.map(\.late) == ["5 days late", "1 day late", nil, nil, nil, nil])
+    #expect(plan.waiting.map(\.passed) == [true, true, false, false, false, false])
     #expect(plan.waiting.map(\.birthday) == [nil, nil, nil, nil, "Turns 37 today", "Turns 37 today"])
     #expect(plan.waiting.map(\.id) == plan.waiting.map(\.person.id))
     #expect(plan.summary == "Six people to talk to, and 2 birthdays.")
@@ -102,7 +102,7 @@ extension DayPlan.Hello {
                     followUp: day("2027-01-08"))
     let plan = DayPlan(people: [mei], today: today)
     #expect(plan.waiting.count == 1)
-    #expect(plan.waiting[0].late == "2 days late")
+    #expect(plan.waiting[0].passed)
     #expect(plan.waiting[0].birthday == "Turns 38 today")
     #expect(plan.summary == "One person to talk to, and Mei Tanaka turns 38.")
 }

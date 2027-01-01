@@ -18,11 +18,11 @@ extension PeopleFilter {
 }
 
 public enum DueSection: Int, CaseIterable, Sendable {
-    case late, today, nextTwoWeeks, later, noDate, quiet
+    case waiting, today, nextTwoWeeks, later, noDate, quiet
 
     public var title: String {
         switch self {
-        case .late: return "Late"
+        case .waiting: return "Waiting"
         case .today: return "Today"
         case .nextTwoWeeks: return "Next two weeks"
         case .later: return "Later"
@@ -92,7 +92,7 @@ public struct PeopleList: Sendable {
             let section: DueSection
             if let due = entry.person.followUp {
                 let days = due.days(until: today)
-                if days > 0 { section = .late }
+                if days > 0 { section = .waiting }
                 else if days == 0 { section = .today }
                 else if days >= -14 { section = .nextTwoWeeks }
                 else { section = .later }

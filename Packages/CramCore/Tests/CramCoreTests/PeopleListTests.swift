@@ -22,13 +22,13 @@ private func person(
     ], groups: [], today: today)
 
     let sections = list.sections(.everyone)
-    #expect(sections.map(\.id) == [.late, .today, .nextTwoWeeks, .later, .noDate])
+    #expect(sections.map(\.id) == [.waiting, .today, .nextTwoWeeks, .later, .noDate])
     #expect(sections[0].people.map(\.name) == ["Late"])
     #expect(sections[1].people.map(\.name) == ["Today"])
     #expect(sections[2].people.map(\.name) == ["Tomorrow", "Two weeks"])
     #expect(sections[3].people.map(\.name) == ["Later"])
     #expect(sections[4].people.map(\.name) == ["No date"])
-    #expect(DueSection.allCases.map(\.title) == ["Late", "Today", "Next two weeks", "Later", "No date yet", "Not suggested"])
+    #expect(DueSection.allCases.map(\.title) == ["Waiting", "Today", "Next two weeks", "Later", "No date yet", "Not suggested"])
 }
 
 @Test func filtersAndCachedCountsExcludeDeletedPeople() {
@@ -63,7 +63,7 @@ private func person(
     let list = PeopleList(people: people, groups: [], today: today)
     #expect(list.count(.due) == 2)
     #expect(list.count(.today) == 2)
-    #expect(list.sections(.due).map(\.id) == [.late, .today])
+    #expect(list.sections(.due).map(\.id) == [.waiting, .today])
     #expect(list.sections(.due).flatMap(\.people).map(\.name) == ["Late", "Today"])
     #expect(list.sections(.today).flatMap(\.people).map(\.name) == ["Late", "Today"])
 }

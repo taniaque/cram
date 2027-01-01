@@ -82,11 +82,11 @@ struct PeopleColumnView: View {
                             ForEach(rows) { row in
                                 switch row {
                                 case .heading(let section):
-                                    SectionHeading(title: section.title, late: section == .late)
+                                    SectionHeading(title: section.title)
                                         .padding(.top, 16)
                                         .transition(rowTransition)
                                 case .notesHeading:
-                                    SectionHeading(title: "In your notes", late: false)
+                                    SectionHeading(title: "In your notes")
                                         .padding(.top, 16)
                                         .transition(rowTransition)
                                 case .person(let person, let snippet):
@@ -237,8 +237,7 @@ struct PeopleColumnView: View {
 
     private func personRow(_ person: Person, snippet: NoteSnippet? = nil) -> some View {
         PersonRowView(
-            focus: $focus, person: person, snippet: snippet,
-            late: person.followUp.map { $0 < model.today } == true
+            focus: $focus, person: person, snippet: snippet
         ) {
             choose(person.id)
             focus = .list
@@ -339,7 +338,13 @@ struct PeopleColumnView: View {
             parts.append(person.organisation)
         }
         if let due = person.followUp {
-            parts.append(DueText.short(due, today: model.today))
+            if due < model.today {
+                // A small first letter, as the row reads on after the name: "last in touch 3 weeks ago".
+                let words = DueText.long(for: person, today: model.today)
+                parts.append(String(words.prefix(1)).lowercased() + words.dropFirst())
+            } else {
+                parts.append(DueText.short(due, today: model.today))
+            }
         }
         if let group = person.groupID.flatMap({ model.library.group($0) }) {
             parts.append(group.name)
@@ -464,11 +469,10 @@ private enum ListRow: Identifiable {
 
 private struct SectionHeading: View {
     let title: String
-    let late: Bool
 
     var body: some View {
         HStack {
-            Text(title).font(.listHeading).foregroundStyle(late ? Palette.late : Palette.ink)
+            Text(title).font(.listHeading).foregroundStyle(Palette.ink)
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
         }

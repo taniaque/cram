@@ -339,18 +339,18 @@ struct TodayView: View {
     }
 }
 
-/// The quiet way to give late people a new day. It appears with five or more, and stays while its
-/// popover is open even when fewer are late, so the popover has something to point at.
+/// The quiet way to give the people whose day has passed a new day. It appears with five or more,
+/// and stays while its popover is open even when fewer are waiting, so the popover has something to point at.
 private struct SpreadOutButton: View {
     @Environment(AppModel.self) private var model
     @Environment(WindowState.self) private var window
 
     var body: some View {
         @Bindable var window = window
-        if model.day.waiting.filter({ $0.late != nil }).count >= 5 || window.catchUpOpen {
+        if model.day.waiting.filter(\.passed).count >= 5 || window.catchUpOpen {
             Button("Spread out") { window.catchUpOpen = true }
                 .buttonStyle(.plain).font(.small).foregroundStyle(Palette.action)
-                .accessibilityLabel("Spread out late people")
+                .accessibilityLabel("Spread out people waiting")
                 .popover(isPresented: $window.catchUpOpen, arrowEdge: .bottom) { CatchUpView() }
         }
     }
@@ -455,7 +455,7 @@ private struct WaitingLine: View {
     private var label: String { Self.label(for: waiting) }
 
     static func label(for waiting: DayPlan.Waiting) -> String {
-        [waiting.person.name, waiting.person.organisation, waiting.late ?? ""]
+        [waiting.person.name, waiting.person.organisation, waiting.passed ? waiting.last?.ago ?? "" : ""]
             .filter { !$0.isEmpty }.joined(separator: ", ")
     }
 }

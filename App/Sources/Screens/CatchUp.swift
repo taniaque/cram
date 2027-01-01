@@ -1,18 +1,18 @@
 import CramCore
 import SwiftUI
 
-/// The question behind "Spread out": give all the late people a new day over the next two weeks.
+/// The question behind "Spread out": give everyone whose day has passed a new day over the next two weeks.
 struct CatchUpView: View {
     @Environment(AppModel.self) private var model
     @Environment(WindowState.self) private var window
 
-    private var lateCount: Int {
-        model.day.waiting.filter { $0.late != nil }.count
+    private var passedCount: Int {
+        model.day.waiting.filter(\.passed).count
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Give \(lateCount == 1 ? "1 late person" : "\(lateCount) late people") a new day?")
+            Text(passedCount == 1 ? "Give 1 person a new day?" : "Give \(passedCount) people a new day?")
                 .font(.bodyStrong)
                 .foregroundStyle(Palette.ink)
             Text("They are spread over the next two weeks, the longest waiting first. Everyone else stays as they are.")

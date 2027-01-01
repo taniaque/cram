@@ -8,7 +8,7 @@ struct FollowUpLine: View {
     var showsDay = true
     @State private var pickingDate = false
 
-    private var late: Bool { person.followUp.map { $0 < model.today } == true }
+    private var passed: Bool { person.followUp.map { $0 < model.today } == true }
     private var notSuggested: Bool { person.isQuiet && person.followUp == nil }
 
     var body: some View {
@@ -54,8 +54,9 @@ struct FollowUpLine: View {
             HStack(spacing: 9) {
                 Image(systemName: "calendar").font(.system(size: 17, weight: .medium))
                     .foregroundStyle(notSuggested ? Palette.secondary : Palette.rose).accessibilityHidden(true)
-                Text(notSuggested ? "Not suggested" : person.followUp.map { DueText.long($0, today: model.today) } ?? "Set a follow-up")
-                    .foregroundStyle(late ? Palette.late : notSuggested ? Palette.secondary : Palette.ink)
+                Text(notSuggested ? "Not suggested" : person.followUp == nil
+                    ? "Set a follow-up" : DueText.long(for: person, today: model.today))
+                    .foregroundStyle(notSuggested ? Palette.secondary : Palette.ink)
                     .fixedSize(horizontal: false, vertical: true)
                     .multilineTextAlignment(.leading)
             }
@@ -63,7 +64,13 @@ struct FollowUpLine: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help("Choose a follow-up date")
+        .help(helpText)
+    }
+
+    /// A passed day is still a plan: the help says the day in full and how to change it.
+    private var helpText: String {
+        guard passed, let due = person.followUp else { return "Choose a follow-up date" }
+        return "Planned for \(DueText.dateWithWeekday(due, today: model.today)). Click to choose another day"
     }
 
     private var pills: some View {

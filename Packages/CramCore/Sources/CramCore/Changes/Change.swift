@@ -56,7 +56,7 @@ public enum Change: Sendable {
         case .moveGroups: return "Move groups"
         case .importPeople: return "Import people"
         case .restoreBackup: return "Restore backup"
-        case .spreadLatePeople: return "Spread out late people"
+        case .spreadLatePeople: return "Spread out people waiting"
         case .byAssistant(let assistant): return "\(assistant)’s change"
         case .addPictures: return "Add pictures"
         case .takeBack: return "Take back"
@@ -66,7 +66,7 @@ public enum Change: Sendable {
     /// The words shown once the change is saved, or nil when the change says nothing, as moving
     /// groups does. `followUp` is the person's next follow-up after the change, `rhythm` their
     /// rhythm, `kind` the type of a history entry, `imported` and `updated` how many people an import added and changed,
-    /// `spread` how many late people were given a new day, and `alsoOn` on whose pages a new
+    /// `spread` how many people waiting were given a new day, and `alsoOn` on whose pages a new
     /// entry stands besides the one where it was written, and `pictures` how many pictures were put
     /// on their people.
     public func notice(

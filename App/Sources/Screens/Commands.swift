@@ -75,7 +75,7 @@ final class WindowState {
     }
     /// A group waiting for the delete question, from the menu, the context menu or VoiceOver.
     var groupToDelete: PersonGroup?
-    /// The "spread out late people" popover, shared by the Late heading button and the People menu.
+    /// The "spread out people waiting" popover, shared by the Spread out button and the People menu.
     var catchUpOpen = false
 
     private static let draftsKey = "noteDrafts"
@@ -202,11 +202,11 @@ struct ScreenCommands: Commands {
             }
             .disabled(selectedPerson?.promised.isEmpty ?? true || sheetOpen)
             Divider()
-            Button("Spread out late people…") {
+            Button("Spread out people waiting…") {
                 show(.today)
                 window.catchUpOpen = true
             }
-            .disabled(lateCount < 2 || sheetOpen)
+            .disabled(passedCount < 2 || sheetOpen)
             Divider()
             Button("Write a note") {
                 if model.filter == .today, model.pageInToday == nil { model.openInToday = model.selection }
@@ -285,8 +285,8 @@ struct ScreenCommands: Commands {
         model.setRhythm(rhythm, for: id)
     }
 
-    /// The late people of the day's talk-to list.
-    private var lateCount: Int {
-        model.day.waiting.filter { $0.late != nil }.count
+    /// The people of the day's talk-to list whose follow-up day has passed.
+    private var passedCount: Int {
+        model.day.waiting.filter(\.passed).count
     }
 }

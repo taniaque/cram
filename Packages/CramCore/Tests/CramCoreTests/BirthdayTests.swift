@@ -339,13 +339,13 @@ private func member(
 }
 
 @Test func theLateSentenceStaysWithTheFirstFollowUpNeverWithABirthday() {
-    let late = person("Late Lina", followUp: day("2027-01-05"))
+    let passed = person("Late Lina", followUp: day("2027-01-05"))
     let amina = person("Amina Okello", birthday: Birthday(day: 9, month: 1, year: 1986))
     let soon = person("Soon Mei", followUp: day("2027-01-10"))
-    let reminders = ReminderPlanner.plan([late, amina, soon], today: day("2027-01-09"), currentHour: 8)
+    let reminders = ReminderPlanner.plan([passed, amina, soon], today: day("2027-01-09"), currentHour: 8)
     #expect(reminders.map(\.id) == ["birthday-2027-01-09", "followup-2027-01-10"])
     #expect(reminders[0].body == "")
-    #expect(reminders[1].body == "1 other is late.")
+    #expect(reminders[1].body == "1 other is still waiting.")
 }
 
 @Test func anExpectedBabyAndTheDayOfBirthItselfGetNoReminder() {
@@ -610,12 +610,12 @@ private func member(
 
 @Test func aDeliveredFollowUpStaysWhenTheNumberOfLatePeopleChanges() {
     let mei = person("Mei Tanaka", role: "Buyer", followUp: day("2027-01-06"))
-    let late = person("Jonas Lindqvist", followUp: day("2027-01-02"))
+    let passed = person("Jonas Lindqvist", followUp: day("2027-01-02"))
     let other = person("Sofie Madsen", followUp: day("2027-01-03"))
-    let reminder = ReminderPlanner.plan([mei, late], today: day("2027-01-06"), currentHour: 8)[0]
-    #expect(reminder.body.hasSuffix("1 other is late."))
+    let reminder = ReminderPlanner.plan([mei, passed], today: day("2027-01-06"), currentHour: 8)[0]
+    #expect(reminder.body.hasSuffix("1 other is still waiting."))
     let delivered = DeliveredReminder(id: reminder.id, title: reminder.title, body: reminder.body)
-    for people in [[mei], [mei, late], [mei, late, other]] {
+    for people in [[mei], [mei, passed], [mei, passed, other]] {
         #expect(ReminderPlanner.deliveredToRemove([delivered], people: people, today: day("2027-01-06"), enabled: true).isEmpty)
     }
 }

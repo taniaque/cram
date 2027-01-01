@@ -144,35 +144,35 @@ func aMidnightThatDoesNotExistStillGivesOneDay(_ m: Moment) {
         person("Mei Chen", followUp: day("2027-01-14")),
     ]
 
-    // In Berlin, "today" still means 16 January: Amina is today, Bruno and Mei are late.
+    // In Berlin, "today" still means 16 January: Amina is today, Bruno and Mei have passed days.
     let inBerlin = PeopleList(people: people, groups: [], today: berlinDay)
     #expect(inBerlin.count(.today) == 3)
     #expect(inBerlin.count(.upcoming) == 0)
     let berlinSections = inBerlin.sections(.today)
-    #expect(berlinSections.map(\.id) == [.late, .today])
-    #expect(berlinSections.first { $0.id == .late }?.people.map(\.name) == ["Mei Chen", "Bruno Costa"])
+    #expect(berlinSections.map(\.id) == [.waiting, .today])
+    #expect(berlinSections.first { $0.id == .waiting }?.people.map(\.name) == ["Mei Chen", "Bruno Costa"])
     #expect(berlinSections.first { $0.id == .today }?.people.map(\.name) == ["Amina Okello"])
 
-    // In New York it is still 15 January: Bruno is today, Mei is late, Amina is upcoming.
+    // In New York it is still 15 January: Bruno is today, Mei's day has passed, Amina is upcoming.
     let inNewYork = PeopleList(people: people, groups: [], today: newYorkDay)
     #expect(inNewYork.count(.today) == 2)
     #expect(inNewYork.count(.upcoming) == 1)
     let yorkSections = inNewYork.sections(.today)
-    #expect(yorkSections.first { $0.id == .late }?.people.map(\.name) == ["Mei Chen"])
+    #expect(yorkSections.first { $0.id == .waiting }?.people.map(\.name) == ["Mei Chen"])
     #expect(yorkSections.first { $0.id == .today }?.people.map(\.name) == ["Bruno Costa"])
     let yorkUpcoming = inNewYork.sections(.upcoming).flatMap(\.people).map(\.name)
     #expect(yorkUpcoming == ["Amina Okello"])
 
     let berlinReminders = ReminderPlanner.plan(people, today: berlinDay, currentHour: 8)
     #expect(berlinReminders.map(\.day) == [day("2027-01-16")])
-    #expect(berlinReminders[0].body.contains("2 others are late."))
+    #expect(berlinReminders[0].body.contains("2 others are still waiting."))
 
     let yorkReminders = ReminderPlanner.plan(people, today: newYorkDay, currentHour: 8)
     #expect(yorkReminders.map(\.day) == [day("2027-01-15"), day("2027-01-16")])
-    #expect(yorkReminders[0].body.contains("1 other is late."))
+    #expect(yorkReminders[0].body.contains("1 other is still waiting."))
 }
 
-/// Twelve people over the week of Monday 1 March 2027, two of them already late.
+/// Twelve people over the week of Monday 1 March 2027, two of them with days already passed.
 private func weekPeople() -> [Person] {
     [
         person("Lena Braun", followUp: day("2027-02-26")),
@@ -230,7 +230,7 @@ private func weekPeople() -> [Person] {
         guard let due = entry.followUp, due >= weekStart else { continue }
         #expect(announced[entry.id] == [due])
     }
-    // The two who were already late are never announced again.
+    // The two whose days had passed are never announced again.
     #expect(announced[people[0].id] == nil)
     #expect(announced[people[1].id] == nil)
 }
@@ -239,15 +239,15 @@ private func weekPeople() -> [Person] {
     let people = weekPeople()
     let firstMorning = ReminderPlanner.plan(people, today: day("2027-03-01"), currentHour: 8)
     #expect(firstMorning[0].day == day("2027-03-01"))
-    #expect(firstMorning[0].body == "Amina Okello, Jonas Lindqvist 2 others are late.")
+    #expect(firstMorning[0].body == "Amina Okello, Jonas Lindqvist 2 others are still waiting.")
 
     let wednesdayMorning = ReminderPlanner.plan(people, today: day("2027-03-03"), currentHour: 8)
     #expect(wednesdayMorning[0].day == day("2027-03-03"))
-    #expect(wednesdayMorning[0].body.hasSuffix("5 others are late."))
+    #expect(wednesdayMorning[0].body.hasSuffix("5 others are still waiting."))
 
     let firstEvening = ReminderPlanner.plan(people, today: day("2027-03-01"), currentHour: 21)
     #expect(firstEvening[0].day == day("2027-03-02"))
-    #expect(firstEvening[0].body == "4 others are late.")
+    #expect(firstEvening[0].body == "4 others are still waiting.")
 }
 
 @Test func fiveHundredPeopleOnOneDayMakeOneReadableReminder() {
@@ -267,6 +267,7 @@ private func weekPeople() -> [Person] {
 }
 
 /// The number of days a short due text stands for, so the range test can check it never jumps backwards.
+/// Only days from today on carry a number any more; a passed day shows a date instead.
 private func amountIn(_ text: String) -> Int {
     if text == "Today" { return 0 }
     if text == "Tomorrow" { return 1 }
@@ -279,18 +280,22 @@ private func amountIn(_ text: String) -> Int {
     case "month", "months": multiplier = 30
     default: multiplier = 365
     }
-    return text.hasSuffix("late") ? -(value * multiplier) : value * multiplier
+    return value * multiplier
 }
 
 @Test func shortTextOverAWideRangeNeverJumpsBackwardsAndIsNeverEmpty() {
     let today = day("2027-06-15")
     var previous = Int.min
-    for offset in -400...800 {
+    for offset in 0...800 {
         let text = DueText.short(today.adding(days: offset), today: today)
         #expect(!text.isEmpty)
         let value = amountIn(text)
         #expect(value >= previous)
         previous = value
+    }
+    // A day that has passed still says something, as a date.
+    for offset in -400..<0 {
+        #expect(!DueText.short(today.adding(days: offset), today: today).isEmpty)
     }
 }
 

@@ -118,7 +118,7 @@ private func notification(_ reminder: Reminder) -> DeliveredReminder {
     people.append(person("Late Omar", followUp: day("2027-01-11")))
     let current = ReminderPlanner.plan(people, today: day("2027-01-12"), currentHour: 8)[0]
     let names = "Ana Zulu, Ben Zulu, Cleo Zulu, Dov Zulu, Esme Zulu and 2 more"
-    for body in [current.body, names + " 2 others are late.", names + ". 2 others are late."] {
+    for body in [current.body, names + " 2 others are still waiting.", names + ". 2 others are still waiting."] {
         let delivered = DeliveredReminder(id: current.id, title: current.title, body: body)
         #expect(ReminderPlanner.deliveredToRemove(
             [delivered], people: people, today: day("2027-01-12"), enabled: true
@@ -132,7 +132,7 @@ private func notification(_ reminder: Reminder) -> DeliveredReminder {
     for role in ["", "Director"] {
         let amina = person("Amina Okello", role: role, followUp: day("2027-01-13"))
         let reminder = ReminderPlanner.plan([amina, mei, jonas], today: day("2027-01-12"), currentHour: 8)[0]
-        #expect(reminder.body.hasSuffix("2 others are late."))
+        #expect(reminder.body.hasSuffix("2 others are still waiting."))
         #expect(ReminderPlanner.deliveredToRemove(
             [notification(reminder)], people: [amina, mei, jonas], today: day("2027-01-13"), enabled: true
         ).isEmpty)

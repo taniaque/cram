@@ -28,13 +28,12 @@ struct PersonRowView: View {
     @FocusState.Binding var focus: WindowFocus?
     let person: Person
     var snippet: NoteSnippet? = nil
-    var late = false
     var openPerson: () -> Void = {}
 
     private var selected: Bool { model.selection == person.id }
 
     private var dueText: String? {
-        person.followUp.map { DueText.short($0, today: model.today) }
+        DueText.short(for: person, today: model.today)
     }
 
     var body: some View {
@@ -56,7 +55,7 @@ struct PersonRowView: View {
                 Spacer(minLength: 4)
                 if let due = dueText {
                     Text(due)
-                        .font(.tiny).foregroundStyle(late ? Palette.late : Palette.secondary)
+                        .font(.tiny).foregroundStyle(Palette.secondary)
                         .lineLimit(1)
                         .layoutPriority(2)
                 }

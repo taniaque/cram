@@ -35,8 +35,8 @@ private func person(
     #expect(early.count == 1)
     let atNine = ReminderPlanner.plan(people, today: day("2027-01-13"), currentHour: 9, hour: 9)
     #expect(atNine.isEmpty)
-    let late = ReminderPlanner.plan(people, today: day("2027-01-13"), currentHour: 21, hour: 9)
-    #expect(late.isEmpty)
+    let evening = ReminderPlanner.plan(people, today: day("2027-01-13"), currentHour: 21, hour: 9)
+    #expect(evening.isEmpty)
 }
 
 @Test func chosenHourControlsTheReminderAndTheCutoff() {
@@ -161,7 +161,7 @@ private func person(
     people.append(person("Late Lina", followUp: day("2027-01-10")))
     people.append(person("Late Omar", followUp: day("2027-01-11")))
     let reminder = ReminderPlanner.plan(people, today: day("2027-01-12"), currentHour: 8)[0]
-    #expect(reminder.body == "Ana Zulu, Ben Zulu, Cleo Zulu, Dov Zulu, Esme Zulu and 2 more. 2 others are late.")
+    #expect(reminder.body == "Ana Zulu, Ben Zulu, Cleo Zulu, Dov Zulu, Esme Zulu and 2 more. 2 others are still waiting.")
 }
 
 @Test func latePeopleAreMentionedOnTheEarliestReminderOnly() {
@@ -173,12 +173,12 @@ private func person(
     ]
     let reminders = ReminderPlanner.plan(people, today: day("2027-01-12"), currentHour: 8)
     #expect(reminders.count == 2)
-    #expect(reminders[0].body == "Designer. 2 others are late.")
+    #expect(reminders[0].body == "Designer. 2 others are still waiting.")
     #expect(reminders[1].body == "Acme.")
-    let oneLate = ReminderPlanner.plan(
+    let onePassed = ReminderPlanner.plan(
         [person("Late Lina", followUp: day("2027-01-10")), person("Soon Amina", organisation: "Acme", followUp: day("2027-01-14"))],
         today: day("2027-01-12"), currentHour: 8)
-    #expect(oneLate[0].body == "Acme. 1 other is late.")
+    #expect(onePassed[0].body == "Acme. 1 other is still waiting.")
 }
 
 @Test func peopleAreOrderedByNameIgnoringCaseAndAccents() {
@@ -198,7 +198,7 @@ private func person(
     ]
     let reminders = ReminderPlanner.plan(people, today: day("2027-01-13"), currentHour: 12)
     #expect(reminders.count == 1)
-    #expect(reminders[0].body == "1 other is late.")
+    #expect(reminders[0].body == "1 other is still waiting.")
     #expect(reminders[0].people == [people[1].id])
 }
 

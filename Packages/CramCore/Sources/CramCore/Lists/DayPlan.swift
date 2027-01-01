@@ -20,17 +20,17 @@ public struct DayPlan: Sendable {
         public let person: Person
         /// What was last talked about and how long ago. Nil without history.
         public let last: Last?
-        /// DueText.short words when the follow-up is late, nil when due today or here for a birthday only.
-        public let late: String?
+        /// True when the day of the follow-up is before today; false when due today or here for a birthday only.
+        public let passed: Bool
         /// Birthdays.today words for the birthdays today on this page, two joined with ", ".
         public let birthday: String?
 
         public var id: Person.ID { person.id }
 
-        public init(person: Person, last: Last?, late: String?, birthday: String?) {
+        public init(person: Person, last: Last?, passed: Bool, birthday: String?) {
             self.person = person
             self.last = last
-            self.late = late
+            self.passed = passed
             self.birthday = birthday
         }
     }
@@ -131,12 +131,7 @@ public struct DayPlan: Sendable {
             let entries = todayBirthdays[person.id] ?? []
             let loggedToday = person.history.first?.day == today
             if !due && (entries.isEmpty || loggedToday) { continue }
-            let late: String?
-            if let followUp = person.followUp, followUp < today {
-                late = DueText.short(followUp, today: today)
-            } else {
-                late = nil
-            }
+            let passed = person.followUp.map { $0 < today } ?? false
             let birthday = entries.isEmpty ? nil : Self.birthdayWords(entries, today: today)
             let last = person.history.first.map { newest in
                 let words = person.history.first { !Self.saysNothing($0) }.map { entry in
@@ -148,7 +143,7 @@ public struct DayPlan: Sendable {
                     ago: DueText.ago(newest.day, today: today)
                         + (person.noReplySince == nil ? "" : ", no reply"))
             }
-            waiting.append(Waiting(person: person, last: last, late: late, birthday: birthday))
+            waiting.append(Waiting(person: person, last: last, passed: passed, birthday: birthday))
         }
         waiting.sort { a, b in
             let rankA = Self.waitingRank(a.person, today: today)
@@ -295,7 +290,7 @@ public struct DayPlan: Sendable {
         } else if !waiting.isEmpty {
             let entriesToday = waiting.flatMap { todayBirthdays[$0.person.id] ?? [] }
             let birthdayOnly = waiting.count == 1
-                && waiting[0].late == nil
+                && !waiting[0].passed
                 && !(waiting[0].person.followUp.map { $0 <= today } ?? false)
                 && entriesToday.count == 1
             if birthdayOnly {
@@ -342,7 +337,7 @@ public struct DayPlan: Sendable {
         self.inTouch = inTouch
     }
 
-    /// 0 late, 1 due today, 2 birthday only.
+    /// 0 a day that has passed, 1 due today, 2 birthday only.
     private static func waitingRank(_ person: Person, today: CalendarDay) -> Int {
         guard let followUp = person.followUp else { return 2 }
         if followUp < today { return 0 }
