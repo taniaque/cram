@@ -534,11 +534,11 @@ private func member(
     #expect(library.allPeople.first { $0.id == amina.id }?.birthday == nil)
 }
 
-@Test func backupAndRestoreKeepTheBirthdayAtVersionTwo() throws {
+@Test func backupAndRestoreKeepTheBirthdayAndStayAtVersionFive() throws {
     let amina = person("Amina Okello", birthday: Birthday(day: 3, month: 11, year: 2025))
     let backup = Backup(created: fixed, people: [amina], groups: [])
     let data = try backup.data()
-    #expect(String(data: data, encoding: .utf8)!.contains("\"version\":4"))
+    #expect(String(data: data, encoding: .utf8)!.contains("\"version\":5"))
     let restored = try Backup(data: data)
     #expect(restored.people.first?.birthday == amina.birthday)
 
@@ -597,10 +597,10 @@ private func member(
     #expect(ReminderPlanner.hasSomethingToRemember([quiet]))
 }
 
-@Test func aBackupKeepsQuietAndAnOldBackupStillOpens() throws {
+@Test func aBackupKeepsQuietAtVersionFiveAndAnOldBackupStillOpens() throws {
     let quiet = Person(name: "Daniel Mensah", isQuiet: true, created: fixed)
     let data = try Backup(created: fixed, people: [quiet], groups: []).data()
-    #expect(String(decoding: data, as: UTF8.self).contains("\"version\":4"))
+    #expect(String(decoding: data, as: UTF8.self).contains("\"version\":5"))
     #expect(try Backup(data: data).people.first?.isQuiet == true)
     let old = Data("""
         {"format":"cram-backup","version":1,"created":"2026-12-21T10:00:00Z","people":[{"id":"22222222-2222-2222-2222-222222222222","name":"Daniel Mensah","created":"2026-12-20T09:00:00Z","modified":"2026-12-21T10:00:00Z"}],"groups":[]}

@@ -146,12 +146,14 @@ public struct Library: Sendable, Equatable {
     }
 
     public mutating func log(
-        _ text: String, for id: Person.ID, today: CalendarDay,
+        _ text: String, for id: Person.ID, today: CalendarDay, day: CalendarDay? = nil,
         followUp: CalendarDay?, kind: InteractionKind, now: Date, kindIsChosen: Bool = false,
         introduced: [Person.ID] = [], metThrough: [IntroducedBy] = []
     ) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, var person = peopleByID[id], person.deleted == nil else { return }
+        // The entry can be about an earlier day; the follow-up rule counts from that day too.
+        let entryDay = day ?? today
         var others: [Person] = []
         for other in introduced.compactMap({ self.person($0) }) where other.id != id && !others.contains(where: { $0.id == other.id }) {
             others.append(other)
@@ -159,17 +161,17 @@ public struct Library: Sendable, Equatable {
         // One introduction is one entry: the same id in each history. The page where it was written
         // links to everybody, each of the others only to that page.
         var entry = Interaction(
-            day: today, text: text, kind: kind, kindIsChosen: kindIsChosen, created: now,
+            day: entryDay, text: text, kind: kind, kindIsChosen: kindIsChosen, created: now,
             introduced: others.map { PersonLink(personID: $0.id, name: $0.name) }
         )
         person.record(entry)
-        person.followUp = followUp ?? Self.nextFollowUp(person, today: today)
+        person.followUp = followUp ?? Self.nextFollowUp(person, today: entryDay)
         put(person, now: now)
         entry.introduced = [PersonLink(personID: id, name: person.name)]
         for var other in others {
             other.record(entry)
             // A date in the note is meant for the person of the page.
-            other.followUp = Self.nextFollowUp(other, today: today)
+            other.followUp = Self.nextFollowUp(other, today: entryDay)
             put(other, now: now)
         }
         for told in metThrough where told.introducer.id != told.newcomer.id {
@@ -195,6 +197,13 @@ public struct Library: Sendable, Equatable {
         guard var person = peopleByID[id], person.deleted == nil, person.isQuiet != quiet else { return }
         person.isQuiet = quiet
         if quiet { person.followUp = nil; person.rhythm = nil }
+        put(person, now: now)
+    }
+
+    /// "Hide from assistants" and "Show to assistants". Nothing else on the record changes.
+    public mutating func setPrivate(_ isPrivate: Bool, for id: Person.ID, now: Date) {
+        guard var person = peopleByID[id], person.deleted == nil, person.isPrivate != isPrivate else { return }
+        person.isPrivate = isPrivate
         put(person, now: now)
     }
 

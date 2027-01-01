@@ -6,8 +6,8 @@ Cram keeps your people, notes and follow-ups on your Mac. All names here are mad
 Cram needs macOS 14 or later. It runs on Apple silicon and Intel Macs.
 1. Sign in to GitHub; downloading artifacts needs a login. Open the Cram project's **Actions** tab.
 2. Open the newest successful **Build and test** run.
-3. Under **Artifacts**, download the Cram artifact from a successful **Mac app** job. It holds a zip whose name starts with `Cram-macos`. Each of them works on both kinds of Mac. GitHub downloads a zip.
-4. Unpack the download, then unpack the Cram zip inside it. Drag `Cram.app` to **Applications**.
+3. Under **Artifacts**, download one whose name starts with `Cram-macos`. Each of them works on both kinds of Mac.
+4. Open the zip to unpack it; Safari may already have done so. Drag `Cram.app` to **Applications**.
 5. Open Cram. The first time, macOS may say: “Apple could not verify ‘Cram’ is free of malware that may harm your Mac or compromise your privacy.” This is expected; the build has no signature from a paid Apple developer account.
 6. Open **System Settings > Privacy & Security**. Find the message about Cram. Click **Open Anyway**, then confirm.
 
@@ -137,7 +137,7 @@ When shown as links, email, phone and LinkedIn open the relevant app or website.
 | Type a letter or number in the sidebar or list | Start a search |
 
 ## 6. Your data
-Cram has no account, server or sync. It does not upload your library; your data stays on this Mac. Exported files stay where you save them unless you share them. Contact links can open another app or website.
+Cram has no account, server or sync. It does not upload your library; your data stays on this Mac. If you turn on assistants, they see what section 8 says. Exported files stay where you save them unless you share them. Contact links can open another app or website.
 Open **Cram > Settings…**. Under **Your data**, click **Show in Finder**. The data folder is `~/Library/Containers/io.github.taniaque.cram/Data/Library/Application Support/Cram/Library`. `library.json` stores the format version. **People** and **Groups** hold one JSON file per record.
 
 ### Backup and restore
@@ -177,3 +177,28 @@ Click **Undo** in the message at the bottom of the window soon after a change. Y
 ### A damaged file
 If Cram says some records could not be read, it names the files. Readable records still open. Files it cannot decode are moved to **Unreadable** inside `Library`, with their contents unchanged. Do not delete that folder. Restore a good backup to bring back missing people.
 If a backup is damaged, Cram leaves your library unchanged. Choose another `.crambackup` file. If the whole library cannot be opened, Cram becomes read-only to protect your files. Quit Cram and keep a copy of the data folder. Fix the cause named in the message, then reopen Cram. Once the library opens, restore a good backup if records are missing.
+
+## 8. Assistants
+An assistant such as Claude can add people, notes, follow-ups and pictures for you. It must run on the same Mac. This is off until you turn it on.
+
+### Turn it on
+1. Move Cram into your **Applications** folder.
+2. Open **Cram > Settings…**. Under **Assistants**, turn on **Let assistants work with Cram**.
+3. Click **Set up Claude**. The Claude app opens and asks whether to install Cram. Confirm there. For another assistant, click **Copy command for others** and paste it where that assistant asks for the command of a local MCP server.
+4. Ask the assistant for something, such as “Find Amina Okello in Cram”. The first time, Cram's icon jumps in the Dock. Open Cram and click **Allow**. Then ask again.
+
+### What it can do
+- It finds people by name, role or organisation. It sees names, roles, organisations and groups, and whether somebody has a picture. What it sees goes to the company that runs the assistant.
+- It adds people, writes notes, sets follow-ups and suggests pictures. It cannot delete anything.
+- It never sees notes, promises, birthdays, email addresses or phone numbers that are in Cram.
+- To keep somebody out completely, right-click them and choose **Hide from assistants**.
+
+### Look at what it added
+Click the blue line at the bottom of the sidebar, or choose **People > From Assistants**. Each change has **Take back**. After 100 changes you have not looked at, Cram takes no more until you have.
+
+### Pictures
+Ask for example “Find pictures for the people in Cram who have none”. The assistant looks for them and Cram shows them together, with the site each came from. Click **Not them** under the wrong ones, then **Use these pictures**. People share names, so look at each one.
+Cram has no internet access of its own. A separate small part fetches one picture at a time and cannot see your people. It takes pictures from public sites only and never from LinkedIn, which does not allow it.
+
+### Stop
+Turn the switch off, or click **Remove** beside one assistant. Remove Cram from the assistant's own settings too.

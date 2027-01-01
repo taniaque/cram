@@ -1,0 +1,15 @@
+{
+  "manifest_version": "0.3",
+  "name": "cram",
+  "display_name": "Cram",
+  "version": "1.0.0",
+  "description": "Add people, notes, follow-ups and pictures to Cram, your private address book on this Mac.",
+  "author": { "name": "Cram" },
+  "icon": "icon.png",
+  "server": {
+    "type": "binary",
+    "entry_point": "manifest.json",
+    "mcp_config": { "command": "/Applications/Cram.app/Contents/MacOS/Cram", "args": ["--assistant"] }
+  },
+  "compatibility": { "platforms": ["darwin"] }
+}

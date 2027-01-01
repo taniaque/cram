@@ -308,7 +308,7 @@ func libraryFolderSurvivesRandomDamage(seed: Int) throws {
         try files.createDirectory(at: folder.url, withIntermediateDirectories: true)
         let metadata = folder.url.appendingPathComponent("library.json")
         switch rng.int(in: 0..<5) {
-        case 0: try Data(#"{"version": 5}"#.utf8).write(to: metadata) // a newer version
+        case 0: try Data(#"{"version": 6}"#.utf8).write(to: metadata) // a newer version
         case 1: try Data("not json".utf8).write(to: metadata)
         case 2: try Data().write(to: metadata) // 0 bytes
         default: try Data(#"{"version": 1}"#.utf8).write(to: metadata)

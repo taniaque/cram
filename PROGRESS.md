@@ -44,10 +44,25 @@ Milestone 2, the screens, is merged. Cram builds, starts and quits on a real Mac
 
 Milestone 3, the first version on the owner's Mac: accessibility pass, keyboard only, 5,000 people, first release build.
 
+- [x] First build with every check green, run 52842127842 at `2f4d0d6`: 563 logic tests, and all 40 clicking tests on macOS 15 and macOS 26. The Intel Mac builds and photographs only
+- [x] `Cram-macos-15.zip` of that run was sent to the owner on 30 December 2026
+- [ ] The owner has installed and opened it. Not yet seen on a real Mac: the import from Contacts with real people, and a reminder arriving as a notification
+
 Milestone 4, two features the owner chose after a look at other products. Both are built and wait until the first version runs on the owner's Mac. Nothing else is added without asking.
 
 - [ ] A rhythm per person (`work/rhythm`). Reviewed. Its own step from version 1 to 2 is taken by "Don’t suggest" and the next by "No reply", so it raises the stored version from 3 to 4. For a person who is not suggested a rhythm sets no day
 - [ ] A quick note from any app (`work/shortcut`). Reviewed. Needs a try on a real Mac
+
+Milestone 5, assistants, asked for by the owner on 31 December 2026: Claude and others add people, notes, follow-ups and pictures through MCP. The plan is in `docs/ASSISTANTS.md`. Off by default, add only at first.
+
+- [x] The connection, the mailbox and `find_people`, checked with the real app on every Mac build (`scripts/check-assistant.sh`)
+- [x] The picture helper `CramPictures`, the only part with a right to go online, checked in the same place. Run 52921643701: green on macOS 26 and Intel; macOS 15 followed in run 53068619009
+- [x] Logic: the tools that add, the list of changes, waiting pictures, hidden people
+- [x] Interface: Settings, the question for a new assistant, "From assistants", the sidebar line, `Cram.mcpb` for Claude. Run 53075029906: all 43 clicking tests and the conversation with the real app passed on macOS 15 and macOS 26, and the conversation on Intel
+- [ ] The owner tries it with Claude on their own Mac. Nobody has opened `Cram.mcpb` in the Claude app yet; only the official packaging tool has accepted it
+- [ ] Later, with the owner: letting an assistant read notes, and letting it change what is there
+
+People hidden from assistants raised the version of the stored files to 4. `work/rhythm` also counts on 4 and must take 5 when it joins.
 
 Rule for the stored files: any new field, type or date format raises `version` in `library.json` and in the backup, because an older app would otherwise drop it when it saves.
 
@@ -56,10 +71,11 @@ Rule for the stored files: any new field, type or date format raises `version` i
 - Who does what: workers on the Mistral API write the code first, StepFun where the API cannot, the other one reviews, the lead writes the specs, reviews, corrects and merges. Vibe is not used beyond 96% of its allowance. On 30 December 2026 both the Mistral API allowance and the StepFun credits were used up, so no worker runs before the Mistral API resets on 1 January 2027, and "No reply" and "Jonas introduced us" were reviewed by the lead alone.
 - `Packages/CramCore` holds all logic and is tested on Linux. `App` holds only interface code and Apple-only services.
 - The Xcode project is generated from `project.yml` with XcodeGen and is not committed.
-- macOS 14 or later, for Intel and Apple silicon. Sandboxed, signed ad hoc, no paid developer account.
+- macOS 14 or later, for Intel and Apple silicon. Sandboxed, signed ad hoc, no paid developer account. The Release build runs with the hardened runtime and without debugger rights, so other programs cannot look inside it; `scripts/build-mac.sh` stops if that changes.
 - `Cram --snapshots` saves pictures of the main screens in light and dark mode. Every Mac build runs it. Each screen is shown in a real window and `scripts/build-mac.sh` photographs it. The build machine has no Retina screen, so the pictures are at single resolution.
 
 - Mac builds run on three Macs at GitHub (macOS 26, macOS 15 and macOS 26 on Intel), because any of them can be without free machines. The first two run the clicking tests. `[skip ci]` in the last commit message pushes without starting a build.
+- On the Intel Mac at GitHub the icon service of macOS does not answer any program, and every alert waits for it without end. `scripts/check-assistant.sh` asks the service first and leaves out the question for a new assistant there. Cram is not at fault.
 
 ## Starting a new session
 

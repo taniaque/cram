@@ -2,6 +2,13 @@ import AppKit
 import SwiftUI
 
 @main
+enum Start {
+    static func main() {
+        if CommandLine.arguments.contains(AssistantBridge.argument) { AssistantBridge.run() }
+        CramApp.main()
+    }
+}
+
 struct CramApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var window = WindowState(keepsDrafts: !CommandLine.arguments.contains("--sample"))
@@ -32,6 +39,7 @@ struct CramApp: App {
         Settings {
             SettingsView()
                 .environment(appDelegate.model)
+                .environment(window)
                 .environment(\.locale, Locale(identifier: "en_GB"))
                 .environment(\.calendar, calendar)
                 .environment(\.layoutDirection, .leftToRight)
@@ -63,6 +71,7 @@ struct CramApp: App {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = AppModel.live()
+    private lazy var assistants = AssistantService(model: model)
 
     /// Two copies of Cram, one in Downloads and one in Applications, would write over each other's
     /// changes. The second one shows the first and goes.
@@ -73,6 +82,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let other else { return }
         other.activate(options: [])
         exit(0)
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        let arguments = CommandLine.arguments
+        // Made-up people never answer a real assistant.
+        guard !arguments.contains("--sample"), !arguments.contains("--snapshots") else { return }
+        model.onAssistantsToggle = { [weak self] in
+            guard let self else { return }
+            if self.model.assistantsEnabled { self.assistants.start() } else { self.assistants.stop() }
+        }
+        if model.assistantsEnabled { assistants.start() }
     }
 
     func applicationDidBecomeActive(_ notification: Notification) {

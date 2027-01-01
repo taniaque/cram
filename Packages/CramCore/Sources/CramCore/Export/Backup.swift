@@ -87,7 +87,7 @@ public struct Backup: Equatable, Sendable {
     }
 
     /// The backup format this Cram writes. An older backup still restores; a newer one is refused.
-    private static let formatVersion = 4
+    private static let formatVersion = 5
 
     private struct Contents: Codable {
         static let format = "cram-backup"

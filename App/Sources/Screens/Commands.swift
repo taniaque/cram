@@ -8,7 +8,7 @@ struct EditorRoute: Identifiable, Hashable {
     enum Destination: Hashable {
         case person(Person?)
         case group(PersonGroup?)
-        case importPeople, quickLog
+        case importPeople, quickLog, assistantReview
     }
 
     let destination: Destination
@@ -24,6 +24,7 @@ struct EditorRoute: Identifiable, Hashable {
 
     static var importPeople: EditorRoute { EditorRoute(destination: .importPeople) }
     static var quickLog: EditorRoute { EditorRoute(destination: .quickLog) }
+    static var assistantReview: EditorRoute { EditorRoute(destination: .assistantReview) }
 }
 
 @Observable
@@ -120,6 +121,7 @@ final class WindowState {
 struct ScreenCommands: Commands {
     let model: AppModel
     let window: WindowState
+    @AppStorage(AssistantService.onKey) private var assistantsOn = false
 
     var body: some Commands {
         let sheetOpen = window.sheet != nil
@@ -189,6 +191,12 @@ struct ScreenCommands: Commands {
                 if let person = selectedPerson { model.setQuiet(!person.isQuiet, for: person.id) }
             }
             .disabled(selectedPerson == nil || sheetOpen)
+            if assistantsOn {
+                Button(selectedPerson?.isPrivate == true ? "Show to assistants" : "Hide from assistants") {
+                    if let person = selectedPerson { model.setPrivate(!person.isPrivate, for: person.id) }
+                }
+                .disabled(selectedPerson == nil || sheetOpen)
+            }
             Button("Promise kept") {
                 if let person = selectedPerson { model.keepPromise(person.promised, for: person.id) }
             }
@@ -208,6 +216,11 @@ struct ScreenCommands: Commands {
                 .disabled(model.selection == nil || sheetOpen)
             Button("Delete person…", role: .destructive) { deleteSelectedPerson() }
                 .disabled(selectedPerson == nil || sheetOpen)
+            if model.assistantsEnabled {
+                Divider()
+                Button("From Assistants") { window.sheet = .assistantReview }
+                    .disabled(sheetOpen)
+            }
         }
         CommandMenu("Group") {
             Button("Edit group") { editSelectedGroup() }

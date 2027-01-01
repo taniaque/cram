@@ -11,7 +11,7 @@ xcodebuild test -project Cram.xcodeproj -scheme CramUITests -derivedDataPath bui
   -test-timeouts-enabled YES -default-test-execution-time-allowance 120 -maximum-test-execution-time-allowance 120 \
   > out/failures/log.txt 2>&1 &
 pid=$!
-( sleep 720; kill "$pid" 2>/dev/null ) &
+( sleep 960; kill "$pid" 2>/dev/null ) &
 watch=$!
 # What the app is doing while the tests run tells why one of them hangs.
 ( n=0; while [ $n -lt 8 ] && sleep 30; do

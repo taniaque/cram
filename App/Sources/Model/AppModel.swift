@@ -11,6 +11,12 @@ struct AppAlert: Identifiable {
     var message: String
 }
 
+/// An assistant that asked to work with Cram and is waiting for the owner's yes.
+struct AssistantQuestion: Identifiable, Equatable {
+    let assistant: String
+    var id: String { assistant }
+}
+
 /// The words a change leaves behind. A fresh identity each time, so the same words again still show.
 struct Notice: Identifiable, Equatable {
     let id = UUID()
@@ -111,6 +117,23 @@ final class AppModel {
     private static let enabledKey = "cram.remindersEnabled"
     private static let hourKey = "cram.reminderHour"
 
+    /// What assistants did and the pictures waiting. Kept in memory only for the sample and the
+    /// snapshots, which have no defaults and so never write it.
+    private(set) var assistants = AssistantRecord()
+    var assistantsEnabled: Bool {
+        didSet {
+            defaults?.set(assistantsEnabled, forKey: AssistantService.onKey)
+            onAssistantsToggle?()
+        }
+    }
+    private(set) var allowedAssistants: [String]
+    /// Every assistant that has asked since Cram opened, whether allowed yet or not.
+    private(set) var askedAssistants: [String] = []
+    /// The assistant whose question stands in the main window, if any.
+    var assistantQuestion: AssistantQuestion?
+    @ObservationIgnored var onAssistantsToggle: (() -> Void)?
+    @ObservationIgnored private var assistantFile: URL?
+
     var list: PeopleList {
         _ = library
         _ = today
@@ -163,6 +186,10 @@ final class AppModel {
         self.remindersEnabled = defaults?.object(forKey: Self.enabledKey) as? Bool ?? true
         let storedHour = defaults?.object(forKey: Self.hourKey) as? Int ?? 9
         self.reminderHour = max(0, min(23, storedHour))
+        self.assistantFile = defaults == nil ? nil : AssistantRecord.file
+        self.assistants = AssistantRecord.load(from: assistantFile)
+        self.assistantsEnabled = defaults?.bool(forKey: AssistantService.onKey) ?? false
+        self.allowedAssistants = defaults?.stringArray(forKey: AssistantService.allowedKey) ?? []
         self.filter = .today
         self.search = ""
         self.selection = nil
@@ -226,7 +253,173 @@ final class AppModel {
     }
 
     static func sample() -> AppModel {
-        AppModel(library: SampleData.library, saver: nil, today: { SampleData.day })
+        let model = AppModel(library: SampleData.library, saver: nil, today: { SampleData.day })
+        if CommandLine.arguments.contains("--sample-assistants") { model.seedSampleAssistants() }
+        return model
+    }
+
+    /// A waiting picture and two changes on the sample people, for the UI tests. In memory only.
+    func seedSampleAssistants() {
+        let fixed = SampleData.day.date(hour: 12, in: TimeZone(identifier: "UTC")!)
+        guard let jonas = library.people.first(where: { $0.name == "Jonas Lindqvist" }) else { return }
+        let added = Person(
+            id: UUID(uuidString: "00000000-0000-0000-0000-000000000021")!, name: "Nadia Test",
+            role: "Founder", organisation: "Example Fund", created: fixed, modified: fixed)
+        var changed = library
+        changed.put(added, now: fixed)
+        library = changed
+        seedSnapshotAssistants(
+            pictures: [(jonas.id, SamplePortraits.rafael, "https://norrsken.example/team/jonas.jpg")],
+            changes: [
+                (added.id, .added),
+                (jonas.id, .note(jonas.history.first?.id ?? UUID(), followUp: nil)),
+            ],
+            made: fixed)
+    }
+
+    /// Puts a record together in memory, for the snapshots and the UI tests. Nothing is written.
+    func seedSnapshotAssistants(
+        pictures: [(Person.ID, Data, String)],
+        changes: [(Person.ID, AssistantChange.Kind)],
+        made: Date
+    ) {
+        var record = AssistantRecord()
+        for (id, picture, address) in pictures {
+            _ = record.pictures.add(PictureSuggestion(
+                personID: id, picture: picture, address: address, assistant: "Claude", made: made), in: library)
+        }
+        for (index, (id, kind)) in changes.enumerated() {
+            record.log.add(AssistantChange(
+                assistant: "Claude", personID: id, made: made.addingTimeInterval(TimeInterval(index)), kind: kind))
+        }
+        assistants = record
+    }
+
+    // MARK: Assistants
+
+    var waitingPictures: [PictureSuggestion] { assistants.pictures.standing(in: library) }
+    var standingAssistantChanges: [AssistantChange] { assistants.log.standing(in: library) }
+    /// What still stands of the changes made since the owner last looked.
+    var newAssistantChanges: [AssistantChange] {
+        guard assistants.log.unseen > 0 else { return [] }
+        let new = Set(assistants.log.changes.prefix(assistants.log.unseen).map(\.id))
+        return standingAssistantChanges.filter { new.contains($0.id) }
+    }
+
+    func allowAssistant(_ name: String) {
+        if !askedAssistants.contains(name) { askedAssistants.append(name) }
+        guard !allowedAssistants.contains(name) else { return }
+        allowedAssistants.append(name)
+        defaults?.set(allowedAssistants, forKey: AssistantService.allowedKey)
+        if assistantQuestion?.assistant == name { assistantQuestion = nil }
+    }
+
+    func removeAssistant(_ name: String) {
+        allowedAssistants.removeAll { $0 == name }
+        defaults?.set(allowedAssistants, forKey: AssistantService.allowedKey)
+    }
+
+    /// An assistant that is not allowed yet has called. The owner is asked once; after that it stands
+    /// in Settings. The Dock icon jumps, and Cram never comes to the front by itself, where a key meant
+    /// for another app could answer.
+    func assistantAsked(_ name: String) {
+        // One question at a time: another assistant is asked about when it calls again.
+        guard assistantQuestion == nil, !askedAssistants.contains(name), askedAssistants.count < 10 else { return }
+        askedAssistants.append(name)
+        assistantQuestion = AssistantQuestion(assistant: name)
+        NSApp.requestUserAttention(.criticalRequest)
+    }
+
+    func dismissAssistantQuestion() {
+        assistantQuestion = nil
+    }
+
+    /// Opening the review marks what is there as seen.
+    func markAssistantsSeen() {
+        guard assistants.log.unseen > 0 else { return }
+        assistants.log.markSeen()
+        saveAssistants()
+    }
+
+    /// Answers one call. Everything that changes the library goes through `change`, so it is saved
+    /// and can be undone like the owner's own.
+    func answer(_ call: AssistantCall) async -> AssistantAnswer {
+        if isReadOnly {
+            return AssistantAnswer(
+                "Cram could not open your library, so it can change nothing. Ask the owner to reopen Cram.",
+                isError: true)
+        }
+        let now = Date()
+        if call.tool == PictureSuggestions.tool.name {
+            switch assistants.pictures.step(for: call, in: library) {
+            case .answer(let answer): return answer
+            case .fetch(let id, address: let address):
+                let picture: Data
+                do {
+                    picture = try await PictureHelper.picture(at: address)
+                } catch {
+                    // The helper's own words, so the assistant hears why its address was refused.
+                    return AssistantAnswer(error.text, isError: true)
+                }
+                let suggestion = PictureSuggestion(
+                    personID: id, picture: picture, address: address, assistant: call.assistant, made: now)
+                let answer = assistants.pictures.add(suggestion, in: library)
+                saveAssistants()
+                return answer
+            }
+        }
+        var log = assistants.log
+        var answer = AssistantAnswer("Cram could not take this. Nothing was changed.", isError: true)
+        change(.byAssistant(call.assistant), { library in
+            answer = AssistantDesk.answer(call, in: &library, log: &log, today: today, now: now)
+        })
+        if log != assistants.log {
+            assistants.log = log
+            saveAssistants()
+            if let newest = log.changes.first { sayAssistant(newest) }
+        }
+        return answer
+    }
+
+    private func sayAssistant(_ change: AssistantChange) {
+        guard let person = library.person(change.personID) else { return }
+        let words: String
+        switch change.kind {
+        case .added: words = "\(change.assistant) added \(person.name)."
+        case .note: words = "\(change.assistant) wrote about \(person.name)."
+        case .followUp: words = "\(change.assistant) set a follow-up with \(person.name)."
+        }
+        notice = Notice(text: words)
+    }
+
+    func refusePicture(_ id: Person.ID) {
+        assistants.pictures.refuse(id)
+        saveAssistants()
+    }
+
+    /// Puts these pictures on their people, as one change with one undo.
+    func use(_ pictures: [PictureSuggestion]) {
+        guard !isReadOnly else { refuseChange(); return }
+        guard !pictures.isEmpty else { return }
+        let now = Date()
+        if change(.addPictures, { $0.use(pictures, now: now) }) { say(.addPictures, pictures: pictures.count) }
+        assistants.pictures.remove(Set(pictures.map(\.personID)))
+        saveAssistants()
+    }
+
+    /// Takes back one change that still stands. Whatever the owner changed since is left alone.
+    func takeBack(_ change: AssistantChange) {
+        guard !isReadOnly else { refuseChange(); return }
+        let id = change.id
+        let now = Date()
+        guard self.change(.takeBack, { $0.takeBack(change, now: now) }) else { return }
+        assistants.log.remove(id)
+        saveAssistants()
+        say(.takeBack)
+    }
+
+    private func saveAssistants() {
+        assistants.save(to: assistantFile)
     }
 
     func gotInTouch(_ id: Person.ID) {
@@ -285,6 +478,15 @@ final class AppModel {
             $0.setQuiet(quiet, for: id, now: now)
         }) else { return }
         say(quiet ? .stopSuggesting : .suggestAgain)
+    }
+
+    func setPrivate(_ isPrivate: Bool, for id: Person.ID) {
+        guard !isReadOnly else { refuseChange(); return }
+        let now = Date()
+        guard change(isPrivate ? .hideFromAssistants : .showToAssistants, {
+            $0.setPrivate(isPrivate, for: id, now: now)
+        }) else { return }
+        say(isPrivate ? .hideFromAssistants : .showToAssistants)
     }
 
     func setKind(_ kind: InteractionKind, interaction: Interaction.ID, person: Person.ID) {
@@ -447,10 +649,10 @@ final class AppModel {
     /// The words a change leaves behind, when it has any.
     private func say(_ action: Change, followUp: CalendarDay? = nil, rhythm: Rhythm? = nil, kind: InteractionKind? = nil,
                      imported: Int = 0, updated: Int = 0, spread: Int = 0, alsoOn: [String] = [],
-                     showsInWindow: Bool = true) {
+                     pictures: Int = 0, showsInWindow: Bool = true) {
         if let text = action.notice(
             today: today, followUp: followUp, rhythm: rhythm, kind: kind, imported: imported, updated: updated,
-            spread: spread, alsoOn: alsoOn
+            spread: spread, alsoOn: alsoOn, pictures: pictures
         ) {
             notice = Notice(text: text, showsInWindow: showsInWindow)
         }

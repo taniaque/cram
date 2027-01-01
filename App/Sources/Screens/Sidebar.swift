@@ -14,6 +14,18 @@ struct SidebarView: View {
 
     private var groups: [PersonGroup] { model.library.groups }
 
+    /// One plain line at the bottom while there is something new from assistants.
+    private var assistantLine: String? {
+        let pictures = model.waitingPictures.count
+        if pictures > 0 {
+            return pictures == 1 ? "1 picture to look at" : "\(pictures) pictures to look at"
+        }
+        let new = model.newAssistantChanges
+        guard let first = new.first else { return nil }
+        let isOne = new.allSatisfy { $0.assistant == first.assistant }
+        return "\(new.count) new from \(isOne ? first.assistant : "assistants")"
+    }
+
     /// The rows in their visual order, so the arrow keys can walk them.
     private var filters: [PeopleFilter] {
         [.today, .upcoming, .everyone] + groups.map { .group($0.id) }
@@ -71,6 +83,23 @@ struct SidebarView: View {
                 .padding(.bottom, 20)
             }
             .onChange(of: model.filter) { _, filter in proxy.scrollTo(filter, anchor: nil) }
+        }
+        // Inside the width of the sidebar, or the line would make it wider.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if let line = assistantLine {
+                Button { window.sheet = .assistantReview } label: {
+                    Text(line)
+                        .font(.small)
+                        .foregroundStyle(Palette.action)
+                        .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+                        .padding(.horizontal, 20)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .focusable(false)
+                .padding(.bottom, 6)
+                .background(Palette.sidebar)
+            }
         }
         .frame(width: Metrics.sidebarWidth)
         .frame(maxHeight: .infinity, alignment: .top)
