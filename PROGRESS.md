@@ -68,6 +68,17 @@ Second opinion on the whole app, asked for by the owner on 1 January 2027. A mod
 - Left on purpose: an introduction moves the follow-up of both people, and a file that cannot be read stays where it is
 - Known and left: two different copies of Cram started in the same instant could write over each other; a crash between two files can leave an introduction on one page only; an export is readable for others for an instant before it is closed to them
 
+Then the lead read the whole app line by line, asked for by the owner the same day. Every fault below was first shown by a failing test or traced in the code, and most of them came with the corrections above.
+
+- [x] A family popover that closes on half a birthday keeps the name and the note. Escape cancels in every small window, also when no field has the keyboard (`onEscape`)
+- [x] Import from Contacts: after comparing again, a row does what it shows, and the bottom line says again how many possible matches stay out
+- [x] Dates in a note: what was planned sets the day, whatever is told after it. "Had a catch up on Monday", "She didn't get back to me" and "We haven't spoken in 2 years" set nothing. 2,240 made-up notes were read by the old and the new version, and each kind of difference was looked at
+- [x] Pictures waiting for somebody who was deleted, and the addresses refused for them, go away at the next start
+- [x] A typed birthday is asked about before "Show" on a possible duplicate throws it away
+- [x] The introductions list finds first names with a hyphen or an apostrophe
+- Known and left: a reminder for two people still arrives when one of them was reached; importing Contacts again replaces a picture an assistant found
+- macOS 26 tells the content of a popover too late that it closed. The view that opens a popover holds what is typed in it and saves when the binding turns false. Run 53113120300 at `6e0b405`, the first with that: every check green on all three Macs
+
 Rule for the stored files: any new field, type or date format raises `version` in `library.json` and in the backup, because an older app would otherwise drop it when it saves.
 
 ## Decisions
