@@ -58,7 +58,7 @@ Milestone 5, assistants, asked for by the owner on 31 December 2026: Claude and 
 - [x] The connection, the mailbox and `find_people`, checked with the real app on every Mac build (`scripts/check-assistant.sh`)
 - [x] The picture helper `CramPictures`, the only part with a right to go online, checked in the same place. Run 52921643701: green on macOS 26 and Intel; macOS 15 followed in run 53068619009
 - [x] Logic: the tools that add, the list of changes, waiting pictures, hidden people
-- [x] Interface: Settings, the question for a new assistant, "From assistants", the sidebar line, `Cram.mcpb` for Claude. Run 53068619009: all 43 clicking tests and the conversation with the real app passed on macOS 15 and macOS 26
+- [x] Interface: Settings, the question for a new assistant, "From assistants", the sidebar line, `Cram.mcpb` for Claude. Run 53075029906: all 43 clicking tests and the conversation with the real app passed on macOS 15 and macOS 26, and the conversation on Intel
 - [ ] The owner tries it with Claude on their own Mac. Nobody has opened `Cram.mcpb` in the Claude app yet; only the official packaging tool has accepted it
 - [ ] Later, with the owner: letting an assistant read notes, and letting it change what is there
 
@@ -75,6 +75,7 @@ Rule for the stored files: any new field, type or date format raises `version` i
 - `Cram --snapshots` saves pictures of the main screens in light and dark mode. Every Mac build runs it. Each screen is shown in a real window and `scripts/build-mac.sh` photographs it. The build machine has no Retina screen, so the pictures are at single resolution.
 
 - Mac builds run on three Macs at GitHub (macOS 26, macOS 15 and macOS 26 on Intel), because any of them can be without free machines. The first two run the clicking tests. `[skip ci]` in the last commit message pushes without starting a build.
+- On the Intel Mac at GitHub the icon service of macOS does not answer any program, and every alert waits for it without end. `scripts/check-assistant.sh` asks the service first and leaves out the question for a new assistant there. Cram is not at fault.
 
 ## Starting a new session
 
