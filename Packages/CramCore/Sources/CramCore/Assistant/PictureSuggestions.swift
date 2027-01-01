@@ -152,9 +152,9 @@ public struct PictureSuggestions: Hashable, Codable, Sendable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         // One damaged suggestion is skipped, never fatal to the rest.
         waiting = (try? container.decode([LossySuggestion].self, forKey: .waiting))?.compactMap(\.suggestion) ?? []
-        let stored = (try? container.decode([String: [String]].self, forKey: .refused)) ?? [:]
+        let stored = (try? container.decode([String: JSONValue].self, forKey: .refused)) ?? [:]
         refused = Dictionary(stored.compactMap { id, addresses in
-            UUID(uuidString: id).map { ($0, addresses) }
+            UUID(uuidString: id).map { ($0, (addresses.array ?? []).compactMap(\.string)) }
         }, uniquingKeysWith: { _, latest in latest })
     }
 

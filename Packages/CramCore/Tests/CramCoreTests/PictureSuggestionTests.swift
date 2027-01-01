@@ -331,10 +331,15 @@ private func suggestion(
     let otherJSON = String(decoding: try encoder.encode(other), as: UTF8.self)
     let json = """
     {"waiting":[\(goodJSON),{"personID":"not-an-id","picture":"AAAA"},{"personID":"\(jose.id.uuidString)"},\(otherJSON)],
-     "refused":{"not-an-id":["https://example.org/x.jpg"]}}
+     "refused":{"not-an-id":["https://example.org/x.jpg"],"\(jose.id.uuidString)":"oops",\
+    "\(amina.id.uuidString)":[7,"https://example.org/wrong.jpg"]}}
     """
     let read = try JSONDecoder().decode(PictureSuggestions.self, from: Data(json.utf8))
     #expect(read.waiting == [good, other])
+    guard case .answer(let answer) = read.step(
+        for: validCall("https://example.org/wrong.jpg"), in: Library(people: [amina])
+    ) else { Issue.record("Expected an answer, not a fetch"); return }
+    #expect(answer.text.contains("is not Amina Okello"))
 }
 
 @Test func anEmptyOrDamagedStoreReadsAsEmpty() throws {
