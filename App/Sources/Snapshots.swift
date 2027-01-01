@@ -7,6 +7,7 @@ import SwiftUI
 enum Snapshots {
     static func takeIfRequested() async {
         guard CommandLine.arguments.contains("--snapshots") else { return }
+        if CommandLine.arguments.contains("--store") { await StorePictures.make(); exit(0) }
         let large = NSSize(width: 1180, height: 760)
         let tall = NSSize(width: 1180, height: 1240)
         let cases: [(name: String, size: NSSize, view: @MainActor () -> AnyView)] = [
@@ -71,21 +72,21 @@ enum Snapshots {
     }
 
     /// Written at once, so the log shows how far a run came even when it had to be stopped.
-    private static func report(_ line: String) {
+    static func report(_ line: String) {
         FileHandle.standardOutput.write(Data("\(line)\n".utf8))
     }
 
-    private static func pause(_ milliseconds: Int) async {
+    static func pause(_ milliseconds: Int) async {
         try? await Task.sleep(for: .milliseconds(milliseconds))
     }
 }
 
-private enum SnapshotMode {
+enum SnapshotMode {
     case today, todayOpen, todayCard, todayDone, todayPage, person, composing, introducing, introducedBy, introduced,
          everyone, everyoneDue, noReply, notSuggested, search, searchNotes, manyLate, empty, caughtUp, longList, notice
 }
 
-private enum SnapshotContent {
+enum SnapshotContent {
     /// The sample people. Amina's portrait goes the way of a photo from Contacts, so the pictures
     /// prove that way too: were it broken, her initials would stand there.
     @MainActor
@@ -95,14 +96,26 @@ private enum SnapshotContent {
         amina.photo = amina.photo.flatMap { NSImage(data: $0)?.tiffRepresentation }.flatMap(PhotoData.square)
         // A second later, so that a circle drawn before keeps no older picture.
         library.put(amina, now: amina.modified.addingTimeInterval(1))
+        let fixed = Date(timeIntervalSince1970: 1_800_000_000)
+        for (name, title) in [("Jonas Lindqvist", "Every 3 months"), ("Amina Okello", "Every 6 weeks")] {
+            guard let person = library.people.first(where: { $0.name == name }),
+                  let rhythm = Rhythm.choices.first(where: { $0.title == title }) else { continue }
+            library.setRhythm(rhythm, for: person.id, now: fixed)
+        }
         return library
     }()
 
     @MainActor
-    static func sheet(_ content: (Person?) -> some View) -> AnyView {
+    static func sheet(quickPerson: String? = nil, quickNote: String = "", _ content: (Person?) -> some View) -> AnyView {
         let model = AppModel(library: sample, saver: nil, today: { SampleData.day })
+        let state = WindowState(keepsDrafts: false)
         let person = model.library.people.first { $0.name == "Amina Okello" }
-        return AnyView(content(person).environment(model).environment(WindowState(keepsDrafts: false)))
+        if let quickPerson, let chosen = model.library.people.first(where: { $0.name == quickPerson }) {
+            state.quickLogDraft.personID = chosen.id
+            state.quickLogDraft.personText = chosen.name
+            state.quickLogDraft.note = quickNote
+        }
+        return AnyView(content(person).environment(model).environment(state))
     }
 
     /// Today with the line at the bottom of the sidebar.
@@ -172,7 +185,7 @@ private enum SnapshotContent {
     }
 
     @MainActor
-    static func mode(_ mode: SnapshotMode) -> AnyView {
+    static func mode(_ mode: SnapshotMode, selecting name: String? = nil) -> AnyView {
         let state = WindowState(keepsDrafts: false)
         let model = AppModel(library: sample, saver: nil, today: { SampleData.day })
         let amina = model.library.people.first(where: { $0.name == "Amina Okello" })?.id
@@ -281,11 +294,12 @@ private enum SnapshotContent {
         if mode == .composing, let id = model.selection {
             state.noteDrafts[id] = "Coffee, wants the term sheet. Follow up in 2 weeks"
         }
+        if let name { model.selection = model.library.people.first { $0.name == name }?.id }
         return AnyView(MainWindowView().environment(model).environment(state))
     }
 }
 
-private final class SnapshotWindow: NSWindow {
+class SnapshotWindow: NSWindow {
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
 
     override var canBecomeKey: Bool { true }
