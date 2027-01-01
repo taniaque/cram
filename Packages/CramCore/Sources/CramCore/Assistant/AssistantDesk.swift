@@ -180,7 +180,11 @@ public enum AssistantDesk {
             guard case .string(let text) = item else {
                 throw Problem(text: "Every item of \(name) must be text.")
             }
-            result.append(text.trimmingCharacters(in: .whitespacesAndNewlines))
+            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard trimmed.count <= 320 else {
+                throw Problem(text: "The argument \(name) holds an item that is too long: at most 320 characters.")
+            }
+            result.append(trimmed)
         }
         guard result.count <= 10 else {
             throw Problem(text: "The argument \(name) holds at most 10.")
@@ -258,8 +262,8 @@ public enum AssistantDesk {
         let organisation = line(try text(fields, "organisation", longest: 200))
         let emails = try list(fields, "emails")
         let phones = try list(fields, "phones")
-        let linkedIn = try text(fields, "linkedin") ?? ""
-        let groupName = line(try text(fields, "group"))
+        let linkedIn = try text(fields, "linkedin", longest: 500) ?? ""
+        let groupName = line(try text(fields, "group", longest: 200))
         let another = try flag(fields, "another")
 
         // A bad contact detail is named by its argument only, never by its words or an example

@@ -169,6 +169,49 @@ private func secrets(of person: Person) -> [String] {
     #expect(!exact.answer.isError)
 }
 
+@Test func contactListItemsStopAt320Characters() {
+    let local = String(repeating: "a", count: 320 - "@example.org".count)
+    let exactEmail = local + "@example.org"
+    let accepted = ask("add_person", ["name": "Mei Tanaka", "emails": .array([.string(exactEmail)])], in: Library())
+    #expect(!accepted.answer.isError)
+    #expect(accepted.library.people.first?.emails == [exactEmail])
+
+    let tooLong = String(repeating: "a", count: 321)
+    let refused = ask("add_person", ["name": "Mei Tanaka", "emails": .array([.string(tooLong)])], in: Library())
+    #expect(refused.answer == AssistantAnswer(
+        "The argument emails holds an item that is too long: at most 320 characters.", isError: true))
+    #expect(refused.library.people.isEmpty && refused.log.changes.isEmpty)
+
+    let exactPhone = "1" + String(repeating: " ", count: 318) + "2"
+    #expect(exactPhone.count == 320)
+    #expect(!ask("add_person", ["name": "Mei Tanaka", "phones": .array([.string(exactPhone)])], in: Library()).answer.isError)
+    let longPhone = ask("add_person", ["name": "Mei Tanaka", "phones": .array([.string(tooLong)])], in: Library())
+    #expect(longPhone.answer.text == "The argument phones holds an item that is too long: at most 320 characters.")
+    #expect(longPhone.library.people.isEmpty && longPhone.log.changes.isEmpty)
+}
+
+@Test func linkedInAndGroupHaveTheirOwnLengthLimits() {
+    let prefix = "https://linkedin.com/in/"
+    let exact = prefix + String(repeating: "a", count: 500 - prefix.count)
+    let accepted = ask("add_person", ["name": "Mei Tanaka", "linkedin": .string(exact)], in: Library())
+    #expect(!accepted.answer.isError)
+    #expect(accepted.library.people.first?.linkedIn == exact)
+
+    let refused = ask("add_person", ["name": "Mei Tanaka", "linkedin": .string(exact + "a")], in: Library())
+    #expect(refused.answer == AssistantAnswer(
+        "The argument linkedin is too long: at most 500 characters.", isError: true))
+    #expect(refused.library.people.isEmpty && refused.log.changes.isEmpty)
+
+    let group = PersonGroup(name: String(repeating: "g", count: 200), colour: .teal, modified: now)
+    let exactGroup = ask("add_person", ["name": "Mei Tanaka", "group": .string(group.name)],
+                         in: Library(groups: [group]))
+    #expect(!exactGroup.answer.isError)
+    let longGroup = ask("add_person", ["name": "Mei Tanaka", "group": .string(group.name + "g")],
+                        in: Library(groups: [group]))
+    #expect(longGroup.answer.text == "The argument group is too long: at most 200 characters.")
+    #expect(longGroup.library.people.isEmpty && longGroup.log.changes.isEmpty)
+}
+
 @Test func writingANoteIgnoresDateWordsAndTouchesNoOtherPage() {
     let person = amina()
     let other = Person(name: "Jonas Lindqvist", followUp: day("2026-12-01"), created: now)
