@@ -89,7 +89,7 @@ private func backupFixture() -> Backup {
 
 @Test func newerVersionWhenVersionIsHigher() {
     let data = Data("{\"format\": \"cram-backup\", \"version\": 6}".utf8)
-    #expect(throws: BackupError.newerVersion(5)) { try Backup(data: data) }
+    #expect(throws: BackupError.newerVersion(6)) { try Backup(data: data) }
 }
 
 @Test func damagedWhenTheRestCannotBeDecoded() {

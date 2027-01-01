@@ -99,6 +99,7 @@ struct FollowUpLine: View {
                 .foregroundStyle(Palette.secondary)
         }
         .menuStyle(.button)
+        .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .font(.bodyText)
         .accessibilityLabel("Rhythm, " + (person.rhythm.map { $0.title.lowercased() } ?? "set a rhythm"))

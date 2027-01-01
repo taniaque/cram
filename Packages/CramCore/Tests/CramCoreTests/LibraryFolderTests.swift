@@ -195,8 +195,8 @@ private func remove(_ folder: LibraryFolder) {
     defer { remove(folder) }
     _ = try folder.load()
     try Data(#"{"version": 6}"#.utf8).write(to: folder.url.appendingPathComponent("library.json"))
-    #expect(throws: LibraryError.newerVersion(5)) { try folder.load() }
-    #expect(throws: LibraryError.newerVersion(5)) {
+    #expect(throws: LibraryError.newerVersion(6)) { try folder.load() }
+    #expect(throws: LibraryError.newerVersion(6)) {
         try folder.save(Person(name: "Amina", created: Date(timeIntervalSince1970: 1)))
     }
 }
