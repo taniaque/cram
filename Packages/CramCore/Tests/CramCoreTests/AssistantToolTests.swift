@@ -321,6 +321,7 @@ private func secrets(of person: Person) -> [String] {
         ("write_note", ["person": 1, "text": "Tea"], "person"),
         ("write_note", ["person": .string(id), "text": 1], "text"),
         ("write_note", ["person": .string(id), "text": "Tea", "day": 20261206], "day"),
+        ("set_follow_up", ["person": 1, "day": "2027-01-14"], "person"),
         ("set_follow_up", ["person": .string(id), "day": 20270114], "day"),
         ("set_follow_up", ["person": .string(id)], "day"),
         ("write_note", ["person": .string(id)], "text"),
