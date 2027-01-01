@@ -565,6 +565,58 @@ final class CramUITests: XCTestCase {
         XCTAssertTrue(row("Nia").label.contains(familyNote), "Undo brings back Nia's note too")
     }
 
+    func testClickingAwayKeepsTheFamilyMember() {
+        app.typeKey("3", modifierFlags: .command)
+        title("Everyone")
+        row("Rafael Costa").click()
+        see("What happened with Rafael?")
+        scrollToFamily()
+        element("Add family").click()
+        let name = familyField("Name")
+        see(inPopover("Name"))
+        name.click()
+        app.typeText("Nia")
+        clickAwayFromPopover()
+        gone(familyField("Name"))
+        let added = familyLine("Nia, child")
+        see(added)
+
+        // Escape still leaves without saving.
+        added.click()
+        see(inPopover("Name"))
+        replaceText(familyField("Name"), with: "Someone else")
+        app.typeKey(.escape, modifierFlags: [])
+        gone(familyField("Name"))
+        see(familyLine("Nia, child"))
+        gone(familyLine("Someone else, child"))
+    }
+
+    func testClickingAwayKeepsWhoIntroducedYou() {
+        app.typeKey("3", modifierFlags: .command)
+        title("Everyone")
+        row("Rafael Costa").click()
+        see("What happened with Rafael?")
+        scrollTo("Add who introduced you")
+        element("Add who introduced you").click()
+        let name = familyField("Name")
+        see(name)
+        name.click()
+        app.typeText("Nadia Test")
+        clickAwayFromPopover()
+        gone(name)
+        let added = element("Nadia Test")
+        see(added)
+
+        // Escape still leaves without saving.
+        added.click()
+        see(inPopover("Name"))
+        replaceText(familyField("Name"), with: "Someone else")
+        app.typeKey(.escape, modifierFlags: [])
+        gone(familyField("Name"))
+        see("Nadia Test")
+        gone(element("Someone else"))
+    }
+
     func testAContactAsFamilyOpensTheirPage() {
         app.typeKey("3", modifierFlags: .command)
         title("Everyone")
@@ -881,6 +933,15 @@ final class CramUITests: XCTestCase {
     /// A family line's combined label holds its name, relation and note. A contact's line is a link.
     private func familyLine(_ label: String) -> XCUIElement {
         app.windows.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
+    }
+
+    /// A click on the page beside a popover: the quiet "Before you meet" heading changes nothing
+    /// and, like empty space, closes the popover. No fixed sleep: the helpers wait for it to go.
+    private func clickAwayFromPopover() {
+        let heading = element("Before you meet")
+        scrollTo(heading)
+        heading.click()
+        gone(app.popovers.firstMatch)
     }
 
     /// A popover can be its own window or a child of the main window.

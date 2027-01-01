@@ -227,29 +227,32 @@ struct MetThroughEditor: View {
     let page: Person
     let onClose: () -> Void
     private let oldName: String
+    private let oldLinkedID: Person.ID?
 
     @State private var name: String
     @State private var linkedID: Person.ID?
+    @State private var closed = false
+    /// Kept as state: a new page must not retarget a save the old popover still owes.
+    @State private var personID: Person.ID
 
     init(page: Person, name: String, onClose: @escaping () -> Void) {
         self.page = page
         self.onClose = onClose
         oldName = name
+        oldLinkedID = page.metThrough?.personID
         _name = State(initialValue: name)
-        _linkedID = State(initialValue: page.metThrough?.personID)
+        _linkedID = State(initialValue: oldLinkedID)
+        _personID = State(initialValue: page.id)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            PersonNameField(name: $name, linkedID: $linkedID, excluded: [page.id], onSubmit: save, onCancel: onClose)
+            PersonNameField(name: $name, linkedID: $linkedID, excluded: [page.id], onSubmit: save, onCancel: close)
             HStack {
                 if page.metThrough != nil {
-                    Button("Remove", role: .destructive) {
-                        model.setMetThrough(nil, for: page.id)
-                        onClose()
-                    }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(Palette.late)
+                    Button("Remove", role: .destructive, action: remove)
+                        .buttonStyle(.plain)
+                        .foregroundStyle(Palette.late)
                 }
                 Spacer()
                 Button("Save", action: save)
@@ -260,15 +263,34 @@ struct MetThroughEditor: View {
         .padding(20)
         .frame(width: 300)
         .popoverSurface()
-        .onExitCommand(perform: onClose)
+        .onExitCommand(perform: close)
+        // A click beside the popover keeps what was typed. close() runs first for Escape, Save
+        // and Remove, so this saves nothing then.
+        .onDisappear { save() }
+        .onReceive(NotificationCenter.default.publisher(for: .cramWillQuit)) { _ in save() }
+    }
+
+    /// Once the editor has closed, a late Return must not save again.
+    private func close() {
+        guard !closed else { return }
+        closed = true
+        onClose()
+    }
+
+    private func remove() {
+        guard !closed else { return }
+        closed = true
+        if model.library.person(personID) != nil { model.setMetThrough(nil, for: personID) }
+        onClose()
     }
 
     private func save() {
+        guard !closed, name != oldName || linkedID != oldLinkedID else { return }
         let typed = name.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        guard !typed.isEmpty else { return }
+        guard !typed.isEmpty, model.library.person(personID) != nil else { close(); return }
         // The link to a deleted contact stays, because undo can bring them back.
-        let id = linkedID ?? (typed == oldName ? page.metThrough?.personID : nil)
-        model.setMetThrough(PersonLink(personID: id, name: typed), for: page.id)
-        onClose()
+        let id = linkedID ?? (typed == oldName ? oldLinkedID : nil)
+        model.setMetThrough(PersonLink(personID: id, name: typed), for: personID)
+        close()
     }
 }

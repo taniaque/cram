@@ -126,6 +126,20 @@ struct FamilyEditor: View {
     @State private var note: String
     @State private var impossibleDate = false
     @State private var closed = false
+    /// What the popover opened with, so a click away saves only a real change.
+    private let opened: Opened
+    /// Kept as state: a new page must not retarget a save the old popover still owes.
+    @State private var personID: Person.ID
+
+    private struct Opened {
+        var name = ""
+        var linkedID: Person.ID?
+        var relation = FamilyRelation.child
+        var day = ""
+        var month = 0
+        var year = ""
+        var note = ""
+    }
 
     init(page: Person, entry: FamilyEntry?, onClose: @escaping () -> Void) {
         self.page = page
@@ -134,13 +148,19 @@ struct FamilyEditor: View {
         // The line shows a linked contact's own birthday. The fields hold what is stored for the
         // member, so it never lands on somebody else once the link is dropped.
         let member = Self.stored(entry, on: page)
-        _name = State(initialValue: entry?.name ?? "")
-        _linkedID = State(initialValue: entry?.person?.id)
-        _relation = State(initialValue: entry?.relation ?? .child)
-        _day = State(initialValue: member?.birthday.map { String($0.day) } ?? "")
-        _month = State(initialValue: member?.birthday?.month ?? 0)
-        _year = State(initialValue: member?.birthday?.year.map { String($0) } ?? "")
-        _note = State(initialValue: member?.note ?? "")
+        let opened = Opened(
+            name: entry?.name ?? "", linkedID: entry?.person?.id, relation: entry?.relation ?? .child,
+            day: member?.birthday.map { String($0.day) } ?? "", month: member?.birthday?.month ?? 0,
+            year: member?.birthday?.year.map { String($0) } ?? "", note: member?.note ?? "")
+        self.opened = opened
+        _personID = State(initialValue: entry?.owner ?? page.id)
+        _name = State(initialValue: opened.name)
+        _linkedID = State(initialValue: opened.linkedID)
+        _relation = State(initialValue: opened.relation)
+        _day = State(initialValue: opened.day)
+        _month = State(initialValue: opened.month)
+        _year = State(initialValue: opened.year)
+        _note = State(initialValue: opened.note)
     }
 
     private static func stored(_ entry: FamilyEntry?, on page: Person) -> FamilyMember? {
@@ -189,6 +209,10 @@ struct FamilyEditor: View {
         .frame(width: 300)
         .popoverSurface()
         .onExitCommand { close() }
+        // A click beside the popover keeps what was typed, as leaving a field elsewhere does.
+        // close() runs first for Escape, Save and Remove, so this saves nothing then.
+        .onDisappear { save() }
+        .onReceive(NotificationCenter.default.publisher(for: .cramWillQuit)) { _ in save() }
     }
 
     /// Everyone already on the page, on either side of a link, except the member being edited.
@@ -234,11 +258,16 @@ struct FamilyEditor: View {
         onClose()
     }
 
+    private var changed: Bool {
+        name != opened.name || linkedID != opened.linkedID || relation != opened.relation
+            || day != opened.day || month != opened.month || year != opened.year || note != opened.note
+    }
+
     private func save() {
-        guard !closed else { return }
+        guard !closed, changed else { return }
         if let entry, foreign {
             // Only the relation changes, stored the other way round in the owner's record.
-            guard var record = model.library.person(entry.owner) else { close(); return }
+            guard var record = model.library.person(personID) else { close(); return }
             if let index = record.family.firstIndex(where: { $0.id == entry.id }) {
                 record.family[index].relation = relation.inverse
             }
@@ -255,7 +284,7 @@ struct FamilyEditor: View {
         }
         // The link to a deleted contact stays, because undo can bring them back.
         let deletedLink = cleanName == entry?.name ? entry?.member.personID : nil
-        guard var record = model.library.person(entry?.owner ?? page.id) else { close(); return }
+        guard var record = model.library.person(personID) else { close(); return }
         let updated = FamilyMember(
             id: entry?.member.id ?? UUID(), relation: relation, personID: linkedID ?? deletedLink, name: cleanName,
             birthday: typed.exists ? typed.birthday : Self.stored(entry, on: page)?.birthday,
@@ -270,9 +299,11 @@ struct FamilyEditor: View {
     }
 
     private func remove() {
+        guard !closed else { return }
         guard let entry else { close(); return }
-        model.removeFamilyMember(entry.member.id, owner: entry.owner)
-        close()
+        closed = true
+        model.removeFamilyMember(entry.member.id, owner: personID)
+        onClose()
     }
 }
 
