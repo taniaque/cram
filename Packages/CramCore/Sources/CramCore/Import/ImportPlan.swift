@@ -85,6 +85,23 @@ public struct ImportPlan: Sendable {
         }
     }
 
+    /// The same rows against the library as it is now. An answer is kept where the row still says what it said, and a row the owner left out stays out.
+    public func matchedAgain(
+        to existing: [Person], keeping decisions: [Int: Decision]
+    ) -> (plan: ImportPlan, decisions: [Int: Decision]) {
+        let index = PersonIndex(existing: existing)
+        var plan = self
+        var kept: [Int: Decision] = [:]
+        plan.items = items.map { item in
+            let outcome = index.outcome(for: item.candidate)
+            if let decision = decisions[item.id], outcome == item.outcome || decision == .skip {
+                kept[item.id] = decision
+            }
+            return Item(id: item.id, candidate: item.candidate, outcome: outcome, entries: item.entries)
+        }
+        return (plan, kept)
+    }
+
     /// The people to save. Items without a decision use the default: new adds, same merges, perhaps and unchanged skip.
     public func apply(_ decisions: [Int: Decision], existing: [Person], now: Date) -> [Person] {
         let activeByID = Dictionary(

@@ -783,6 +783,65 @@ import Testing
         #expect(saved.modified == now)
     }
 
+    @Test func matchingAgainWithNoLibraryChangeKeepsTheWholeReview() {
+        let original = Person(
+            name: "Amina Okello", emails: ["amina@example.com"], created: created
+        )
+        let plan = ImportPlan(candidates: [
+            ImportCandidate(name: "Amina Okello", emails: ["AMINA@example.com"]),
+            ImportCandidate(name: "Amina Okello", role: "Director", emails: ["amina@example.com"]),
+            ImportCandidate(name: "Jonas Lindqvist")
+        ], existing: [original])
+        let decisions: [Int: ImportPlan.Decision] = [0: .merge(original.id), 1: .add]
+        #expect(plan.items.map(\.entries) == [2, 1])
+
+        let matched = plan.matchedAgain(to: [original], keeping: decisions)
+        #expect(matched.plan.items.map(\.id) == plan.items.map(\.id))
+        #expect(matched.plan.items.map(\.candidate) == plan.items.map(\.candidate))
+        #expect(matched.plan.items.map(\.entries) == plan.items.map(\.entries))
+        #expect(matched.plan.items.map(\.outcome) == plan.items.map(\.outcome))
+        #expect(matched.decisions == decisions)
+    }
+
+    @Test func matchingAgainDropsOnlyAnswersWhoseOutcomeChanged() {
+        let candidates = [
+            ImportCandidate(name: "Amina Okello", role: "Director", emails: ["amina@example.com"]),
+            ImportCandidate(name: "Mei Tanaka", linkedIn: "https://linkedin.com/in/mei"),
+            ImportCandidate(name: "Jonas Lindqvist"),
+            ImportCandidate(name: "Rafael Costa")
+        ]
+        let plan = ImportPlan(candidates: candidates, existing: [])
+        #expect(plan.items.map(\.outcome) == [.new, .new, .new, .new])
+        let decisions: [Int: ImportPlan.Decision] = [0: .add, 1: .add, 2: .add, 3: .skip]
+        let amina = Person(
+            name: "Amina Okello", emails: ["AMINA@example.com"], created: created
+        )
+        let mei = Person(
+            name: "Mei Tanaka", linkedIn: "https://uk.linkedin.com/in/mei/", created: created
+        )
+        let existing = [amina, mei]
+
+        let matched = plan.matchedAgain(to: existing, keeping: decisions)
+        #expect(matched.plan.items.map(\.id) == plan.items.map(\.id))
+        #expect(matched.plan.items.map(\.candidate) == plan.items.map(\.candidate))
+        #expect(matched.plan.items.map(\.entries) == plan.items.map(\.entries))
+        #expect(matched.plan.items[0].outcome == .same(amina.id))
+        #expect(matched.plan.items[1].outcome == .unchanged(mei.id))
+        #expect(matched.plan.items[2].outcome == .new)
+        #expect(matched.plan.items[3].outcome == .new)
+        #expect(matched.decisions == [2: .add, 3: .skip])
+
+        let saved = matched.plan.apply(matched.decisions, existing: existing, now: now)
+        #expect(saved.count == 2)
+        #expect(saved.filter { $0.id == amina.id }.count == 1)
+        #expect(saved.contains { $0.id == mei.id } == false)
+        #expect((existing + saved).filter { $0.name == "Amina Okello" }.count == 2)
+        #expect(Set((existing + saved).filter { $0.name == "Amina Okello" }.map(\.id)) == [amina.id])
+        #expect((existing + saved).filter { $0.name == "Mei Tanaka" }.count == 1)
+        #expect(saved.filter { $0.name == "Jonas Lindqvist" }.count == 1)
+        #expect(saved.contains { $0.name == "Rafael Costa" } == false)
+    }
+
     @Test func oddInputDoesNotCrashOrCreateBlankContacts() {
         let candidate = ImportCandidate(
             name: "👩🏽‍💻 שלום", emails: ["", "  ", "SAME@example.com", "same@example.com"],
