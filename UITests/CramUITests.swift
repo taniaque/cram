@@ -1,11 +1,24 @@
 import XCTest
 
+#if !os(macOS)
+// The Linux type checker has a smaller XCTest interface; the clicking tests run on macOS.
+private extension XCUIApplication {
+    convenience init(bundleIdentifier _: String) { self.init() }
+    var dialogs: XCUIElementQuery { windows }
+}
+private extension XCUIElement.KeyModifierFlags {
+    static var control: Self { Self(rawValue: 1 << 18) }
+}
+#endif
+
 /// Uses the real app with made-up people, by keyboard and mouse, as its owner does.
 @MainActor
 final class CramUITests: XCTestCase {
     private let app = XCUIApplication()
     private let coffee = "Coffee, wants the term sheet. Follow up in 2 weeks"
     private let promise = "Send the repayment figures and a note on the currency hedge."
+    // SampleData.day is 30 December 2026; 42 days later is 10 February 2027.
+    private let sixWeeksNotice = "Saved. Next follow-up 10 Feb"
 
     override func setUp() async throws {
         continueAfterFailure = false
@@ -730,7 +743,100 @@ final class CramUITests: XCTestCase {
         gone(row("Sofie Maas"))
     }
 
+    func testARhythmPlansTheNextFollowUp() {
+        app.typeKey("3", modifierFlags: .command)
+        title("Everyone")
+        let priti = row("Priti Sharma")
+        scrollTo(priti)
+        priti.click()
+        see("Set a follow-up")
+        chooseRhythm("Every 3 months")
+
+        let rhythm = element("Rhythm, every 3 months")
+        see(rhythm)
+        gone(element("Set a follow-up"))
+        let planned = app.buttons.matching(NSPredicate(
+            format: "label BEGINSWITH 'Follow up' OR label BEGINSWITH 'Follow-up is'"
+        )).firstMatch
+        see(planned, "Choosing a rhythm did not plan a follow-up")
+        app.typeKey("z", modifierFlags: .command)
+        see("Set a follow-up")
+        see("Rhythm, set a rhythm")
+    }
+
+    func testGotInTouchFollowsTheRhythm() {
+        app.typeKey("3", modifierFlags: .command)
+        title("Everyone")
+        let amina = row("Amina Okello")
+        scrollTo(amina)
+        amina.click()
+        chooseRhythm("Every 6 weeks")
+        app.typeKey("d", modifierFlags: .command)
+        see(sixWeeksNotice)
+        scrollToHistory()
+        see("Got in touch.")
+        see("Follow up on Wednesday 10 February")
+    }
+
+    func testTheShortcutOpensAQuickNoteOverAnotherApp() {
+        let finder = XCUIApplication(bundleIdentifier: "com.apple.finder")
+        finder.activate()
+        finder.typeKey("l", modifierFlags: [.control, .command])
+
+        let panel = quickNotePanel()
+        see(panel)
+        see(inPanel(panel, "Log a note"))
+        let person = panel.textFields["Person"].firstMatch
+        see(person)
+        person.click()
+        app.typeText("Grace Nakato")
+        value(person, "Grace Nakato")
+        let suggestion = panel.buttons.matching(NSPredicate(
+            format: "label BEGINSWITH 'Grace Nakato'"
+        )).firstMatch
+        see(suggestion)
+        app.typeKey(.return, modifierFlags: [])
+        let note = panel.textViews["Note"].firstMatch
+        see(note)
+        app.typeText("Tea after the survey")
+        value(note, "Tea after the survey")
+        app.typeKey(.return, modifierFlags: .command)
+        gone(inPanel(panel, "Log a note"))
+
+        app.activate()
+        app.typeKey("3", modifierFlags: .command)
+        title("Everyone")
+        let grace = row("Grace Nakato")
+        scrollTo(grace)
+        grace.click()
+        scrollToHistory()
+        see("Tea after the survey")
+    }
+
     // MARK: Finding and waiting
+
+    private func chooseRhythm(_ title: String) {
+        app.menuBarItems["People"].firstMatch.click()
+        let rhythm = app.menuItems["Rhythm"].firstMatch
+        see(rhythm)
+        rhythm.hover()
+        app.menuItems[title].firstMatch.click()
+    }
+
+    /// The non-activating panel is exposed as a dialog on some systems and a window on others.
+    private func quickNotePanel() -> XCUIElement {
+        let title = NSPredicate(format: "label == 'Quick note' OR title == 'Quick note'")
+        let dialog = app.dialogs.matching(title).firstMatch
+        if dialog.waitForExistence(timeout: 5) { return dialog }
+        return app.windows.matching(title).firstMatch
+    }
+
+    private func inPanel(_ panel: XCUIElement, _ words: String) -> XCUIElement {
+        panel.descendants(matching: .any).matching(NSPredicate(
+            format: "label == %@ OR title == %@ OR value == %@ OR identifier == %@",
+            words, words, words, words
+        )).firstMatch
+    }
 
     private var search: XCUIElement { app.textFields["Find someone"].firstMatch }
     private var note: XCUIElement {
