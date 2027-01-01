@@ -1,5 +1,5 @@
 import AppKit
-import CramCore
+import AlliesCore
 import SwiftUI
 
 struct PersonHeader: View {

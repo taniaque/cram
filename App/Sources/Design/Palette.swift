@@ -1,5 +1,5 @@
 import AppKit
-import CramCore
+import AlliesCore
 import SwiftUI
 
 /// Every colour in the app. Each one switches between light and dark by itself, on whichever thread
@@ -73,14 +73,14 @@ private nonisolated func nsHex(_ value: Int) -> NSColor {
 }
 
 private nonisolated func lightDark(_ name: String, light: Int, dark: Int) -> Color {
-    Color(nsColor: NSColor(name: "cram.\(name)") { appearance in
+    Color(nsColor: NSColor(name: "allies.\(name)") { appearance in
         appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? nsHex(dark) : nsHex(light)
     })
 }
 
 /// Stronger shades when the system Increase Contrast setting is on.
 private nonisolated func contrastAware(_ name: String, light: Int, dark: Int, lightStrong: Int, darkStrong: Int) -> Color {
-    Color(nsColor: NSColor(name: "cram.\(name)") { appearance in
+    Color(nsColor: NSColor(name: "allies.\(name)") { appearance in
         switch appearance.bestMatch(from: [.aqua, .accessibilityHighContrastAqua, .darkAqua, .accessibilityHighContrastDarkAqua]) {
         case .accessibilityHighContrastAqua: return nsHex(lightStrong)
         case .accessibilityHighContrastDarkAqua: return nsHex(darkStrong)

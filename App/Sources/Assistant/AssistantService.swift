@@ -1,7 +1,7 @@
 import AppKit
-import CramCore
+import AlliesCore
 
-/// Answers what assistants ask, in the Cram the owner uses. Off until the owner turns it on, and
+/// Answers what assistants ask, in the Allies the owner uses. Off until the owner turns it on, and
 /// each assistant needs the owner's yes. Calls are answered one after another, in their order, so a
 /// picture being fetched never lets a later call overtake it.
 @MainActor
@@ -9,11 +9,11 @@ final class AssistantService {
     static let onKey = "assistants.on"
     static let allowedKey = "assistants.allowed"
     static let off = AssistantAnswer(
-        "Assistants are turned off in Cram. The owner can turn them on in Cram, under Settings.", isError: true)
+        "Assistants are turned off in Allies. The owner can turn them on in Allies, under Settings.", isError: true)
 
-    /// Inside Cram's own folder, where macOS lets no other app look.
+    /// Inside Allies' own folder, where macOS lets no other app look.
     static let mailbox = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first.map {
-        AssistantMailbox(folder: $0.appendingPathComponent("Cram/Assistant", isDirectory: true))
+        AssistantMailbox(folder: $0.appendingPathComponent("Allies/Assistant", isDirectory: true))
     }
 
     private let model: AppModel
@@ -39,7 +39,7 @@ final class AssistantService {
         watch.setCancelHandler { close(folder) }
         watch.resume()
         self.watch = watch
-        // What was asked while Cram was still opening.
+        // What was asked while Allies was still opening.
         collect(from: mailbox)
     }
 
@@ -77,7 +77,7 @@ final class AssistantService {
         guard model.allowedAssistants.contains(call.assistant) else {
             model.assistantAsked(call.assistant)
             return AssistantAnswer(
-                "The owner has not allowed \(call.assistant) yet. Ask them to allow it in Cram, then try again.",
+                "The owner has not allowed \(call.assistant) yet. Ask them to allow it in Allies, then try again.",
                 isError: true)
         }
         return await model.answer(call)

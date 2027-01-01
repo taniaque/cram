@@ -1,5 +1,5 @@
 import AppKit
-import CramCore
+import AlliesCore
 import SwiftUI
 
 /// What assistants added and the pictures they suggest, so the owner can look at each thing and

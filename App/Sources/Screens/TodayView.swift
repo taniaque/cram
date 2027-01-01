@@ -1,5 +1,5 @@
 import Accessibility
-import CramCore
+import AlliesCore
 import SwiftUI
 
 /// The day on one page: who to talk to, whose birthday comes, who deserves a hello and who you
@@ -412,7 +412,7 @@ private struct WaitingLine: View {
         .modifier(HoverSurface(enabled: !open && !selected, inset: 4))
         .contentShape(Rectangle())
         .onTapGesture(perform: toggle)
-        .onDrag { CramDrag.start(person.id, as: CramDrag.person) }
+        .onDrag { AlliesDrag.start(person.id, as: AlliesDrag.person) }
         .personContextMenu(person)
     }
 

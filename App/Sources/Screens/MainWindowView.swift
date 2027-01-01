@@ -1,5 +1,5 @@
 import AppKit
-import CramCore
+import AlliesCore
 import Observation
 import SwiftUI
 
@@ -53,7 +53,7 @@ struct MainWindowView: View {
             case .assistantReview: AssistantReview()
             }
         }
-        .alert(Text(model.alert?.title ?? "Cram"), isPresented: Binding(
+        .alert(Text(model.alert?.title ?? "Allies"), isPresented: Binding(
             get: { model.alert != nil }, set: { if !$0 { model.alert = nil } }
         )) {
             Button("OK") { model.alert = nil }
@@ -186,7 +186,7 @@ struct MainWindowView: View {
     }
 
     private var assistantQuestionTitle: String {
-        "Let \(model.assistantQuestion?.assistant ?? "the assistant") work with Cram?"
+        "Let \(model.assistantQuestion?.assistant ?? "the assistant") work with Allies?"
     }
 
     /// Goes back to whoever was open before the search. Someone chosen since then stays open, even

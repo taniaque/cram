@@ -1,5 +1,5 @@
 import AppKit
-import CramCore
+import AlliesCore
 import SwiftUI
 
 /// A person's photo in a ring of their group's colour, or their initials on that colour. The name is

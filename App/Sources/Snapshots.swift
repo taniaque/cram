@@ -1,5 +1,5 @@
 import AppKit
-import CramCore
+import AlliesCore
 import SwiftUI
 
 /// Shows every main screen in a real window, one after the other, and prints the number of each

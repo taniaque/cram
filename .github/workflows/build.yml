@@ -20,7 +20,7 @@ jobs:
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - run: python3 tools/guard/test_guard.py
       - run: python3 tools/guard/guard.py history HEAD
-      - run: swift test --package-path Packages/CramCore
+      - run: swift test --package-path Packages/AlliesCore
   mac:
     name: Mac app
     needs: core
@@ -53,10 +53,10 @@ jobs:
         run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
       - run: scripts/build-mac.sh
         timeout-minutes: 18
-      - run: mv out/Cram.zip "out/Cram-${{ matrix.runner }}.zip"
+      - run: mv out/Allies.zip "out/Allies-${{ matrix.runner }}.zip"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          path: out/Cram-${{ matrix.runner }}.zip
+          path: out/Allies-${{ matrix.runner }}.zip
           archive: false
           if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

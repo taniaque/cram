@@ -1,11 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <!-- An open circle, and someone coming back into it. -->
+  <!-- Two links that hold each other: you and someone on your side. -->
   <defs>
     <filter id="shadow" x="-10%" y="-10%" width="120%" height="125%">
       <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#1A2136" flood-opacity="0.22"/>
     </filter>
+    <clipPath id="top"><rect width="1024" height="512"/></clipPath>
+    <clipPath id="bottom"><rect y="512" width="1024" height="512"/></clipPath>
+    <!-- Above, the blue link lies over the dark one; below, the dark one over the blue. -->
+    <mask id="under-blue" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <rect width="1024" height="1024" fill="#FFFFFF"/>
+      <g clip-path="url(#top)"><rect x="262" y="394" width="316" height="236" rx="118" fill="none" stroke="#000000" stroke-width="106"/></g>
+    </mask>
+    <mask id="under-dark" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <rect width="1024" height="1024" fill="#FFFFFF"/>
+      <g clip-path="url(#bottom)"><rect x="446" y="394" width="316" height="236" rx="118" fill="none" stroke="#000000" stroke-width="106"/></g>
+    </mask>
   </defs>
   <rect x="100" y="100" width="824" height="824" rx="185" fill="#FFFFFF" filter="url(#shadow)"/>
-  <path d="M 662 360 A 215 215 0 1 0 662 664" fill="none" stroke="#2563EB" stroke-width="108" stroke-linecap="round"/>
-  <circle cx="725" cy="512" r="62" fill="#D98A00"/>
+  <rect x="446" y="394" width="316" height="236" rx="118" fill="none" stroke="#1A2136" stroke-width="70" mask="url(#under-blue)"/>
+  <rect x="262" y="394" width="316" height="236" rx="118" fill="none" stroke="#2563EB" stroke-width="70" mask="url(#under-dark)"/>
 </svg>

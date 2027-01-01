@@ -1,5 +1,5 @@
 import AppKit
-import CramCore
+import AlliesCore
 import SwiftUI
 
 private enum ExportKind {
@@ -47,7 +47,7 @@ struct SettingsView: View {
                                 .font(.small)
                                 .foregroundStyle(Palette.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
-                            Text("If notifications are off on this Mac, Cram still shows every follow-up in the app.")
+                            Text("If notifications are off on this Mac, Allies still shows every follow-up in the app.")
                                 .font(.small)
                                 .foregroundStyle(Palette.secondary)
                             Button("Open Notification Settings") { openNotificationSettings() }
@@ -62,7 +62,7 @@ struct SettingsView: View {
                             .labelsHidden()
                             .fixedSize()
                             if shortcut.choice != .off {
-                                Text(shortcut.isTaken ? "Another app uses this shortcut. Choose a different one." : "Works while Cram is open.")
+                                Text(shortcut.isTaken ? "Another app uses this shortcut. Choose a different one." : "Works while Allies is open.")
                                     .font(.small)
                                     .foregroundStyle(Palette.secondary)
                             }
@@ -103,8 +103,8 @@ struct SettingsView: View {
                                 .disabled(runningJobs > 0)
                         }
                         Text(model.assistantsEnabled
-                            ? "Cram has no account and no server. Your people stay on this Mac, except for what an assistant sees."
-                            : "Cram has no account and no server. Your people stay on this Mac.")
+                            ? "Allies has no account and no server. Your people stay on this Mac, except for what an assistant sees."
+                            : "Allies has no account and no server. Your people stay on this Mac.")
                             .font(.bodyText)
                             .foregroundStyle(Palette.secondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -184,7 +184,7 @@ struct SettingsView: View {
             } catch let error as BackupError {
                 model.alert = AppAlert(title: "The backup could not be read", message: error.localizedDescription)
             } catch {
-                model.alert = AppAlert(title: "The backup could not be read", message: "The file could not be read. Choose a Cram backup file ending in .crambackup. Your library has not changed.")
+                model.alert = AppAlert(title: "The backup could not be read", message: "The file could not be read. Choose an Allies backup file ending in .alliesbackup. Your library has not changed.")
             }
         }
     }
@@ -222,10 +222,10 @@ struct SettingsView: View {
 
     private func showData() {
         guard let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
-            model.alert = AppAlert(title: "Your data folder could not be found", message: "Cram could not find Application Support on this Mac.")
+            model.alert = AppAlert(title: "Your data folder could not be found", message: "Allies could not find Application Support on this Mac.")
             return
         }
-        let folder = support.appendingPathComponent("Cram", isDirectory: true)
+        let folder = support.appendingPathComponent("Allies", isDirectory: true)
             .appendingPathComponent("Library", isDirectory: true)
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

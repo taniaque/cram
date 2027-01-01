@@ -1,4 +1,4 @@
-import CramCore
+import AlliesCore
 import SwiftUI
 
 struct Brief: View {
@@ -32,7 +32,7 @@ struct Brief: View {
                                 }
                                 .buttonStyle(.plain).font(.small).foregroundStyle(Palette.action)
                                 .help(last.noReply ? "\(person.firstName) did answer"
-                                      : "\(person.firstName) did not answer. Cram stops suggesting them.")
+                                      : "\(person.firstName) did not answer. Allies stops suggesting them.")
                             }
                         }
                     }
@@ -99,7 +99,7 @@ struct Brief: View {
             guard let old, old != new, editing == old else { return }
             commit()
         }
-        .onReceive(NotificationCenter.default.publisher(for: .cramWillQuit)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: .alliesWillQuit)) { _ in
             commit()
         }
     }

@@ -1,5 +1,5 @@
 import AppKit
-import CramCore
+import AlliesCore
 import SwiftUI
 
 /// The Assistants section of Settings, between Reminders and Your data.
@@ -13,7 +13,7 @@ struct AssistantSettings: View {
         @Bindable var model = model
         VStack(alignment: .leading, spacing: 14) {
             Text("Assistants").font(.sectionTitle)
-            Toggle("Let assistants work with Cram", isOn: $model.assistantsEnabled)
+            Toggle("Let assistants work with Allies", isOn: $model.assistantsEnabled)
                 .toggleStyle(.switch)
                 .tint(Palette.done)
             Text("An assistant such as Claude can then add people, notes, follow-ups and pictures for you. It sees names, roles, organisations and groups, never your notes or how to reach people. What it sees goes to the company that runs it. Only assistants on this Mac can connect.")
@@ -43,7 +43,7 @@ struct AssistantSettings: View {
                 Button("Copy command for others") { copyCommand() }
             }
             .buttonStyle(PillButtonStyle())
-            if let words = setupMessage ?? (inApplications ? nil : "To set up Claude, move Cram into your Applications folder first.") {
+            if let words = setupMessage ?? (inApplications ? nil : "To set up Claude, move Allies into your Applications folder first.") {
                 Text(words)
                     .font(.small).foregroundStyle(Palette.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -51,15 +51,15 @@ struct AssistantSettings: View {
         }
     }
 
-    /// Cram.mcpb starts the copy of Cram in Applications, so the button is off anywhere else.
+    /// Allies.mcpb starts the copy of Allies in Applications, so the button is off anywhere else.
     private var inApplications: Bool {
-        Bundle.main.bundleURL.path == "/Applications/Cram.app"
+        Bundle.main.bundleURL.path == "/Applications/Allies.app"
     }
 
     private func openBundle() {
         setupMessage = nil
         // False when no app on this Mac opens the file.
-        guard let url = Bundle.main.url(forResource: "Cram", withExtension: "mcpb"), NSWorkspace.shared.open(url)
+        guard let url = Bundle.main.url(forResource: "Allies", withExtension: "mcpb"), NSWorkspace.shared.open(url)
         else {
             setupMessage = "The Claude app is not on this Mac."
             return
@@ -70,7 +70,7 @@ struct AssistantSettings: View {
 
     /// The real path, quoted when it has spaces.
     private var command: String {
-        let path = "\(Bundle.main.bundleURL.path)/Contents/MacOS/Cram"
+        let path = "\(Bundle.main.bundleURL.path)/Contents/MacOS/Allies"
         let quoted = path.contains(" ") ? "\"\(path)\"" : path
         return "\(quoted) --assistant"
     }

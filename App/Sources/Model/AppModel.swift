@@ -1,6 +1,6 @@
 import Accessibility
 import AppKit
-import CramCore
+import AlliesCore
 import Foundation
 import Observation
 import UserNotifications
@@ -11,7 +11,7 @@ struct AppAlert: Identifiable {
     var message: String
 }
 
-/// An assistant that asked to work with Cram and is waiting for the owner's yes.
+/// An assistant that asked to work with Allies and is waiting for the owner's yes.
 struct AssistantQuestion: Identifiable, Equatable {
     let assistant: String
     var id: String { assistant }
@@ -103,19 +103,19 @@ final class AppModel {
     /// Settings uses this to explain how to turn reminders back on.
     var reminderStatus: String {
         guard remindersEnabled else {
-            return "Reminders are off in Cram. Turn them on to choose an hour."
+            return "Reminders are off in Allies. Turn them on to choose an hour."
         }
-        guard let permissionStatus else { return "Cram asks for permission with your first follow-up or birthday." }
+        guard let permissionStatus else { return "Allies asks for permission with your first follow-up or birthday." }
         switch permissionStatus {
         case .authorized, .provisional: return "Reminders are on."
-        case .denied: return "Reminders are off. Turn on Cram in System Settings › Notifications."
-        case .notDetermined: return "Cram asks for permission with your first follow-up or birthday."
+        case .denied: return "Reminders are off. Turn on Allies in System Settings › Notifications."
+        case .notDetermined: return "Allies asks for permission with your first follow-up or birthday."
         default: return "Reminders are unavailable in this version of macOS."
         }
     }
     private var permissionStatus: UNAuthorizationStatus?
-    private static let enabledKey = "cram.remindersEnabled"
-    private static let hourKey = "cram.reminderHour"
+    private static let enabledKey = "allies.remindersEnabled"
+    private static let hourKey = "allies.reminderHour"
 
     /// What assistants did and the pictures waiting. Kept in memory only for the sample and the
     /// snapshots, which have no defaults and so never write it.
@@ -127,7 +127,7 @@ final class AppModel {
         }
     }
     private(set) var allowedAssistants: [String]
-    /// Every assistant that has asked since Cram opened, whether allowed yet or not.
+    /// Every assistant that has asked since Allies opened, whether allowed yet or not.
     private(set) var askedAssistants: [String] = []
     /// The assistant whose question stands in the main window, if any.
     var assistantQuestion: AssistantQuestion?
@@ -210,12 +210,12 @@ final class AppModel {
             model.isReadOnly = true
             model.alert = AppAlert(
                 title: "Your library could not be opened",
-                message: "Cram could not find Application Support. Check that Cram has permission to write to your home folder, then reopen Cram."
+                message: "Allies could not find Application Support. Check that Allies has permission to write to your home folder, then reopen Allies."
             )
             return model
         }
         let folder = LibraryFolder(
-            url: support.appendingPathComponent("Cram", isDirectory: true)
+            url: support.appendingPathComponent("Allies", isDirectory: true)
                 .appendingPathComponent("Library", isDirectory: true)
         )
         do {
@@ -238,7 +238,7 @@ final class AppModel {
             if !loaded.unreadable.isEmpty {
                 model.alert = AppAlert(
                     title: "Some records could not be read",
-                    message: "Cram could not read \(loaded.unreadable.count) \(loaded.unreadable.count == 1 ? "file" : "files") in your library and has not changed what is in them: \(loaded.unreadable.sorted().joined(separator: ", ")). You can restore them from a backup."
+                    message: "Allies could not read \(loaded.unreadable.count) \(loaded.unreadable.count == 1 ? "file" : "files") in your library and has not changed what is in them: \(loaded.unreadable.sorted().joined(separator: ", ")). You can restore them from a backup."
                 )
             }
             return model
@@ -247,7 +247,7 @@ final class AppModel {
             model.isReadOnly = true
             model.alert = AppAlert(
                 title: "Your library could not be opened",
-                message: "\(error.localizedDescription) Check the Cram folder in Application Support, then reopen Cram. Cram has not changed your files."
+                message: "\(error.localizedDescription) Check the Allies folder in Application Support, then reopen Allies. Allies has not changed your files."
             )
             return model
         }
@@ -322,7 +322,7 @@ final class AppModel {
     }
 
     /// An assistant that is not allowed yet has called. The owner is asked once; after that it stands
-    /// in Settings. The Dock icon jumps, and Cram never comes to the front by itself, where a key meant
+    /// in Settings. The Dock icon jumps, and Allies never comes to the front by itself, where a key meant
     /// for another app could answer.
     func assistantAsked(_ name: String) {
         // One question at a time: another assistant is asked about when it calls again.
@@ -355,7 +355,7 @@ final class AppModel {
     func answer(_ call: AssistantCall) async -> AssistantAnswer {
         if isReadOnly {
             return AssistantAnswer(
-                "Cram could not open your library, so it can change nothing. Ask the owner to reopen Cram.",
+                "Allies could not open your library, so it can change nothing. Ask the owner to reopen Allies.",
                 isError: true)
         }
         let now = Date()
@@ -385,7 +385,7 @@ final class AppModel {
             }
         }
         var log = assistants.log
-        var answer = AssistantAnswer("Cram could not take this. Nothing was changed.", isError: true)
+        var answer = AssistantAnswer("Allies could not take this. Nothing was changed.", isError: true)
         change(.byAssistant(call.assistant), { library in
             answer = AssistantDesk.answer(call, in: &library, log: &log, today: today, now: now)
         })
@@ -434,7 +434,7 @@ final class AppModel {
         say(.takeBack)
     }
 
-    /// Only at the start: until Cram quits, undo can bring deleted people back with their pictures.
+    /// Only at the start: until Allies quits, undo can bring deleted people back with their pictures.
     private func forgetDeletedPictures() {
         let before = assistants
         assistants.pictures.forgetDeleted(in: library)
@@ -747,7 +747,7 @@ final class AppModel {
     private func refuseChange() {
         alert = AppAlert(
             title: "Your library could not be opened",
-            message: "Your library is read-only until it can be opened safely. Check the Cram folder in Application Support, then reopen Cram. No changes were made."
+            message: "Your library is read-only until it can be opened safely. Check the Allies folder in Application Support, then reopen Allies. No changes were made."
         )
     }
 
@@ -890,7 +890,7 @@ final class AppModel {
         guard remindersEnabled, before == .notDetermined, status == .denied else { return }
         alert = AppAlert(
             title: "Reminders are off",
-            message: "Cram will keep working without notifications. To turn them on, open System Settings › Notifications and allow Cram."
+            message: "Allies will keep working without notifications. To turn them on, open System Settings › Notifications and allow Allies."
         )
     }
 }

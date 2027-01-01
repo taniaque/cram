@@ -12,7 +12,7 @@
 *.sqlite-*
 *.store
 *.store-*
-*.crambackup
+*.alliesbackup
 
 # Keys and signing
 .env

@@ -1,4 +1,4 @@
-import CramCore
+import AlliesCore
 import SwiftUI
 
 /// The question behind "Spread out": give everyone whose day has passed a new day over the next two weeks.

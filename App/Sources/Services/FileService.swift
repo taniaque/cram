@@ -1,11 +1,11 @@
 import AppKit
-import CramCore
+import AlliesCore
 import UniformTypeIdentifiers
 
 @MainActor
 enum FileService {
     private static let csvType = UTType(filenameExtension: "csv") ?? .plainText
-    private static let backupType = UTType(filenameExtension: "crambackup") ?? .data
+    private static let backupType = UTType(filenameExtension: "alliesbackup") ?? .data
 
     static func chooseLinkedInCSV() async -> URL? {
         await chooseFile(types: [csvType], title: "Choose LinkedIn Connections")

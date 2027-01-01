@@ -1,5 +1,5 @@
 import AppKit
-import CramCore
+import AlliesCore
 import Foundation
 import SwiftUI
 
@@ -117,7 +117,7 @@ struct ImportFlow: View {
             Button("Leave review", role: .destructive) { dismiss() }
             Button("Keep reviewing", role: .cancel) {}
         } message: {
-            Text("Your answers will be discarded. Nothing has been added to Cram.")
+            Text("Your answers will be discarded. Nothing has been added to Allies.")
         }
     }
 
@@ -128,7 +128,7 @@ struct ImportFlow: View {
                     Text("Bring in the people you already know")
                         .font(.pageTitle)
                         .foregroundStyle(Palette.ink)
-                    Text("Choose who to add. Cram will show you anything that looks like someone already here before changing your library.")
+                    Text("Choose who to add. Allies will show you anything that looks like someone already here before changing your library.")
                         .font(.bodyText)
                         .foregroundStyle(Palette.secondary)
                 }
@@ -498,7 +498,7 @@ struct ImportFlow: View {
         refreshDetails()
     }
 
-    private static let comparedAgainText = "Your people have changed, so Cram compared them again. Look once more."
+    private static let comparedAgainText = "Your people have changed, so Allies compared them again. Look once more."
 
     private func addPeople() {
         guard let plan, !model.isReadOnly else { return }
@@ -528,11 +528,11 @@ struct ImportFlow: View {
     private func message(for problem: Problem) -> String {
         switch problem {
         case .contactsDenied:
-            "Cram cannot read Contacts. Turn on Cram in System Settings › Privacy & Security › Contacts, then try again."
+            "Allies cannot read Contacts. Turn on Allies in System Settings › Privacy & Security › Contacts, then try again."
         case .contactsRestricted:
             "This Mac does not allow apps to read Contacts. Import a LinkedIn Connections file instead."
         case .contactsUnreadable:
-            "Cram could not read Contacts. Try again, or import a LinkedIn Connections file instead."
+            "Allies could not read Contacts. Try again, or import a LinkedIn Connections file instead."
         case .notLinkedIn:
             "This is not a LinkedIn Connections file. On LinkedIn, choose Settings › Data privacy › Get a copy of your data › Connections."
         case .emptyFile:
@@ -540,7 +540,7 @@ struct ImportFlow: View {
         case .cutOff:
             "This file is cut off at the end. Download it from LinkedIn again."
         case .unreadable:
-            "Cram could not read this file. Try choosing it again."
+            "Allies could not read this file. Try choosing it again."
         }
     }
 
@@ -676,7 +676,7 @@ private struct ImportReview: View {
         if case .perhaps(let value) = item.outcome { id = value } else { id = nil }
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 18) {
-                personLabel(id.flatMap { peopleByID[$0] }, heading: "In Cram")
+                personLabel(id.flatMap { peopleByID[$0] }, heading: "In Allies")
                 candidateLabel(item.candidate, heading: source == .contacts ? "From Contacts" : "From LinkedIn")
             }
             HStack {
@@ -717,7 +717,7 @@ private struct ImportReview: View {
                     Text(person.organisation).font(.small).foregroundStyle(Palette.secondary).lineLimit(2)
                 }
             } else {
-                Text("No longer in Cram").font(.small).foregroundStyle(Palette.secondary)
+                Text("No longer in Allies").font(.small).foregroundStyle(Palette.secondary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -744,7 +744,7 @@ private struct ImportReview: View {
                 if let person,
                    item.candidate.name.trimmingCharacters(in: .whitespacesAndNewlines)
                        != person.name.trimmingCharacters(in: .whitespacesAndNewlines) {
-                    Text("In Cram as \(person.name)")
+                    Text("In Allies as \(person.name)")
                         .font(.small)
                         .foregroundStyle(Palette.secondary)
                 }
@@ -758,7 +758,7 @@ private struct ImportReview: View {
                         decisions[item.id] = .merge(person.id, useFileDetails: !usesFile(item.id))
                     }
                 } else {
-                    Text(filledDetails[item.id] ?? "No longer in Cram")
+                    Text(filledDetails[item.id] ?? "No longer in Allies")
                         .font(.small)
                         .foregroundStyle(Palette.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -829,12 +829,12 @@ private struct ImportReview: View {
         _ candidate: ImportCandidate, person: Person, usesFile: Bool, action: @escaping () -> Void
     ) -> some View {
         let differences = ImportPlan.differences(candidate, person)
-        let inCram = written(differences, role: person.role, organisation: person.organisation,
+        let inAllies = written(differences, role: person.role, organisation: person.organisation,
                              linkedIn: person.linkedIn, birthday: person.birthday)
         let inFile = written(differences, role: candidate.role, organisation: candidate.organisation,
                              linkedIn: candidate.linkedIn, birthday: candidate.birthday)
         return VStack(alignment: .leading, spacing: 6) {
-            Text("In Cram: \(inCram).")
+            Text("In Allies: \(inAllies).")
                 .font(.small)
                 .foregroundStyle(Palette.secondary)
                 .fixedSize(horizontal: false, vertical: true)

@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// The quick note in a small window above other apps. It takes the keyboard without bringing the
-/// rest of Cram to the front, so the app before it has the keyboard again afterwards.
+/// rest of Allies to the front, so the app before it has the keyboard again afterwards.
 final class QuickLogPanel {
     private let model: AppModel
     private let window: WindowState

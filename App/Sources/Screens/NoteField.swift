@@ -1,6 +1,6 @@
 import Accessibility
 import AppKit
-import CramCore
+import AlliesCore
 import SwiftUI
 
 struct NoteField: View {

@@ -7,17 +7,17 @@
 	<array>
 		<dict>
 			<key>UTTypeIdentifier</key>
-			<string>io.github.taniaque.cram.person</string>
+			<string>io.github.taniaque.allies.person</string>
 			<key>UTTypeDescription</key>
-			<string>Person in Cram</string>
+			<string>Person in Allies</string>
 			<key>UTTypeConformsTo</key>
 			<array><string>public.data</string></array>
 		</dict>
 		<dict>
 			<key>UTTypeIdentifier</key>
-			<string>io.github.taniaque.cram.group</string>
+			<string>io.github.taniaque.allies.group</string>
 			<key>UTTypeDescription</key>
-			<string>Group in Cram</string>
+			<string>Group in Allies</string>
 			<key>UTTypeConformsTo</key>
 			<array><string>public.data</string></array>
 		</dict>

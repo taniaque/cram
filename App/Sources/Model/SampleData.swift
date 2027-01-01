@@ -1,4 +1,4 @@
-import CramCore
+import AlliesCore
 import Foundation
 
 enum SampleData {

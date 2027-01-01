@@ -1,4 +1,4 @@
-import CramCore
+import AlliesCore
 import SwiftUI
 
 /// What matters about a person right now, for the places where their whole page is too much.

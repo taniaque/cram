@@ -1,4 +1,4 @@
-import CramCore
+import AlliesCore
 import Foundation
 
 /// Keeps writes in the order the owner made them. A failed write stays at the front
@@ -31,7 +31,7 @@ actor LibrarySaver {
                 try folder.save(changes)
             } catch {
                 pending.insert(changes, at: 0)
-                return "Cram could not save to your library. \(error.localizedDescription) Check that the Cram folder in Application Support is writable."
+                return "Allies could not save to your library. \(error.localizedDescription) Check that the Allies folder in Application Support is writable."
             }
         }
         return nil

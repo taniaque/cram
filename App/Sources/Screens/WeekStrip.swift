@@ -1,4 +1,4 @@
-import CramCore
+import AlliesCore
 import SwiftUI
 
 /// Seven days between two thin lines, with who is due on each. A person dropped on a day gets that
@@ -76,7 +76,7 @@ struct WeekStrip: View {
         .onHover { inside in
             if inside { hoveredDay = day.day } else if hoveredDay == day.day { hoveredDay = nil }
         }
-        .onDrop(of: [CramDrag.person], delegate: DayDrop(model: model, day: day.day, target: $dropTarget))
+        .onDrop(of: [AlliesDrag.person], delegate: DayDrop(model: model, day: day.day, target: $dropTarget))
         .help(tooltip(for: day))
     }
 
@@ -92,7 +92,7 @@ struct WeekStrip: View {
         .onHover { inside in
             if inside { hoveredPerson = person.id } else if hoveredPerson == person.id { hoveredPerson = nil }
         }
-        .onDrag { CramDrag.start(person.id, as: CramDrag.person) }
+        .onDrag { AlliesDrag.start(person.id, as: AlliesDrag.person) }
     }
 
     private func others(_ people: [Person]) -> some View {
@@ -144,7 +144,7 @@ private struct DayDrop: DropDelegate {
     let day: CalendarDay
     @Binding var target: CalendarDay?
 
-    func validateDrop(info: DropInfo) -> Bool { info.hasItemsConforming(to: [CramDrag.person]) }
+    func validateDrop(info: DropInfo) -> Bool { info.hasItemsConforming(to: [AlliesDrag.person]) }
 
     func dropEntered(info: DropInfo) { target = day }
 
@@ -154,7 +154,7 @@ private struct DayDrop: DropDelegate {
 
     func performDrop(info: DropInfo) -> Bool {
         target = nil
-        guard let id = CramDrag.id else { return false }
+        guard let id = AlliesDrag.id else { return false }
         model.setFollowUp(day, for: id)
         return true
     }

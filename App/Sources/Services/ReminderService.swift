@@ -1,4 +1,4 @@
-import CramCore
+import AlliesCore
 import Foundation
 import UserNotifications
 
@@ -148,7 +148,7 @@ private nonisolated final class NotificationDelegate: NSObject, UNUserNotificati
         await onOpen(id)
     }
 
-    /// Without this a reminder stays silent while Cram is the active app.
+    /// Without this a reminder stays silent while Allies is the active app.
     func userNotificationCenter(
         _ center: UNUserNotificationCenter, willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions { [.banner, .sound] }

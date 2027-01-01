@@ -1,5 +1,5 @@
 import AppKit
-import CramCore
+import AlliesCore
 import Foundation
 import Observation
 import SwiftUI
@@ -56,7 +56,7 @@ final class WindowState {
         var ignoredPhrase: String?
     }
 
-    /// The same for the note box of each person. Forgotten when Cram quits.
+    /// The same for the note box of each person. Forgotten when Allies quits.
     var ignoredPhrases: [Person.ID: String] = [:]
     /// The same for the names that tell of an introduction, by the words in the note.
     var introductionChoices: [Person.ID: [String: IntroductionChoice]] = [:]

@@ -1,5 +1,5 @@
 import AppKit
-import CramCore
+import AlliesCore
 import Observation
 import SwiftUI
 

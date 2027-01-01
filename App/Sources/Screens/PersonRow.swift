@@ -1,14 +1,14 @@
-import CramCore
+import AlliesCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// What can be dragged inside Cram. People and groups have their own types, so dropping a person on a
+/// What can be dragged inside Allies. People and groups have their own types, so dropping a person on a
 /// group never sorts the groups, and neither leaves text behind in a note or another app.
 @MainActor
-enum CramDrag {
-    static let person = UTType(exportedAs: "io.github.taniaque.cram.person")
-    static let group = UTType(exportedAs: "io.github.taniaque.cram.group")
-    /// What is being dragged. Set at the start of every drag, and only Cram can offer these types.
+enum AlliesDrag {
+    static let person = UTType(exportedAs: "io.github.taniaque.allies.person")
+    static let group = UTType(exportedAs: "io.github.taniaque.allies.group")
+    /// What is being dragged. Set at the start of every drag, and only Allies can offer these types.
     private(set) static var id: UUID?
 
     static func start(_ id: UUID, as type: UTType) -> NSItemProvider {
@@ -69,7 +69,7 @@ struct PersonRowView: View {
         .buttonStyle(.plain)
         .focusable(false)
         .accessibilityAddTraits(selected ? .isSelected : [])
-        .onDrag { CramDrag.start(person.id, as: CramDrag.person) }
+        .onDrag { AlliesDrag.start(person.id, as: AlliesDrag.person) }
         .personContextMenu(person)
     }
 }

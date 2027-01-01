@@ -1,8 +1,8 @@
 import AppKit
-import CramCore
+import AlliesCore
 
-/// What runs when an assistant starts Cram: no window, only lines in and lines out. It passes each
-/// request to the Cram the owner uses, which alone decides, reads and changes anything.
+/// What runs when an assistant starts Allies: no window, only lines in and lines out. It passes each
+/// request to the Allies the owner uses, which alone decides, reads and changes anything.
 enum AssistantBridge {
     static let argument = "--assistant"
 
@@ -24,20 +24,20 @@ enum AssistantBridge {
         guard UserDefaults.standard.bool(forKey: AssistantService.onKey) else { return AssistantService.off }
         guard let mailbox = AssistantService.mailbox, (try? mailbox.open()) != nil,
               let id = try? mailbox.post(call, now: Date())
-        else { return AssistantAnswer("Cram could not take this. Nothing was changed.", isError: true) }
-        openCram()
+        else { return AssistantAnswer("Allies could not take this. Nothing was changed.", isError: true) }
+        openAllies()
         let end = Date().addingTimeInterval(30)
         while Date() < end {
             if let answer = mailbox.answer(to: id) { return answer }
             usleep(50_000)
         }
         return mailbox.withdraw(id)
-            ? AssistantAnswer("Cram did not open. Nothing was changed. Ask the owner to open Cram.", isError: true)
+            ? AssistantAnswer("Allies did not open. Nothing was changed. Ask the owner to open Allies.", isError: true)
             : AssistantAnswer(
-                "Cram took this but has not answered. It may have been done, so look before you try again.", isError: true)
+                "Allies took this but has not answered. It may have been done, so look before you try again.", isError: true)
     }
 
-    private static func openCram() {
+    private static func openAllies() {
         guard let id = Bundle.main.bundleIdentifier,
               NSRunningApplication.runningApplications(withBundleIdentifier: id).isEmpty else { return }
         let configuration = NSWorkspace.OpenConfiguration()

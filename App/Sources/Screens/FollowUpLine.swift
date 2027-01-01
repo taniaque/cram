@@ -1,4 +1,4 @@
-import CramCore
+import AlliesCore
 import SwiftUI
 
 struct FollowUpLine: View {
@@ -42,7 +42,7 @@ struct FollowUpLine: View {
                     pickingDate = false
                 }
                 .help(person.isQuiet
-                    ? "Lets Cram bring up \(person.firstName) again"
+                    ? "Lets Allies bring up \(person.firstName) again"
                     : "Keeps \(person.firstName) and the whole history. No suggestions, birthday notices or reminders.")
             }
             .padding(.bottom, 20)

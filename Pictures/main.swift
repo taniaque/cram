@@ -1,8 +1,8 @@
-import CramCore
+import AlliesCore
 import Foundation
 
-/// The only part of Cram that goes online. It fetches one picture from an address and hands back a
-/// small square copy. It runs in a box of its own, with no way to Cram's people or any other file.
+/// The only part of Allies that goes online. It fetches one picture from an address and hands back a
+/// small square copy. It runs in a box of its own, with no way to Allies' people or any other file.
 private final class PictureService: NSObject, NSXPCListenerDelegate, PictureFetching {
     func listener(_ listener: NSXPCListener, shouldAcceptNewConnection connection: NSXPCConnection) -> Bool {
         connection.exportedInterface = NSXPCInterface(with: (any PictureFetching).self)
@@ -86,7 +86,7 @@ private final class PictureDownload: NSObject, URLSessionDataDelegate, @unchecke
         } else if let picture = PhotoData.square(data) {
             reply(picture, nil)
         } else {
-            reply(nil, "This is not a picture Cram can read.")
+            reply(nil, "This is not a picture Allies can read.")
         }
     }
 }

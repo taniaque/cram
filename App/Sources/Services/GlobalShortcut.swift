@@ -44,7 +44,7 @@ final class GlobalShortcut {
     fileprivate var action: (() -> Void)?
     @ObservationIgnored
     private var hotKey: EventHotKeyRef?
-    private static let key = "cram.globalShortcut"
+    private static let key = "allies.globalShortcut"
 
     private init() {
         choice = UserDefaults.standard.string(forKey: Self.key).flatMap(QuickNoteShortcut.init) ?? .controlCommandL

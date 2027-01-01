@@ -1,4 +1,4 @@
-import CramCore
+import AlliesCore
 import SwiftUI
 
 /// What the owner said about a name in a note that tells of an introduction.
@@ -53,7 +53,7 @@ extension WindowState {
     }
 }
 
-/// The lines under a note: the follow-up Cram has understood, and on whose page the note stands too.
+/// The lines under a note: the follow-up Allies has understood, and on whose page the note stands too.
 struct NoteHints: View {
     @Environment(AppModel.self) private var model
     @Environment(WindowState.self) private var window
@@ -146,7 +146,7 @@ struct NoteHints: View {
     }
 }
 
-/// Names that open their pages, one after the other. Somebody who is not in Cram is plain text.
+/// Names that open their pages, one after the other. Somebody who is not in Allies is plain text.
 struct LinkedNames: View {
     @Environment(AppModel.self) private var model
     var lead: String?
@@ -206,7 +206,7 @@ struct MetThroughRow: View {
             )
         }
         .onDisappear(perform: leave)
-        .onReceive(NotificationCenter.default.publisher(for: .cramWillQuit)) { _ in leave() }
+        .onReceive(NotificationCenter.default.publisher(for: .alliesWillQuit)) { _ in leave() }
     }
 
     private func line(_ link: PersonLink) -> some View {

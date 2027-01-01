@@ -1,5 +1,5 @@
 import Accessibility
-import CramCore
+import AlliesCore
 import SwiftUI
 
 /// What the family editor holds while its popover is open.
@@ -69,7 +69,7 @@ struct FamilyRow: View {
             }
         }
         .onDisappear(perform: leave)
-        .onReceive(NotificationCenter.default.publisher(for: .cramWillQuit)) { _ in leave() }
+        .onReceive(NotificationCenter.default.publisher(for: .alliesWillQuit)) { _ in leave() }
     }
 
     private func line(_ entry: FamilyEntry) -> some View {
@@ -336,7 +336,7 @@ struct FamilyEditor: View {
     }
 }
 
-/// A name, with the people in Cram it fits below it. Up and Down walk through them and Return
+/// A name, with the people in Allies it fits below it. Up and Down walk through them and Return
 /// takes one; without one Return submits.
 struct PersonNameField: View {
     @Environment(AppModel.self) private var model

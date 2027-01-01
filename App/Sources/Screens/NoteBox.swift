@@ -1,5 +1,5 @@
 import Accessibility
-import CramCore
+import AlliesCore
 import SwiftUI
 
 struct NoteBox: View {

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Two links that hold each other: you and someone on your side. Heavier, for the smallest sizes. -->
+  <defs>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#1A2136" flood-opacity="0.22"/>
+    </filter>
+    <clipPath id="top"><rect width="1024" height="512"/></clipPath>
+    <clipPath id="bottom"><rect y="512" width="1024" height="512"/></clipPath>
+    <!-- Above, the blue link lies over the dark one; below, the dark one over the blue. -->
+    <mask id="under-blue" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <rect width="1024" height="1024" fill="#FFFFFF"/>
+      <g clip-path="url(#top)"><rect x="258" y="381" width="330" height="262" rx="131" fill="none" stroke="#000000" stroke-width="128"/></g>
+    </mask>
+    <mask id="under-dark" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <rect width="1024" height="1024" fill="#FFFFFF"/>
+      <g clip-path="url(#bottom)"><rect x="436" y="381" width="330" height="262" rx="131" fill="none" stroke="#000000" stroke-width="128"/></g>
+    </mask>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="#FFFFFF" filter="url(#shadow)"/>
+  <rect x="436" y="381" width="330" height="262" rx="131" fill="none" stroke="#1A2136" stroke-width="88" mask="url(#under-blue)"/>
+  <rect x="258" y="381" width="330" height="262" rx="131" fill="none" stroke="#2563EB" stroke-width="88" mask="url(#under-dark)"/>
+</svg>

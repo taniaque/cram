@@ -1,4 +1,4 @@
-import CramCore
+import AlliesCore
 import SwiftUI
 
 struct HistoryList: View {
@@ -135,7 +135,7 @@ private struct HistoryRow: View {
         .onDisappear {
             if editing { save() }
         }
-        .onReceive(NotificationCenter.default.publisher(for: .cramWillQuit)) { _ in save() }
+        .onReceive(NotificationCenter.default.publisher(for: .alliesWillQuit)) { _ in save() }
     }
 
     private func begin() {

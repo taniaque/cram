@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds Cram.app, packs it as out/Cram.zip, and photographs its screens in light and dark mode.
+# Builds Allies.app, packs it as out/Allies.zip, and photographs its screens in light and dark mode.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export PATH="$HOME/xcodegen/bin:$PATH"
@@ -11,10 +11,10 @@ rm -rf build out && mkdir -p out/screenshots
 xcodegen generate --quiet
 xcodebuild -version
 stage building
-limit 780 xcodebuild -project Cram.xcodeproj -scheme Cram -configuration Release -derivedDataPath build \
+limit 780 xcodebuild -project Allies.xcodeproj -scheme Allies -configuration Release -derivedDataPath build \
   -destination 'generic/platform=macOS' ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO \
   -quiet build
-app=build/Build/Products/Release/Cram.app
+app=build/Build/Products/Release/Allies.app
 codesign --verify --deep --strict "$app"
 # The app its owner uses is closed to other programs: no debugger rights, and the hardened runtime is on.
 # Only its picture helper may go online, and that one may do nothing else.
@@ -25,9 +25,9 @@ closed() { # program, the rights it is meant to have
     || { echo "error: $1 is not closed as it should be: $(rights "$1")"; echo "$signature"; exit 1; }
 }
 closed "$app" "com.apple.security.app-sandbox com.apple.security.files.user-selected.read-write com.apple.security.personal-information.addressbook "
-closed "$app/Contents/XPCServices/CramPictures.xpc" "com.apple.security.app-sandbox com.apple.security.network.client "
-lipo -archs "$app/Contents/MacOS/Cram"
-ditto -c -k --keepParent "$app" out/Cram.zip
+closed "$app/Contents/XPCServices/AlliesPictures.xpc" "com.apple.security.app-sandbox com.apple.security.network.client "
+lipo -archs "$app/Contents/MacOS/Allies"
+ditto -c -k --keepParent "$app" out/Allies.zip
 
 # The app shows one screen after the other and prints "window <number> <name>"; each is photographed as it stands.
 # If it has not finished after two and a half minutes, note what it was doing and stop it.
@@ -39,7 +39,7 @@ photograph() { # folder, and what to show
     [ "$word" != window ] || limit 15 screencapture -x -o -l"$number" "$folder/$name.png" || true
   done < build/lines > build/photographs.log 2>&1 &
   reader=$!
-  "$app/Contents/MacOS/Cram" -AppleShowScrollBars WhenScrolling "$@" > build/lines 2>&1 &
+  "$app/Contents/MacOS/Allies" -AppleShowScrollBars WhenScrolling "$@" > build/lines 2>&1 &
   pid=$!
   ( sleep 150; limit 40 sudo -n sample "$pid" 3 -file "$folder/hang.txt" >/dev/null 2>&1; kill -9 "$pid" 2>/dev/null ) &
   watch=$!
@@ -63,11 +63,11 @@ stage opening
 limit 60 open "$app" || true
 sleep 8
 limit 15 screencapture -x out/screenshots/real-screen.png || true
-limit 30 osascript -e 'tell application id "io.github.taniaque.cram" to quit' || true
+limit 30 osascript -e 'tell application id "io.github.taniaque.allies" to quit' || true
 quits=no
-for _ in $(seq 1 20); do pgrep -x Cram >/dev/null || { quits=yes; break; }; sleep 0.5; done
+for _ in $(seq 1 20); do pgrep -x Allies >/dev/null || { quits=yes; break; }; sleep 0.5; done
 limit 170 scripts/check-assistant.sh "$app"
 stage done
-[ "$quits" = yes ] || { limit 40 sudo -n sample Cram 3 -file out/screenshots/hang-quit.txt >/dev/null 2>&1 || true; pkill -9 -x Cram || true; }
+[ "$quits" = yes ] || { limit 40 sudo -n sample Allies 3 -file out/screenshots/hang-quit.txt >/dev/null 2>&1 || true; pkill -9 -x Allies || true; }
 echo "pictures finished: $finished, quits when asked: $quits"
 [ "$finished" = yes ] && [ "$quits" = yes ]

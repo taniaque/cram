@@ -1,4 +1,4 @@
-import CramCore
+import AlliesCore
 import SwiftUI
 
 /// The welcome an empty library shows in the list.
@@ -18,7 +18,7 @@ struct LibraryWelcome: View {
     }
 }
 
-/// What Today shows before anybody is in Cram.
+/// What Today shows before anybody is in Allies.
 struct TodayWelcome: View {
     @Environment(WindowState.self) private var window
 
@@ -36,7 +36,7 @@ struct TodayWelcome: View {
                 .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
                 .padding(.top, 30)
-            Text("Start with five people. Each morning Cram tells you who to talk to, what you last talked about and what you promised.")
+            Text("Start with five people. Each morning Allies tells you who to talk to, what you last talked about and what you promised.")
                 .font(.bodyText).foregroundStyle(Palette.secondary)
                 .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: 520, alignment: .leading)

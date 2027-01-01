@@ -1,9 +1,9 @@
-import CramCore
+import AlliesCore
 import Foundation
 
 /// What assistants did and the pictures waiting for the owner, in one file of its own. It is not
 /// part of the library, so no backup or export holds it, and a file that cannot be read counts as
-/// empty: nothing here may stop Cram from opening.
+/// empty: nothing here may stop Allies from opening.
 struct AssistantRecord: Codable, Equatable {
     var log = AssistantLog()
     var pictures = PictureSuggestions()
@@ -20,7 +20,7 @@ struct AssistantRecord: Codable, Equatable {
 
     /// nil when there is no Application Support folder to keep it in.
     static let file = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first.map {
-        $0.appendingPathComponent("Cram", isDirectory: true).appendingPathComponent("assistants.json")
+        $0.appendingPathComponent("Allies", isDirectory: true).appendingPathComponent("assistants.json")
     }
 
     static func load(from url: URL?) -> AssistantRecord {

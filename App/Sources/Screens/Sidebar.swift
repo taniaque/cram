@@ -1,5 +1,5 @@
 import Accessibility
-import CramCore
+import AlliesCore
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -48,8 +48,8 @@ struct SidebarView: View {
                         destination(group.name, icon: nil, colour: group.colour.dot,
                                     filter: .group(group.id), dropHighlight: dropTarget == group.id)
                         .padding(.horizontal, 10)
-                        .onDrag { CramDrag.start(group.id, as: CramDrag.group) }
-                        .onDrop(of: [CramDrag.person, CramDrag.group],
+                        .onDrag { AlliesDrag.start(group.id, as: AlliesDrag.group) }
+                        .onDrop(of: [AlliesDrag.person, AlliesDrag.group],
                                 delegate: GroupDrop(model: model, target: group.id, dropTarget: $dropTarget))
                         .contextMenu {
                             Button("Edit group") { window.sheet = .group(group) }
@@ -229,7 +229,7 @@ private struct GroupDrop: DropDelegate {
     let target: PersonGroup.ID
     @Binding var dropTarget: PersonGroup.ID?
 
-    private func holdsPerson(_ info: DropInfo) -> Bool { info.hasItemsConforming(to: [CramDrag.person]) }
+    private func holdsPerson(_ info: DropInfo) -> Bool { info.hasItemsConforming(to: [AlliesDrag.person]) }
 
     func dropEntered(info: DropInfo) {
         if holdsPerson(info) { dropTarget = target }
@@ -241,7 +241,7 @@ private struct GroupDrop: DropDelegate {
 
     func performDrop(info: DropInfo) -> Bool {
         dropTarget = nil
-        guard let id = CramDrag.id else { return false }
+        guard let id = AlliesDrag.id else { return false }
         if holdsPerson(info) {
             model.setGroup(target, for: id)
         } else {

@@ -1,5 +1,5 @@
 import Accessibility
-import CramCore
+import AlliesCore
 import SwiftUI
 
 struct PersonEditor: View {
@@ -301,8 +301,8 @@ struct PersonEditor: View {
     private var duplicateWords: String? {
         guard let duplicate else { return nil }
         return duplicate.organisation.isEmpty
-            ? "\(duplicate.name) is already in Cram"
-            : "\(duplicate.name) at \(duplicate.organisation) is already in Cram"
+            ? "\(duplicate.name) is already in Allies"
+            : "\(duplicate.name) at \(duplicate.organisation) is already in Allies"
     }
 
     private var duplicateNotice: some View {

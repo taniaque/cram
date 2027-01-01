@@ -1,4 +1,4 @@
-import CramCore
+import AlliesCore
 import SwiftUI
 
 /// Every shared building block in one 900 x 760 view, for checking in screenshots. Made-up people only.
