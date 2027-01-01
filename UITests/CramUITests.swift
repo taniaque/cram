@@ -924,7 +924,8 @@ final class CramAssistantUITests: XCTestCase {
         gone(element("Pictures"))
         gone(element("Use this picture"))
         see("Added")
-        see("Added 1 picture.")
+        closeReview()
+        gone(app.buttons["1 picture to look at"].firstMatch)
     }
 
     // MARK: Finding and waiting
@@ -941,8 +942,7 @@ final class CramAssistantUITests: XCTestCase {
     }
 
     private func closeReview() {
-        let close = app.buttons["Close"].firstMatch
-        if close.exists { close.click() } else { app.typeKey(.escape, modifierFlags: []) }
+        app.sheets.buttons["Close"].firstMatch.click()
         gone(element("From assistants"))
     }
 

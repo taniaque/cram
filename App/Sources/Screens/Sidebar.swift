@@ -84,21 +84,26 @@ struct SidebarView: View {
             }
             .onChange(of: model.filter) { _, filter in proxy.scrollTo(filter, anchor: nil) }
         }
+        // Inside the width of the sidebar, or the line would make it wider.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if let line = assistantLine {
+                Button { window.sheet = .assistantReview } label: {
+                    Text(line)
+                        .font(.small)
+                        .foregroundStyle(Palette.action)
+                        .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+                        .padding(.horizontal, 20)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .focusable(false)
+                .padding(.bottom, 6)
+                .background(Palette.sidebar)
+            }
+        }
         .frame(width: Metrics.sidebarWidth)
         .frame(maxHeight: .infinity, alignment: .top)
         .background(Palette.sidebar)
-        .safeAreaInset(edge: .bottom) {
-            if let line = assistantLine {
-                Button(line) { window.sheet = .assistantReview }
-                    .buttonStyle(.plain)
-                    .font(.small)
-                    .foregroundStyle(Palette.action)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 12)
-                    .contentShape(Rectangle())
-            }
-        }
         .focusable()
         .focusEffectDisabled()
         .focused($focus, equals: .sidebar)
