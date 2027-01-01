@@ -102,7 +102,7 @@ public struct PictureSuggestions: Hashable, Codable, Sendable {
         waiting.filter { Self.isThere($0.personID, in: library) }
     }
 
-    /// There for an assistant means living and not hidden; the owner still sees a hidden person.
+    /// Neither deleted nor hidden from assistants.
     private static func isThere(_ id: Person.ID, in library: Library) -> Bool {
         guard let person = library.person(id) else { return false }
         return !person.isPrivate

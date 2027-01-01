@@ -35,7 +35,7 @@ private func hidden() -> Person {
     )
 }
 
-@Test func privateDefaultsToFalseAndSurvivesCodingButMissingOrUnreadableReadsAsFalse() throws {
+@Test func nobodyIsHiddenAtFirstAndADamagedMarkHides() throws {
     #expect(!Person(name: "Daniel Mensah").isPrivate)
     let person = Person(name: "Daniel Mensah", isPrivate: true, created: fixed)
     let data = try JSONEncoder().encode(person)
@@ -50,7 +50,7 @@ private func hidden() -> Person {
     let unreadable = """
     {"id":"\(id)","name":"Daniel Mensah","private":"yes","created":800000000,"modified":800000000}
     """
-    #expect(try JSONDecoder().decode(Person.self, from: Data(unreadable.utf8)).isPrivate == false)
+    #expect(try JSONDecoder().decode(Person.self, from: Data(unreadable.utf8)).isPrivate)
 }
 
 @Test func aDeletedRecordIsScrubbedOfPrivate() throws {

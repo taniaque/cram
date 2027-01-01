@@ -289,7 +289,6 @@ final class AppModel {
         say(isPrivate ? .hideFromAssistants : .showToAssistants)
     }
 
-
     func setKind(_ kind: InteractionKind, interaction: Interaction.ID, person: Person.ID) {
         guard !isReadOnly else { refuseChange(); return }
         let now = Date()

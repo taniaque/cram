@@ -24,7 +24,7 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
     /// still counts.
     public var isQuiet: Bool
     /// "Hide from assistants": an assistant never learns this person is in Cram. The owner sees
-    /// everything as before. An unreadable one reads as false, and a deleted record is cleared of it.
+    /// everything as before. An unreadable one hides the person, and a deleted record is cleared of it.
     public var isPrivate: Bool
     public var caresAbout: String
     public var promised: String
@@ -91,7 +91,7 @@ public struct Person: Identifiable, Hashable, Codable, Sendable {
         tags = try container.decodeIfPresent([String].self, forKey: .tags) ?? []
         followUp = try container.decodeIfPresent(CalendarDay.self, forKey: .followUp)
         isQuiet = (try? container.decodeIfPresent(Bool.self, forKey: .isQuiet)) ?? false
-        isPrivate = (try? container.decodeIfPresent(Bool.self, forKey: .isPrivate)) ?? false
+        isPrivate = container.contains(.isPrivate) && (try? container.decode(Bool.self, forKey: .isPrivate)) != false
         caresAbout = try container.decodeIfPresent(String.self, forKey: .caresAbout) ?? ""
         promised = try container.decodeIfPresent(String.self, forKey: .promised) ?? ""
         // A missing list reads as []; one damaged member is skipped, never fatal.
