@@ -77,7 +77,8 @@ public struct PictureSuggestions: Hashable, Codable, Sendable {
         if waiting.contains(where: { $0.personID == id && Self.key(for: $0.address) == key }) {
             return .answer(AssistantAnswer("This picture waits for the owner already."))
         }
-        if waiting.count >= Self.limit && !waiting.contains(where: { $0.personID == id }) {
+        // The owner never sees those of people who are gone, so they must not stand in the way.
+        if standing(in: library).count >= Self.limit, !waiting.contains(where: { $0.personID == id }) {
             return .answer(AssistantAnswer(
                 "\(Self.limit) pictures wait for the owner. Ask them to open Cram and look, then go on.",
                 isError: true))
@@ -91,7 +92,7 @@ public struct PictureSuggestions: Hashable, Codable, Sendable {
         guard let person = library.person(suggestion.personID) else {
             return AssistantAnswer("Nobody in Cram has this id. Look them up with find_people.", isError: true)
         }
-        waiting.removeAll { $0.personID == suggestion.personID }
+        waiting.removeAll { $0.personID == suggestion.personID || library.person($0.personID) == nil }
         waiting.append(suggestion)
         return AssistantAnswer("The owner sees this picture for \(person.name) in Cram and decides.")
     }

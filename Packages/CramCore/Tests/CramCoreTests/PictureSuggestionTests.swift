@@ -155,6 +155,14 @@ private func suggestion(
     #expect(full.isError)
     #expect(full.text == "200 pictures wait for the owner. Ask them to open Cram and look, then go on.")
 
+    // Somebody who is gone makes room, and their picture goes with the next one that comes.
+    var smaller = library
+    smaller.deletePerson(people[5].id, now: later)
+    #expect(suggestions.step(for: validCall(person: jose), in: smaller) == .fetch(jose.id, address: address))
+    var after = suggestions
+    _ = after.add(suggestion(jose), in: smaller)
+    #expect(after.waiting.count == PictureSuggestions.limit)
+
     // A person who already waits may still get a newer picture in place of the old one.
     #expect(suggestions.step(for: validCall("https://example.org/new.jpg", person: people[0]), in: library)
         == .fetch(people[0].id, address: "https://example.org/new.jpg"))
