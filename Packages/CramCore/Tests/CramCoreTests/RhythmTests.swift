@@ -142,7 +142,7 @@ private func person(
     library.log("Called", for: freshID, today: today, followUp: nil, kind: .call, now: later)
     library.log("Called", for: plainID, today: today, followUp: nil, kind: .call, now: later)
     library.log("Called", for: datedID, today: today, followUp: day("2027-04-01"), kind: .call, now: later)
-    // Due or late comes round again by the rhythm.
+    // Due today or with a passed day comes round again by the rhythm.
     #expect(library.person(dueID)?.followUp == day("2027-05-10"))
     #expect(library.person(lateID)?.followUp == day("2027-02-24"))
     // A follow-up in the future stays.
@@ -321,7 +321,7 @@ private func person(
     let threeMonths = Rhythm(count: 3, unit: .months)
     var library = Library(people: [person(id, followUp: day("2027-01-01"), rhythm: threeMonths)])
     _ = library.takeChanges()
-    // The spread of late people, as "Spread out" does it.
+    // The spread of people whose days passed, as "Spread out" does it.
     library.setFollowUps([id: day("2027-01-20")], now: later)
     #expect(library.person(id)?.followUp == day("2027-01-20"))
     #expect(library.person(id)?.rhythm == threeMonths)

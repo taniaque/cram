@@ -17,8 +17,8 @@ private func person(
     Person(id: id, name: name, followUp: followUp, created: now, modified: now, deleted: deleted)
 }
 
-/// Twelve late people, the longest waiting first, named so the order is easy to read.
-private func latePeople(_ count: Int) -> [Person] {
+/// Twelve people whose days have passed, the longest waiting first, named so the order is easy to read.
+private func passedPeople(_ count: Int) -> [Person] {
     (1...count).map { index in
         person(name: "Person \(index)", followUp: today.adding(days: -index))
     }
@@ -38,13 +38,13 @@ private func counts(of days: [Person.ID: CalendarDay]) -> [CalendarDay: Int] {
 }
 
 @Test func oneLatePersonGetsToday() {
-    let late = person(followUp: today.adding(days: -10))
-    let days = CatchUp.days(for: [late], today: today, isWeekend: weekend)
-    #expect(days == [late.id: today])
+    let passed = person(followUp: today.adding(days: -10))
+    let days = CatchUp.days(for: [passed], today: today, isWeekend: weekend)
+    #expect(days == [passed.id: today])
 }
 
 @Test func twelveLatePeopleFillTheTenWeekdaysThenStartAgain() {
-    let people = latePeople(12)
+    let people = passedPeople(12)
     let days = CatchUp.days(for: people, today: today, isWeekend: weekend)
     #expect(days.count == 12)
     let byWaiting = people.sorted { $0.followUp! < $1.followUp! }
@@ -62,7 +62,7 @@ private func counts(of days: [Person.ID: CalendarDay]) -> [CalendarDay: Int] {
 }
 
 @Test func twoHundredLatePeopleShareTheTenWeekdaysEvenly() {
-    let people = latePeople(200)
+    let people = passedPeople(200)
     let days = CatchUp.days(for: people, today: today, isWeekend: weekend)
     #expect(days.count == 200)
     let offered: [CalendarDay] = (0..<14).map { today.adding(days: $0) }.filter { !weekend($0) }
@@ -73,10 +73,10 @@ private func counts(of days: [Person.ID: CalendarDay]) -> [CalendarDay: Int] {
 
 @Test func daysThatAreAlreadyFullAreSkipped() {
     let full = (1...10).map { _ in person(name: "Due today \(UUID().uuidString)", followUp: today) }
-    let late = latePeople(3)
-    let days = CatchUp.days(for: full + late, today: today, isWeekend: weekend)
-    let byWaiting = late.sorted { $0.followUp! < $1.followUp! }
-    // Today is already full, so the three late people start on the next days.
+    let passed = passedPeople(3)
+    let days = CatchUp.days(for: full + passed, today: today, isWeekend: weekend)
+    let byWaiting = passed.sorted { $0.followUp! < $1.followUp! }
+    // Today is already full, so the three whose days passed start on the next days.
     #expect(days[byWaiting[0].id] == today.adding(days: 1))
     #expect(days[byWaiting[1].id] == today.adding(days: 2))
     #expect(days[byWaiting[2].id] == today.adding(days: 5))
@@ -84,14 +84,14 @@ private func counts(of days: [Person.ID: CalendarDay]) -> [CalendarDay: Int] {
 
 @Test func todayOnASaturdayIsNotOnOffer() {
     let saturday = CalendarDay("2027-01-09")!
-    let late = person(followUp: saturday.adding(days: -3))
-    let days = CatchUp.days(for: [late], today: saturday, isWeekend: weekend)
-    #expect(days == [late.id: CalendarDay("2027-01-11")!])
+    let passed = person(followUp: saturday.adding(days: -3))
+    let days = CatchUp.days(for: [passed], today: saturday, isWeekend: weekend)
+    #expect(days == [passed.id: CalendarDay("2027-01-11")!])
 }
 
 @Test func aWeekWithItsWeekendOnFridayAndSaturday() {
     let fridayAndSaturday = { (day: CalendarDay) in day.weekday == 6 || day.weekday == 7 }
-    let people = latePeople(3)
+    let people = passedPeople(3)
     let days = CatchUp.days(for: people, today: today, isWeekend: fridayAndSaturday)
     let byWaiting = people.sorted { $0.followUp! < $1.followUp! }
     #expect(days[byWaiting[0].id] == today)
@@ -100,7 +100,7 @@ private func counts(of days: [Person.ID: CalendarDay]) -> [CalendarDay: Int] {
 }
 
 @Test func whenEveryDayIsWeekendAllFourteenDaysAreOnOffer() {
-    let people = latePeople(15)
+    let people = passedPeople(15)
     let days = CatchUp.days(for: people, today: today, isWeekend: { _ in true })
     #expect(days.count == 15)
     #expect(days.values.contains(today))
@@ -132,10 +132,10 @@ private func counts(of days: [Person.ID: CalendarDay]) -> [CalendarDay: Int] {
 }
 
 @Test func deletedPeopleGetNoDayAndAreNotCounted() {
-    let late = person(name: "Late", followUp: today.adding(days: -2))
+    let passed = person(name: "Late", followUp: today.adding(days: -2))
     let deleted = person(name: "Deleted", followUp: today.adding(days: -9), deleted: now)
-    let days = CatchUp.days(for: [late, deleted], today: today, isWeekend: weekend)
-    #expect(days == [late.id: today])
+    let days = CatchUp.days(for: [passed, deleted], today: today, isWeekend: weekend)
+    #expect(days == [passed.id: today])
 }
 
 @Test func setFollowUpsChangesOnlyTheFollowUp() {
@@ -177,7 +177,7 @@ private func counts(of days: [Person.ID: CalendarDay]) -> [CalendarDay: Int] {
 }
 
 @Test func oneChangeBringsEveryOldDateBack() {
-    let people = latePeople(6)
+    let people = passedPeople(6)
     var library = Library(people: people)
     _ = library.takeChanges()
     let before = library
@@ -191,7 +191,7 @@ private func counts(of days: [Person.ID: CalendarDay]) -> [CalendarDay: Int] {
 }
 
 @Test func theNoticeCountsOneAndMany() {
-    #expect(Change.spreadLatePeople.actionName == "Spread out late people")
+    #expect(Change.spreadLatePeople.actionName == "Spread out people waiting")
     #expect(Change.spreadLatePeople.notice(today: today, spread: 1) == "1 person has a new day")
     #expect(Change.spreadLatePeople.notice(today: today, spread: 12) == "12 people have a new day")
 }

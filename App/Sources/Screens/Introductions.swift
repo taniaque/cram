@@ -293,7 +293,7 @@ struct MetThroughEditor: View {
                 if page.metThrough != nil {
                     Button("Remove", role: .destructive, action: onRemove)
                         .buttonStyle(.plain)
-                        .foregroundStyle(Palette.late)
+                        .foregroundStyle(Palette.problem)
                 }
                 Spacer()
                 Button("Save", action: onSave)

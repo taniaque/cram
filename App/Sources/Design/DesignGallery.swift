@@ -41,7 +41,7 @@ struct DesignGallery: View {
         ("background", Palette.background), ("sidebar", Palette.sidebar), ("ink", Palette.ink),
         ("secondary", Palette.secondary), ("line", Palette.line), ("field", Palette.field),
         ("selection", Palette.selection), ("hover", Palette.hover), ("action", Palette.action),
-        ("actionFill", Palette.actionFill), ("done", Palette.done), ("late", Palette.late),
+        ("actionFill", Palette.actionFill), ("done", Palette.done), ("problem", Palette.problem),
         ("amber", Palette.amber), ("rose", Palette.rose), ("people", Palette.people),
     ]
 

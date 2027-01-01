@@ -164,7 +164,7 @@ struct PersonEditor: View {
                         }
                         .buttonStyle(.plain)
                         .font(.bodyText)
-                        .foregroundStyle(Palette.late)
+                        .foregroundStyle(Palette.problem)
                         .padding(.top, 10)
                     }
                 }

@@ -284,7 +284,7 @@ struct FamilyEditor: View {
                 if entry != nil {
                     Button("Remove", role: .destructive, action: onRemove)
                         .buttonStyle(.plain)
-                        .foregroundStyle(Palette.late)
+                        .foregroundStyle(Palette.problem)
                 }
                 Spacer()
                 Button("Save", action: onSave)
@@ -515,7 +515,7 @@ struct BirthdayHint: View {
 
     var body: some View {
         if !BirthdayField.read(day: day, month: month, year: year, today: model.today).exists {
-            Text(words).font(.small).foregroundStyle(words == Self.never ? Palette.late : Palette.secondary)
+            Text(words).font(.small).foregroundStyle(words == Self.never ? Palette.problem : Palette.secondary)
                 .onChange(of: words, initial: true) { _, words in
                     if words == Self.never { AccessibilityNotification.Announcement(words).post() }
                 }
