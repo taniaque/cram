@@ -31,34 +31,32 @@ ditto -c -k --keepParent "$app" out/Cram.zip
 
 # The app shows one screen after the other and prints "window <number> <name>"; each is photographed as it stands.
 # If it has not finished after two and a half minutes, note what it was doing and stop it.
-stage photographing
-mkfifo build/lines
-while read -r word number name; do
-  echo "$word $number $name"
-  [ "$word" != window ] || limit 15 screencapture -x -o -l"$number" "out/screenshots/$name.png" || true
-done < build/lines > out/snapshots.log 2>&1 &
-reader=$!
-"$app/Contents/MacOS/Cram" -AppleShowScrollBars WhenScrolling --snapshots > build/lines 2>&1 &
-pid=$!
-( sleep 150; limit 40 sudo -n sample "$pid" 3 -file out/screenshots/hang.txt >/dev/null 2>&1; kill -9 "$pid" 2>/dev/null ) &
-watch=$!
-finished=yes; wait "$pid" || finished=no
-kill "$watch" 2>/dev/null || true
-wait "$reader" || true
-cat out/snapshots.log
-ls -l out/screenshots
-
-# The App Store pages need finer pictures than this screen can show, so the app draws them itself.
+photograph() { # folder, and what to show
+  folder=$1; shift
+  mkdir -p "$folder"; rm -f build/lines; mkfifo build/lines
+  while read -r word number name; do
+    echo "$word $number $name"
+    [ "$word" != window ] || limit 15 screencapture -x -o -l"$number" "$folder/$name.png" || true
+  done < build/lines > build/photographs.log 2>&1 &
+  reader=$!
+  "$app/Contents/MacOS/Cram" -AppleShowScrollBars WhenScrolling "$@" > build/lines 2>&1 &
+  pid=$!
+  ( sleep 150; limit 40 sudo -n sample "$pid" 3 -file "$folder/hang.txt" >/dev/null 2>&1; kill -9 "$pid" 2>/dev/null ) &
+  watch=$!
+  finished=yes; wait "$pid" || finished=no
+  kill "$watch" 2>/dev/null || true
+  wait "$reader" || true
+  cat build/photographs.log
+  ls -l "$folder"
+}
+# The pages for the App Store are only needed once. Nothing depends on them, so they cannot end the build.
 if [ "$(sw_vers -productVersion | cut -d. -f1)" = 26 ] && [ "$(uname -m)" = arm64 ]; then
-  stage "drawing store pictures"
-  if mkdir -p out/screenshots/store \
-    && limit 150 "$app/Contents/MacOS/Cram" -AppleShowScrollBars WhenScrolling --snapshots --store > build/store.txt 2>build/store.err \
-    && python3 scripts/unpack-pictures.py build/store.txt out/screenshots/store; then
-    :
-  else
-    echo "warning: the store pictures could not be drawn; here is what it said" >&2; tail -5 build/store.err >&2
-  fi
+  stage "photographing for the App Store"
+  photograph out/screenshots/store --snapshots --store
+  [ "$finished" = yes ] || echo "warning: not every picture for the App Store was taken"
 fi
+stage photographing
+photograph out/screenshots --snapshots
 
 # Start it once as its owner would, take a picture of the screen, and see that it quits when asked.
 stage opening

@@ -7,7 +7,7 @@ import SwiftUI
 enum Snapshots {
     static func takeIfRequested() async {
         guard CommandLine.arguments.contains("--snapshots") else { return }
-        if CommandLine.arguments.contains("--store") { await StorePictures.make(); exit(0) }
+        if CommandLine.arguments.contains("--store") { await StorePictures.show(); exit(0) }
         let large = NSSize(width: 1180, height: 760)
         let tall = NSSize(width: 1180, height: 1240)
         let cases: [(name: String, size: NSSize, view: @MainActor () -> AnyView)] = [
