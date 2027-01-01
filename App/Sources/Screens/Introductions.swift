@@ -304,6 +304,6 @@ struct MetThroughEditor: View {
         .padding(20)
         .frame(width: 300)
         .popoverSurface()
-        .onEscape(perform: onCancel)
+        .onEscapeInPopover(perform: onCancel)
     }
 }

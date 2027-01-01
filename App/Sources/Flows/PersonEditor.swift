@@ -111,6 +111,7 @@ struct PersonEditor: View {
                             .font(.bodyText)
                             .padding(.vertical, 6)
                             .overlay(alignment: .bottom) { Rectangle().fill(Palette.line).frame(height: 1) }
+                            .contentShape(Rectangle())
                         }
                         .menuStyle(.button)
                         .buttonStyle(.plain)

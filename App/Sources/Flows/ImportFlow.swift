@@ -260,6 +260,7 @@ struct ImportFlow: View {
                         }
                         .font(.small)
                         .padding(.vertical, 5)
+                        .contentShape(Rectangle())
                     }
                     .menuStyle(.button)
                     .buttonStyle(.plain)

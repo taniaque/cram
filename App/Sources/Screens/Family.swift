@@ -295,7 +295,7 @@ struct FamilyEditor: View {
         .padding(20)
         .frame(width: 300)
         .popoverSurface()
-        .onEscape(perform: onCancel)
+        .onEscapeInPopover(perform: onCancel)
     }
 
     /// Everyone already on the page, on either side of a link, except the member being edited.
@@ -325,6 +325,7 @@ struct FamilyEditor: View {
                 .font(.bodyText)
                 .padding(.vertical, 6)
                 .overlay(alignment: .bottom) { Rectangle().fill(Palette.line).frame(height: 1) }
+                .contentShape(Rectangle())
             }
             .menuStyle(.button)
             .buttonStyle(.plain)
