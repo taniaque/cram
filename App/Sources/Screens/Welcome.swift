@@ -41,13 +41,12 @@ struct TodayWelcome: View {
                 .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: 520, alignment: .leading)
                 .padding(.top, 12)
-            FlowLayout(spacing: 10) {
+            HStack(spacing: 10) {
                 Button("Add someone") { window.sheet = .person(nil) }
                     .buttonStyle(ActionButtonStyle())
                 Button("Bring in from Contacts or LinkedIn") { window.sheet = .importPeople }
                     .buttonStyle(PillButtonStyle())
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, 20)
             Text("Everything stays on this Mac.")
                 .font(.small).foregroundStyle(Palette.secondary)

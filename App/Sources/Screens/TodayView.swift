@@ -454,7 +454,7 @@ private struct GotInTouchButton: View {
     var body: some View {
         Button("Got in touch", action: unfold)
             .buttonStyle(QuietDoneButtonStyle())
-            .frame(width: 112)
+            .fixedSize()
             .disabled(model.isReadOnly || open)
             .allowsHitTesting(!open)
             .opacity(open ? 0 : 1)
