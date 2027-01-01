@@ -50,6 +50,7 @@ struct MainWindowView: View {
             case .group(let group): GroupEditor(group: group)
             case .importPeople: ImportFlow()
             case .quickLog: QuickLog()
+            case .assistantReview: AssistantReview()
             }
         }
         .alert(Text(model.alert?.title ?? "Cram"), isPresented: Binding(
@@ -59,12 +60,34 @@ struct MainWindowView: View {
         } message: {
             if let alert = model.alert { Text(alert.message) }
         }
+        .alert(Text(assistantQuestionTitle), isPresented: Binding(
+            // A question cannot stand in front of a sheet, so it waits until that is closed.
+            get: { model.assistantQuestion != nil && window.sheet == nil },
+            set: { if !$0 { model.dismissAssistantQuestion() } }
+        )) {
+            // First, so that Return leaves the question rather than choosing Allow.
+            Button("Not now", role: .cancel) { model.dismissAssistantQuestion() }
+                .keyboardShortcut(.defaultAction)
+            Button("Allow \(model.assistantQuestion?.assistant ?? "")") {
+                if let question = model.assistantQuestion { model.allowAssistant(question.assistant) }
+            }
+        } message: {
+            if let question = model.assistantQuestion {
+                Text("\(question.assistant) sees names, roles, organisations and groups, and whether somebody has a picture. It can add people, notes and follow-ups, and suggest pictures. It never sees your notes or how to reach people. You see everything it adds and can take it back.")
+            }
+        }
         .onAppear {
             if let undoManager { model.undoManager = undoManager }
             model.showWindow = { openWindow(id: "main") }
             window.dropDraftsOfDeleted(in: model.library)
             ensureSelection(selectingPlace: false)
             keepKeyboard(in: .list)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.willBeginSheetNotification)) { note in
+            // macOS lets no app quit while a question is open. This one comes unasked, so it must not
+            // hold up quitting or switching the Mac off. The window of the question is there a moment later.
+            guard model.assistantQuestion != nil, let parent = note.object as? NSWindow else { return }
+            Task { parent.attachedSheet?.preventsApplicationTerminationWhenModal = false }
         }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
             guard !hasBeenKey else { return }
@@ -160,6 +183,10 @@ struct MainWindowView: View {
             model.selection = people.first?.id
             window.picked = model.selection
         }
+    }
+
+    private var assistantQuestionTitle: String {
+        "Let \(model.assistantQuestion?.assistant ?? "the assistant") work with Cram?"
     }
 
     /// Goes back to whoever was open before the search. Someone chosen since then stays open, even

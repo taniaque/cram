@@ -2,6 +2,13 @@ import AppKit
 import SwiftUI
 
 @main
+enum Start {
+    static func main() {
+        if CommandLine.arguments.contains(AssistantBridge.argument) { AssistantBridge.run() }
+        CramApp.main()
+    }
+}
+
 struct CramApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     /// The same state the main window has, so a note begun in the panel is not lost.
@@ -33,6 +40,7 @@ struct CramApp: App {
         Settings {
             SettingsView()
                 .environment(appDelegate.model)
+                .environment(window)
                 .environment(\.locale, Locale(identifier: "en_GB"))
                 .environment(\.calendar, calendar)
                 .environment(\.layoutDirection, .leftToRight)
@@ -66,11 +74,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = AppModel.live()
     let window = WindowState(keepsDrafts: !CommandLine.arguments.contains("--sample"))
     private lazy var quickNote = QuickLogPanel(model: model, window: window)
-
-    func applicationDidFinishLaunching(_ notification: Notification) {
-        guard !CommandLine.arguments.contains("--snapshots") else { return }
-        GlobalShortcut.shared.start { [weak self] in self?.quickNote.show() }
-    }
+    private lazy var assistants = AssistantService(model: model)
 
     /// With the shortcut on, Cram stays open in the background when its window is closed.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
@@ -91,6 +95,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let other else { return }
         other.activate(options: [])
         exit(0)
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        let arguments = CommandLine.arguments
+        guard !arguments.contains("--snapshots") else { return }
+        GlobalShortcut.shared.start { [weak self] in self?.quickNote.show() }
+        // Made-up people never answer a real assistant.
+        guard !arguments.contains("--sample") else { return }
+        model.onAssistantsToggle = { [weak self] in
+            guard let self else { return }
+            if self.model.assistantsEnabled { self.assistants.start() } else { self.assistants.stop() }
+        }
+        if model.assistantsEnabled { assistants.start() }
     }
 
     func applicationDidBecomeActive(_ notification: Notification) {
