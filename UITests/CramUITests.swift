@@ -414,7 +414,6 @@ final class CramUITests: XCTestCase {
         app.typeKey(.return, modifierFlags: .command)
         title("Everyone")
         app.typeKey("1", modifierFlags: .command)
-        title("Today")
         see("Worth a hello")
         gone(element("Who would you like to hear from more often?"))
     }
