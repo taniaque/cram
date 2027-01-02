@@ -148,9 +148,18 @@ final class AppModel {
 
     @ObservationIgnored
     var undoManager: UndoManager? = UndoManager() {
-        // Every step keeps the library as it was, so the number of steps has a limit.
-        didSet { undoManager?.levelsOfUndo = 50 }
+        didSet {
+            guard undoManager !== oldValue else { return }
+            guard let undoManager else { return }
+            undoManager.levelsOfUndo = Self.undoLevels
+            // A new window brings its own manager; the model keeps the steps, so a closed window
+            // takes nothing that can be undone with it.
+            for entry in undoable { register(entry, in: undoManager) }
+        }
     }
+    @ObservationIgnored
+    private var undoable: [(before: Library, action: Change)] = []
+    private static let undoLevels = 50
     @ObservationIgnored
     private var cachedList: PeopleList
     @ObservationIgnored
@@ -705,6 +714,8 @@ final class AppModel {
         let changes = updated.takeChanges()
         library = updated
         enqueueSave(changes)
+        // Undoing takes the last step off the model's own list; redo puts it back through `remember`.
+        if undoManager?.isUndoing == true, !undoable.isEmpty { undoable.removeLast() }
         remember(action, before: before)
     }
 
@@ -725,15 +736,28 @@ final class AppModel {
 
     private func remember(_ action: Change, before: Library) {
         guard let undoManager else { return }
+        let entry = (before: before, action: action)
+        // The list mirrors the undo side only. While undoing, the registration still goes to the
+        // manager, where it fills the redo side; the list itself is shortened in `apply`.
+        if !undoManager.isUndoing {
+            undoable.append(entry)
+            if undoable.count > Self.undoLevels { undoable.removeFirst(undoable.count - Self.undoLevels) }
+        }
+        register(entry, in: undoManager)
+    }
+
+    /// Writes one step into a manager. Both a change and a new window's manager come through here,
+    /// so a step is never registered twice.
+    private func register(_ entry: (before: Library, action: Change), in undoManager: UndoManager) {
         let ownsGroup = undoManager.groupingLevel == 0 && !undoManager.isUndoing && !undoManager.isRedoing
         if ownsGroup { undoManager.beginUndoGrouping() }
         undoManager.registerUndo(withTarget: self) { [weak self] _ in
             guard let self else { return }
             MainActor.assumeIsolated {
-                self.apply(before, action: action)
+                self.apply(entry.before, action: entry.action)
             }
         }
-        undoManager.setActionName(action.actionName)
+        undoManager.setActionName(entry.action.actionName)
         if ownsGroup { undoManager.endUndoGrouping() }
     }
 

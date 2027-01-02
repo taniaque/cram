@@ -933,6 +933,34 @@ final class AlliesUITests: XCTestCase {
         see("Tea after the survey")
     }
 
+    /// A deletion can be undone after the window was closed: the model keeps the steps, not the window.
+    func testUndoAfterTheWindowWasClosedBringsAPersonBack() {
+        app.typeKey("3", modifierFlags: .command)
+        title("Everyone")
+        let amina = row("Amina Okello")
+        see(amina)
+        amina.click()
+        app.menuBarItems["People"].firstMatch.click()
+        app.menuItems["Delete person…"].firstMatch.click()
+        // The question names the person before anything is deleted. The People menu asks with a
+        // modal alert, which XCTest exposes as a dialog or a sheet depending on the system.
+        let question = NSPredicate(format: "label == 'Delete Amina Okello?' OR title == 'Delete Amina Okello?'")
+        let inDialog = app.dialogs.descendants(matching: .any).matching(question).firstMatch
+        if inDialog.waitForExistence(timeout: 5) {
+            app.dialogs.buttons["Delete"].firstMatch.click()
+        } else {
+            see("Delete Amina Okello?")
+            app.sheets.buttons["Delete"].firstMatch.click()
+        }
+        gone(row("Amina Okello"))
+
+        app.typeKey("w", modifierFlags: .command)
+        app.activate()
+        title("Everyone")
+        app.typeKey("z", modifierFlags: .command)
+        see(row("Amina Okello"))
+    }
+
     // MARK: Finding and waiting
 
     private func chooseRhythm(_ title: String) {

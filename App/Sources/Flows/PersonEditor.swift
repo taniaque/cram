@@ -4,6 +4,7 @@ import SwiftUI
 
 struct PersonEditor: View {
     @Environment(AppModel.self) private var model
+    @Environment(WindowState.self) private var window
     @Environment(\.dismiss) private var dismiss
 
     @State private var draft: Person
@@ -15,7 +16,7 @@ struct PersonEditor: View {
     @State private var birthdayMonth = 0
     @State private var birthdayYear = ""
     @State private var knownTags: [String] = []
-    @State private var knownNames: [String: Person] = [:]
+    @State private var knownNames: [String: [Person]] = [:]
     @State private var showingSuggestions = false
     @State private var showingContacts = false
     @State private var showingNewGroup = false
@@ -47,8 +48,9 @@ struct PersonEditor: View {
     private var groups: [PersonGroup] { model.library.groups }
 
     private var duplicate: Person? {
-        guard isNew else { return nil }
-        return knownNames[normalised(draft.name)]
+        guard isNew, let sameName = knownNames[normalised(draft.name)] else { return nil }
+        let organisation = normalised(draft.organisation)
+        return sameName.first { normalised($0.organisation) == organisation } ?? sameName.first
     }
 
     private var tagSuggestions: [String] {
@@ -186,7 +188,16 @@ struct PersonEditor: View {
         .background(Palette.background)
         .onAppear {
             let people = model.library.people
-            knownNames = Dictionary(people.map { (normalised($0.name), $0) }, uniquingKeysWith: { first, _ in first })
+            var names: [String: [Person]] = [:]
+            for person in people { names[normalised(person.name), default: []].append(person) }
+            // Ordered, so the same name always names the same person.
+            knownNames = names.mapValues { sameName in
+                sameName.sorted {
+                    $0.organisation == $1.organisation
+                        ? $0.id.uuidString < $1.id.uuidString
+                        : $0.organisation.localizedStandardCompare($1.organisation) == .orderedAscending
+                }
+            }
             knownTags = Set(people.flatMap(\.tags).map(cleaned)).filter { !$0.isEmpty }
                 .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
             showingContacts = !draft.emails.isEmpty || !draft.phones.isEmpty || !draft.linkedIn.isEmpty
@@ -398,6 +409,7 @@ struct PersonEditor: View {
         guard model.save(record) else { return }
         if isNew {
             // A search shows its results, not the library view the new person must appear in.
+            window.forgetSearch()
             model.search = ""
             if !model.list.sections(model.filter, search: model.search).contains(where: { section in
                 section.people.contains { $0.id == draft.id }

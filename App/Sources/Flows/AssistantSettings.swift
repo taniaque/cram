@@ -24,9 +24,10 @@ struct AssistantSettings: View {
                 setup
                 if !names.isEmpty { assistants }
                 Button("Show what assistants added") {
-                    // The sheet belongs to the main window, which the shared state opens there.
+                    // The sheet belongs to the main window, which the shared state opens there. It
+                    // replaces no sheet that is open: an editor with unsaved words keeps the window.
                     model.showWindow?()
-                    window.sheet = .assistantReview
+                    if window.sheet == nil { window.sheet = .assistantReview }
                 }
                 .buttonStyle(PillButtonStyle())
             }

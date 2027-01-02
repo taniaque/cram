@@ -5,6 +5,7 @@ import SwiftUI
 
 struct ImportFlow: View {
     @Environment(AppModel.self) private var model
+    @Environment(WindowState.self) private var window
     @Environment(\.dismiss) private var dismiss
 
     @State private var step: Step
@@ -520,6 +521,7 @@ struct ImportFlow: View {
         guard let summary else { return }
         model.apply(plan, decisions: decisions, group: selectedGroup)
         result = summary.resultText
+        window.forgetSearch()
         model.search = ""
         model.filter = .everyone
         step = .done
