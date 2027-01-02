@@ -100,12 +100,11 @@ Rule for the stored files: any new field, type or date format raises `version` i
 - Who does what: workers on the Mistral API write the code first, StepFun where the API cannot, the other one reviews, the lead writes the specs, reviews, corrects and merges. Vibe is not used beyond 96% of its allowance. On 30 December 2026 both the Mistral API allowance and the StepFun credits were used up, so no worker runs before the Mistral API resets on 1 January 2027, and "No reply" and "Jonas introduced us" were reviewed by the lead alone.
 - `Packages/AlliesCore` holds all logic and is tested on Linux. `App` holds only interface code and Apple-only services.
 - The Xcode project is generated from `project.yml` with XcodeGen and is not committed.
-- macOS 14 or later, for Intel and Apple silicon. Sandboxed, signed ad hoc, no paid developer account. The Release build runs with the hardened runtime and without debugger rights, so other programs cannot look inside it; `scripts/build-mac.sh` stops if that changes.
+- macOS 14 or later, for Apple silicon only, as the owner decided on 2 January 2027. Sandboxed, signed ad hoc, no paid developer account. The Release build runs with the hardened runtime and without debugger rights, so other programs cannot look inside it; `scripts/build-mac.sh` stops if that changes.
 - `Allies --snapshots` saves pictures of the main screens in light and dark mode. Every Mac build runs it. Each screen is shown in a real window and `scripts/build-mac.sh` photographs it. The build machine has no Retina screen, so the pictures are at single resolution.
 - `Allies --snapshots --store` shows the scenes and headlines for the App Store pages, in windows four times as large. The build on macOS 26 photographs them into `screenshots-macos-26/store`; the lead sets them on pages of 2880 x 1800. Letting the app draw its own views (`cacheDisplay`) was tried and leaves out the sidebar and the person page
 
-- Mac builds run on three Macs at GitHub (macOS 26, macOS 15 and macOS 26 on Intel), because any of them can be without free machines. The first two run the clicking tests. `[skip ci]` in the last commit message pushes without starting a build.
-- On the Intel Mac at GitHub the icon service of macOS does not answer any program, and every alert waits for it without end. `scripts/check-assistant.sh` asks the service first and leaves out the question for a new assistant there. Allies is not at fault.
+- Mac builds run on two Macs at GitHub, macOS 26 and macOS 15, with the clicking tests on both. `[skip ci]` in the last commit message pushes without starting a build.
 
 ## Starting a new session
 

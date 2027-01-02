@@ -3,13 +3,11 @@
 Allies keeps your people, notes and follow-ups on your Mac. All names here are made up.
 
 ## 1. Get Allies on your Mac
-Allies needs macOS 14 or later. It runs on Apple silicon and Intel Macs.
-1. Sign in to GitHub; downloading artifacts needs a login. Open the project's **Actions** tab. On GitHub it is still called cram.
-2. Open the newest successful **Build and test** run.
-3. Under **Artifacts**, download one whose name starts with `Allies-macos`. Each of them works on both kinds of Mac.
-4. Open the zip to unpack it; Safari may already have done so. Drag `Allies.app` to **Applications**.
-5. Open Allies. The first time, macOS may say: “Apple could not verify ‘Allies’ is free of malware that may harm your Mac or compromise your privacy.” This is expected; the build has no signature from a paid Apple developer account.
-6. Open **System Settings > Privacy & Security**. Find the message about Allies. Click **Open Anyway**, then confirm.
+Allies needs a Mac with Apple silicon (M1 or later) and macOS 14 or later.
+1. Open the [newest release](https://github.com/taniaque/cram/releases/latest) and download `Allies.zip`. On GitHub the project is still called cram.
+2. Open the zip to unpack it; Safari may already have done so. Drag `Allies.app` to **Applications**.
+3. Open Allies. The first time, macOS may say: “Apple could not verify ‘Allies’ is free of malware that may harm your Mac or compromise your privacy.” This is expected; the build has no signature from a paid Apple developer account.
+4. Open **System Settings > Privacy & Security**. Find the message about Allies. Click **Open Anyway**, then confirm.
 
 ## 2. The first ten minutes
 When Allies is empty, Today asks for five people. Click **Add someone** to enter one yourself, or **Bring in from Contacts or LinkedIn** to choose people to bring in. Start with five people who matter to you; you can bring in the others at any time. Otherwise choose **File > Import…**. Allies shows a review before adding anything.

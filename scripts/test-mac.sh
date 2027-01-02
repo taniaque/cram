@@ -5,9 +5,8 @@ cd "$(dirname "$0")/.."
 export PATH="$HOME/xcodegen/bin:$PATH"
 mkdir -p out/failures
 xcodegen generate --quiet
-arch=$(uname -m)
 xcodebuild test -project Allies.xcodeproj -scheme AlliesUITests -derivedDataPath build-tests \
-  -resultBundlePath out/tests.xcresult -destination "platform=macOS,arch=$arch" ARCHS="$arch" \
+  -resultBundlePath out/tests.xcresult -destination "platform=macOS,arch=arm64" ARCHS=arm64 \
   -test-timeouts-enabled YES -default-test-execution-time-allowance 120 -maximum-test-execution-time-allowance 120 \
   > out/failures/log.txt 2>&1 &
 pid=$!

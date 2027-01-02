@@ -2,7 +2,9 @@
 
 A private address book for the people you want to stay in touch with. Mac only. Everything stays on your Mac: no account, no server, no tracking.
 
-All people in this repository are made up. Read [the Allies guide](docs/GUIDE.md) for installation and everyday use.
+Get it from the [newest release](https://github.com/taniaque/cram/releases/latest). It needs a Mac with Apple silicon (M1 or later) and macOS 14 or later. [The Allies guide](docs/GUIDE.md) explains installation and everyday use.
+
+All people in this repository are made up.
 
 ## Build
 

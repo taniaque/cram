@@ -45,25 +45,14 @@ echo "assistant: turned off, so nothing opens"
 expect 'Assistants are turned off' "$(older find_people '{}')"
 if pgrep -x Allies >/dev/null; then fault "Allies opened although assistants are turned off"; fi
 
-# macOS loads an icon for every question an app puts, and waits for its icon service without end. On
-# GitHub's Intel Mac that service answers nobody, so first another program asks it for an icon.
-icons() { # no only when there is no answer within 20 seconds (142: stopped by the alarm)
-  perl -e 'alarm shift; exec @ARGV' 20 osascript -l JavaScript \
-    -e 'ObjC.import("AppKit"); $.NSWorkspace.sharedWorkspace.iconForFile("/Applications/Allies.app").isValid'
-  [ $? != 142 ]
-}
 defaults write $domain assistants.on -bool YES
-if icons; then
-  echo "assistant: turned on, without the owner's yes; Allies is closed, so it is opened"
-  expect 'The owner has not allowed Build check yet' "$(newer find_people '{}')"
-  pgrep -x Allies >/dev/null || fault "Allies did not stay open"
-  sleep 4
-  screencapture -x out/screenshots/real-assistant-asks.png || true
-  echo "assistant: the open question does not keep Allies from quitting"
-  quit
-else
-  echo "warning: the icon service of this Mac does not answer, so no app can put a question here; that part is left out"
-fi
+echo "assistant: turned on, without the owner's yes; Allies is closed, so it is opened"
+expect 'The owner has not allowed Build check yet' "$(newer find_people '{}')"
+pgrep -x Allies >/dev/null || fault "Allies did not stay open"
+sleep 4
+screencapture -x out/screenshots/real-assistant-asks.png || true
+echo "assistant: the open question does not keep Allies from quitting"
+quit
 
 echo "assistant: turned on and allowed"
 defaults write $domain assistants.allowed -array "Build check"

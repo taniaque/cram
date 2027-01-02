@@ -12,8 +12,7 @@ xcodegen generate --quiet
 xcodebuild -version
 stage building
 limit 780 xcodebuild -project Allies.xcodeproj -scheme Allies -configuration Release -derivedDataPath build \
-  -destination 'generic/platform=macOS' ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO \
-  -quiet build
+  -destination 'generic/platform=macOS' ARCHS=arm64 -quiet build
 app=build/Build/Products/Release/Allies.app
 codesign --verify --deep --strict "$app"
 # The app its owner uses is closed to other programs: no debugger rights, and the hardened runtime is on.
@@ -26,7 +25,9 @@ closed() { # program, the rights it is meant to have
 }
 closed "$app" "com.apple.security.app-sandbox com.apple.security.files.user-selected.read-write com.apple.security.personal-information.addressbook "
 closed "$app/Contents/XPCServices/AlliesPictures.xpc" "com.apple.security.app-sandbox com.apple.security.network.client "
-lipo -archs "$app/Contents/MacOS/Allies"
+for program in "$app/Contents/MacOS/Allies" "$app/Contents/XPCServices/AlliesPictures.xpc/Contents/MacOS/AlliesPictures"; do
+  [ "$(lipo -archs "$program")" = arm64 ] || { echo "error: $program is not for Apple silicon only"; exit 1; }
+done
 ditto -c -k --keepParent "$app" out/Allies.zip
 
 # The app shows one screen after the other and prints "window <number> <name>"; each is photographed as it stands.
@@ -50,7 +51,7 @@ photograph() { # folder, and what to show
   ls -l "$folder"
 }
 # The pages for the App Store are only needed once. Nothing depends on them, so they cannot end the build.
-if [ "$(sw_vers -productVersion | cut -d. -f1)" = 26 ] && [ "$(uname -m)" = arm64 ]; then
+if [ "$(sw_vers -productVersion | cut -d. -f1)" = 26 ]; then
   stage "photographing for the App Store"
   photograph out/screenshots/store --snapshots --store
   [ "$finished" = yes ] || echo "warning: not every picture for the App Store was taken"
