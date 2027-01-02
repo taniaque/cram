@@ -68,6 +68,13 @@ final class WindowState {
         didSet { persistDrafts() }
     }
 
+    /// A clear of the search that means to show a view, not the one the search began on: nothing
+    /// goes back when the search ends.
+    func forgetSearch() {
+        beforeSearch = nil
+        picked = nil
+    }
+
     /// The person chosen for the quick note, as they are in the library now.
     func quickLogPerson(in library: Library) -> Person? {
         guard let id = quickLogDraft.personID else { return nil }
@@ -231,8 +238,7 @@ struct ScreenCommands: Commands {
     }
 
     private func show(_ filter: PeopleFilter) {
-        window.beforeSearch = nil
-        window.picked = nil
+        window.forgetSearch()
         model.search = ""
         model.filter = filter
         model.pageInToday = nil
