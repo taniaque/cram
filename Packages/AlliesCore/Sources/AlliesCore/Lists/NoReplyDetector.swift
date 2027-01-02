@@ -5,7 +5,7 @@ public enum NoReplyDetector {
     private static let not = #"(?<!\p{L})(?:never|not|(?:did|has|have|had)n['’]t)(?: (?:yet|still|even|really|ever))* "#
     /// No answer reached the owner, whoever the sentence is about.
     private static let nothingCame = pattern(
-        #"(?<!\p{L})no (?:reply|response|answer)(?!\p{L})(?! (?:is |was )?(?:needed|necessary|required|expected)| to that)|(?<!\p{L})unanswered(?!\p{L})|"#
+        #"(?<!\p{L})no (?:reply|response|answer)(?!\p{L})(?! (?:is |was )?(?:needed|necessary|required|expected)| to that(?=$|[.!?\r\n])| to that (?:is |was )?(?:needed|necessary|required)| to that (?:question|message)\b)|(?<!\p{L})unanswered(?!\p{L})|"#
             + not + #"(?:hear|heard) back(?!\p{L})|"#
             + not + #"(?:get|got|had|received?) (?:an?|any) (?:reply|response|answer)(?!\p{L})"#
     )

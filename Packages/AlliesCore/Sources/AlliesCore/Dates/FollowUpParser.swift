@@ -89,14 +89,53 @@ public enum FollowUpParser {
     }
 
     /// "Had a long overdue catch up on Monday" tells of the past; "had lunch, catch up on Monday" does not.
+    /// A past word before a lone "again" does the same, while a plan word keeps the date.
     private static func isPastEvent(_ cue: Range<String.Index>, candidate: Candidate, in text: String) -> Bool {
-        guard !candidate.relative, ["catch up", "check in"].contains(words(text[cue]).joined(separator: " ")) else {
-            return false
+        guard !candidate.relative else { return false }
+        let cueText = words(text[cue]).joined(separator: " ")
+        if ["catch up", "check in"].contains(cueText) {
+            let before = words(text[text.clauseStart(before: cue.lowerBound)..<cue.lowerBound]).suffix(5)
+            guard let had = before.lastIndex(of: "had"), had + 1 < before.endIndex else { return false }
+            return ["a", "an", "another", "our", "my", "the"].contains(before[had + 1])
         }
-        let before = words(text[text.clauseStart(before: cue.lowerBound)..<cue.lowerBound]).suffix(5)
-        guard let had = before.lastIndex(of: "had"), had + 1 < before.endIndex else { return false }
-        return ["a", "an", "another", "our", "my", "the"].contains(before[had + 1])
+        guard ["again", "talk again", "speak again"].contains(cueText) else { return false }
+        let before = words(text[text.clauseStart(before: cue.lowerBound)..<cue.lowerBound])
+        if isPastGoodTo(before) { return true }
+        guard cueText == "again" else { return false }
+        for word in before.reversed() {
+            if pastEventWords.contains(word) { return true }
+            if planEventWords.contains(word) || word.hasSuffix("'ll") || word.hasSuffix("'d") || word.hasSuffix("ing") {
+                return false
+            }
+            if ["and", "then", "but", "so", "or"].contains(word) { return false }
+        }
+        return false
     }
+
+    /// "Good to see her again" looks back, unless "would be good" makes it a plan.
+    private static func isPastGoodTo(_ words: [String]) -> Bool {
+        for index in words.indices {
+            guard ["good", "great", "lovely", "nice", "fun"].contains(words[index]),
+                  index + 1 < words.endIndex, words[index + 1] == "to"
+            else { continue }
+            let start = max(words.startIndex, index - 2)
+            let before = words[start..<index]
+            if !before.contains(where: { $0 == "be" || $0.hasSuffix("'d") }) { return true }
+        }
+        return false
+    }
+
+    private static let pastEventWords: Set<String> = [
+        "met", "saw", "seen", "spoke", "spoken", "talked", "had", "called", "phoned", "rang",
+        "wrote", "emailed", "texted", "messaged", "asked", "ran", "bumped", "came", "went",
+        "was", "were", "been", "heard", "visited", "chatted", "dined", "ate", "bought", "gave",
+        "joined", "caught"
+    ]
+    private static let planEventWords: Set<String> = [
+        "will", "would", "should", "shall", "could", "can", "may", "might", "must", "to",
+        "let's", "lets", "meet", "see", "talk", "speak", "call", "try", "write", "email",
+        "visit", "ask", "chat", "have", "go", "want", "wants", "plan", "plans"
+    ]
 
     /// "Don't call back" takes back a date before it. "She didn't call back" only passes its own date over.
     private enum Refusal { case byOwner, didNotHappen }
@@ -190,7 +229,7 @@ public enum FollowUpParser {
     private static let cueRegex = try! NSRegularExpression(pattern: #"(?<![\p{L}\p{N}])(?:follow(?:[^\S\r\n]|-)*up|remind[^\S\r\n]+me|check[^\S\r\n]+in|check[^\S\r\n]+back|catch[^\S\r\n]+up|ping|call[^\S\r\n]+back|get[^\S\r\n]+back|talk[^\S\r\n]+again|speak[^\S\r\n]+again|circle[^\S\r\n]+back|touch[^\S\r\n]+base|reconnect|chase|nudge|f/u|fu|again)(?![\p{L}\p{N}-])"#, options: [.caseInsensitive])
     private static let relativeRegex = try! NSRegularExpression(pattern:
         #"(?<![\p{L}\p{N}])(?:tomorrow|next[^\S\r\n]+(?:week|month|year)|the[^\S\r\n]+week[^\S\r\n]+after[^\S\r\n]+next|in[^\S\r\n]+a[^\S\r\n]+fortnight|in[^\S\r\n]+half[^\S\r\n]+a[^\S\r\n]+year|in[^\S\r\n]+"# + amount + #"[^\S\r\n]*"# + unit + #"(?:'s?)?[^\S\r\n]+time|in[^\S\r\n]+"# + amount + #"[^\S\r\n]*"# + unit + #"|"# + amount + #"[^\S\r\n]+"# + unit + #"[^\S\r\n]+from[^\S\r\n]+now)(?![\p{L}\p{N}])"#, options: [.caseInsensitive])
-    private static let weekdayRegex = try! NSRegularExpression(pattern: #"(?<![\p{L}\p{N}])(?:(?:on|next|this)[^\S\r\n]+)?(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Mon|Tues?|Wed|Thurs?|Fri|Sat|Sun)(?![\p{L}\p{N}])"#, options: [.caseInsensitive])
+    private static let weekdayRegex = try! NSRegularExpression(pattern: #"(?<![\p{L}\p{N}])(?:(?:on|next|this|last|since)[^\S\r\n]+)?(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Mon|Tues?|Wed|Thurs?|Fri|Sat|Sun)(?![\p{L}\p{N}])"#, options: [.caseInsensitive])
     private static let absoluteRegex = try! NSRegularExpression(pattern: #"(?<![\p{L}\p{N}])(?:(?:on[^\S\r\n]+)?(?:(?:[0-9]{1,2})(?:st|nd|rd|th)?[^\S\r\n]+(?:of[^\S\r\n]+)?"# + month + #"(?:[^\S\r\n]*,?[^\S\r\n]+[0-9]{4})?|"# + month + #"[^\S\r\n]+(?:[0-9]{1,2})(?:st|nd|rd|th)?(?:[^\S\r\n]*,?[^\S\r\n]+[0-9]{4})?|[0-9]{4}-[0-9]{2}-[0-9]{2}|[0-9]{1,2}[./][0-9]{1,2}[./][0-9]{4}|[0-9]{4}[./][0-9]{1,2}[./][0-9]{1,2}))(?![\p{L}\p{N}])"#, options: [.caseInsensitive])
     private static let markerRegex = try! NSRegularExpression(pattern: #"(?<![\p{L}\p{N}])(?:(end|start|beginning|early|mid|middle)(?:[^\S\r\n]|-)*(?:of[^\S\r\n]+)?(the[^\S\r\n]+month|next[^\S\r\n]+month|the[^\S\r\n]+year|next[^\S\r\n]+"# + month + #"|"# + month + #")|(eom|eow|eoy))(?![\p{L}\p{N}])"#, options: [.caseInsensitive])
     private static let unitAtEndRegex = try! NSRegularExpression(pattern: #"(months?|years?|weeks?|days?|mths?|wks?|mth|wk|[dwmy])$"#, options: [.caseInsensitive])
@@ -218,10 +257,11 @@ public enum FollowUpParser {
             result.append(Candidate(range: range, phrase: .relative(String(text[range]))))
         }
         for match in matches(weekdayRegex, in: text) {
-            guard let range = Range(match.range, in: text),
-                  let last = text[range].lowercased().split(whereSeparator: \.isWhitespace).last,
-                  let number = weekdayNumbers[String(last)] else { continue }
-            let relative = text[range].lowercased().hasPrefix("next")
+            guard let range = Range(match.range, in: text) else { continue }
+            let phraseWords = text[range].lowercased().split(whereSeparator: \.isWhitespace)
+            guard let last = phraseWords.last, let number = weekdayNumbers[String(last)],
+                  !phraseWords.contains(where: { $0 == "last" || $0 == "since" }) else { continue }
+            let relative = phraseWords.first == "next"
             result.append(Candidate(range: range, phrase: .weekday(number: number, relative: relative)))
         }
         for match in matches(absoluteRegex, in: text) {
