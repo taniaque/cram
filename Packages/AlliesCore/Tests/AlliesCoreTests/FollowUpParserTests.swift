@@ -381,7 +381,9 @@ private func day(_ text: String) -> CalendarDay { CalendarDay(text)! }
         ("Saw her today, call again on Friday", "2027-01-01"),
         ("We met and will talk again on Monday", "2027-01-04"),
         ("Spoke today, speaking again on Friday", "2027-01-01"),
-        ("Would be good to see her again on Friday", "2027-01-01")
+        ("Would be good to see her again on Friday", "2027-01-01"),
+        ("Good to see her and want to meet again on Friday", "2027-01-01"),
+        ("Great to meet her. Speak again on Friday", "2027-01-01")
     ]
     for (text, expected) in cases {
         #expect(FollowUpParser.parse(text, today: today)?.day == day(expected), "\(text)")

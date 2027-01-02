@@ -3,9 +3,10 @@ import Foundation
 /// Reads from a note that somebody did not answer: "Emailed again, no reply", "Never got back to me".
 public enum NoReplyDetector {
     private static let not = #"(?<!\p{L})(?:never|not|(?:did|has|have|had)n['’]t)(?: (?:yet|still|even|really|ever))* "#
-    /// No answer reached the owner, whoever the sentence is about.
+    /// No answer reached the owner, whoever the sentence is about. "No answer to that" and "to that
+    /// question" can be about a conversation, so they say nothing of a message.
     private static let nothingCame = pattern(
-        #"(?<!\p{L})no (?:reply|response|answer)(?!\p{L})(?! (?:is |was )?(?:needed|necessary|required|expected)| to that(?=$|[.!?\r\n])| to that (?:is |was )?(?:needed|necessary|required)| to that (?:question|message)\b)|(?<!\p{L})unanswered(?!\p{L})|"#
+        #"(?<!\p{L})no (?:reply|response|answer)(?!\p{L})(?! (?:to that (?:\p{L}+ )?)?(?:is |was )?(?:needed|necessary|required|expected)| to that(?: question|(?! [\p{L}\p{N}])))|(?<!\p{L})unanswered(?!\p{L})|"#
             + not + #"(?:hear|heard) back(?!\p{L})|"#
             + not + #"(?:get|got|had|received?) (?:an?|any) (?:reply|response|answer)(?!\p{L})"#
     )

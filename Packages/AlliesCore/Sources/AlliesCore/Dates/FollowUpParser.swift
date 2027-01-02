@@ -100,14 +100,16 @@ public enum FollowUpParser {
         }
         guard ["again", "talk again", "speak again"].contains(cueText) else { return false }
         let before = words(text[text.clauseStart(before: cue.lowerBound)..<cue.lowerBound])
-        if isPastGoodTo(before) { return true }
+        // What stands before "and" is told already: "great to see her and want to meet again on Monday".
+        let joins: Set = ["and", "then", "but", "so", "or"]
+        let after = before.lastIndex(where: joins.contains).map { Array(before[($0 + 1)...]) } ?? before
+        if isPastGoodTo(after) { return true }
         guard cueText == "again" else { return false }
-        for word in before.reversed() {
+        for word in after.reversed() {
             if pastEventWords.contains(word) { return true }
             if planEventWords.contains(word) || word.hasSuffix("'ll") || word.hasSuffix("'d") || word.hasSuffix("ing") {
                 return false
             }
-            if ["and", "then", "but", "so", "or"].contains(word) { return false }
         }
         return false
     }
