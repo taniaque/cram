@@ -358,6 +358,54 @@ private func day(_ text: String) -> CalendarDay { CalendarDay(text)! }
     #expect(FollowUpParser.parse("No need to call back. Coffee in 2 weeks", today: today) == nil)
 }
 
+@Test func againAfterSomethingThatHappenedIsNoPlan() {
+    for text in [
+        "Saw her again on Friday", "We met again on Monday.", "Met again on 3 January",
+        "Ran into Jonas again on Saturday", "Had lunch again on Thursday", "She called again on Friday",
+        "Was in touch again on Friday", "Good to see him again on Monday",
+        "Great to see her again on Friday", "It was lovely to talk again on 4 January"
+    ] {
+        #expect(FollowUpParser.parse(text, today: today) == nil, "\(text)")
+    }
+}
+
+@Test func againWithAPlanWordKeepsTheDate() {
+    let cases = [
+        ("Meet again on Monday", "2027-01-04"),
+        ("We are meeting again on Friday", "2027-01-01"),
+        ("Talk again on 3 February", "2027-02-03"),
+        ("Will see her again on Monday", "2027-01-04"),
+        ("Wants to meet again on Friday", "2027-01-01"),
+        ("Agreed to speak again on Friday", "2027-01-01"),
+        ("We said we would meet again on Friday", "2027-01-01"),
+        ("Saw her today, call again on Friday", "2027-01-01"),
+        ("We met and will talk again on Monday", "2027-01-04"),
+        ("Spoke today, speaking again on Friday", "2027-01-01"),
+        ("Would be good to see her again on Friday", "2027-01-01")
+    ]
+    for (text, expected) in cases {
+        #expect(FollowUpParser.parse(text, today: today)?.day == day(expected), "\(text)")
+    }
+    #expect(FollowUpParser.parse("See her again in 2 weeks", today: today)?.day == day("2027-01-13"))
+}
+
+@Test func againWithoutAKnownWordKeepsTheDate() {
+    for text in ["Lunch again on Friday", "Coffee again on Friday", "Again on Friday"] {
+        #expect(FollowUpParser.parse(text, today: today)?.day == day("2027-01-01"), "\(text)")
+    }
+    #expect(FollowUpParser.parse("Met today. Again on Friday", today: today)?.day == day("2027-01-01"))
+}
+
+@Test func aWeekdayAfterLastOrSinceIsNoDate() {
+    for text in [
+        "Great to see her again last Monday", "Follow up on the deck from last Friday",
+        "Follow up, nothing heard since Monday"
+    ] {
+        #expect(FollowUpParser.parse(text, today: today) == nil, "\(text)")
+    }
+    #expect(FollowUpParser.parse("Follow up next Friday, silent since Monday", today: today)?.day == day("2027-01-01"))
+}
+
 @Test func whatHasNotHappenedForSoLongIsNoPlan() {
     for text in [
         "We haven't spoken in 2 years", "Have not seen her in a year.", "Hadn’t met in 6 months",
