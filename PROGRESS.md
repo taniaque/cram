@@ -80,8 +80,18 @@ Then the lead read the whole app line by line, asked for by the owner the same d
 - [x] Two bugs the clicking tests found on macOS 26: Escape in a field of the family editor saved instead of dropping the change, because a text field closes the popover before the shortcut hears the key (`onEscapeInPopover` listens in both places); and a menu whose label has a `Spacer` only opened on its words until it got a `contentShape`
 - [x] The name and the logo, agreed with the owner on 1 January 2027: **Allies**, and two joined links, drawn in `App/Icon/icon.svg` and `icon-small.svg`. Before that the app was called Cram. Everything carries the new name (`io.github.taniaque.allies`, `.alliesbackup`, `AlliesCore`) except the GitHub address, `tools/guard` and its `CRAM_LEAD`. Nobody had installed the app yet, so no data had to move. Turned down: Speak Soon, Coffee Soon, Write Soon, Entente. Build 53137250250 passed on all three Macs, and its `Allies.zip` was sent to the owner
 - [x] The three changes passed on all three Macs: build 53129285165, 1 January 2027
-- Known and left: a reminder for two people still arrives when one of them was reached; importing Contacts again replaces a picture an assistant found
+- Known and left: a reminder for two people still arrives when one of them was reached
 - macOS 26 tells the content of a popover too late that it closed. The view that opens a popover holds what is typed in it and saves when the binding turns false. Run 53113120300 at `6e0b405`, the first with that: every check green on all three Macs
+
+The last bug hunt before version 1.0, asked for by the owner on 2 January 2027: a program outside the repo made about 16,000 random changes with undo, saving, import and backup between them and lost nothing; a model that wrote none of the code read it in five parts; the lead read every screen.
+
+- [x] Undo goes on after the window was closed. Every new window brings its own `UndoManager`, so `AppModel` keeps the steps and registers them again
+- [x] "Edit person" no longer shows today as the next follow-up when none is set
+- [x] "Got in touch" leaves a later day alone, and an import never replaces a picture
+- [x] Contacts brings the middle name and "Jr.", and a Chinese, Japanese or Korean name the right way round (`ContactName`). "Jan Berg" here and "Jan van den Berg" there are asked about
+- [x] "Met again on Friday" and "last Monday" set nothing; "No reply to that email" is no reply
+- [x] An assistant is no longer held up by changes that are gone, its search has a limit, and the review says when a note moved the follow-up
+- [x] "Show what assistants added" leaves an open editor alone; an import or a new person begun from a search on Today shows Everyone; "Show" in the quick note is there only for somebody saved; of two people with one name, "already in Allies" names the one at the organisation typed
 
 Rule for the stored files: any new field, type or date format raises `version` in `library.json` and in the backup, because an older app would otherwise drop it when it saves.
 

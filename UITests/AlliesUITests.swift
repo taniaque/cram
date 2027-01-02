@@ -957,6 +957,7 @@ final class AlliesUITests: XCTestCase {
         see(row("Amina Okello"))
         // One step at a time: the note from before the deletion is still there.
         row("Amina Okello").click()
+        scrollToHistory()
         see("Got in touch.")
     }
 

@@ -181,13 +181,7 @@ struct PersonIndex {
 
         if !parts.name.isEmpty { record(&possible, .name(parts.name), strength: 20) }
         if let ends = parts.firstAndLast {
-            let key = MatchKey.firstAndLast(first: ends.first, last: ends.last)
-            for entry in entries[key] ?? [] {
-                let person = existing[entry.position]
-                // The very same name is already handled above, by email, phone or exact key.
-                guard ImportKeys.nameKey(person.name) != parts.name else { continue }
-                record(&possible, person.id, position: entry.position, strength: 5)
-            }
+            record(&possible, .firstAndLast(first: ends.first, last: ends.last), strength: 5)
         }
         if !parts.surname.isEmpty, !parts.organisation.isEmpty {
             let base = (parts.surname, parts.organisation)

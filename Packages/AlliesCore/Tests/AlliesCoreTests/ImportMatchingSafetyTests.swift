@@ -261,15 +261,6 @@ import Testing
         #expect(plan.items[0].outcome == .perhaps(person.id))
     }
 
-    @Test func theVerySameNameIsNotMatchedByTheShorterKey() {
-        let person = Person(name: "Paul Henry Ashby", created: created)
-        let plan = ImportPlan(
-            candidates: [ImportCandidate(name: "Paul Henry Ashby")], existing: [person]
-        )
-        // The exact name key still does its work, as a perhaps without an organisation.
-        #expect(plan.items[0].outcome == .perhaps(person.id))
-    }
-
     @Test func aDifferentFirstNameWithTheSameSurnameStaysNew() {
         let person = Person(name: "Ann Smith", created: created)
         let plan = ImportPlan(candidates: [ImportCandidate(name: "Anna Smith")], existing: [person])

@@ -470,10 +470,11 @@ final class AppModel {
     /// Saves a note and returns its entry, or nil when nothing was saved, so that the words stay
     /// where they were typed. `ignoring` holds words that look like a date but are not meant as one,
     /// `introduced` whom the note introduces: it stands on their pages too.
+    /// `adding` is somebody new, saved together with their first note, so one undo takes both back.
     @discardableResult
     func log(
-        _ text: String, for id: Person.ID, ignoring phrase: String? = nil, introduced: [Person] = [],
-        metThrough: [IntroducedBy] = []
+        _ text: String, for id: Person.ID, adding newcomer: Person? = nil, ignoring phrase: String? = nil,
+        introduced: [Person] = [], metThrough: [IntroducedBy] = []
     ) -> Interaction.ID? {
         guard !isReadOnly else { refuseChange(); return nil }
         let now = Date()
@@ -482,6 +483,7 @@ final class AppModel {
         // A line unfolded on Today goes away with its note box.
         let leaves = filter == .today && todayPage == nil && openInToday == id
         guard change(.addEntry, { library in
+            if let newcomer { library.put(newcomer, now: now) }
             library.log(
                 note: text, for: id, today: today, ignoreFollowUp: ignore, introduced: introduced.map(\.id),
                 metThrough: metThrough, now: now

@@ -278,18 +278,10 @@ struct QuickLog: View {
         let draft = window.quickLogDraft
         let introduced = introductions.filter { !$0.ignored }.compactMap(\.person)
         let metThrough = introducedBy.filter { !$0.ignored }.map(\.found)
-        let entry: Interaction.ID?
-        if model.library.person(selected.id) == nil {
-            // The person and their first note are one change, so one undo takes both back.
-            model.undoManager?.beginUndoGrouping()
-            model.save(selected)
-            entry = model.log(draft.note, for: selected.id, ignoring: draft.ignoredPhrase,
-                              introduced: introduced, metThrough: metThrough)
-            model.undoManager?.endUndoGrouping()
-        } else {
-            entry = model.log(draft.note, for: selected.id, ignoring: draft.ignoredPhrase,
-                              introduced: introduced, metThrough: metThrough)
-        }
+        let entry = model.log(
+            draft.note, for: selected.id, adding: model.library.person(selected.id) == nil ? selected : nil,
+            ignoring: draft.ignoredPhrase, introduced: introduced, metThrough: metThrough
+        )
         guard entry != nil else { saving = false; return }
         var message = "Saved for \(selected.firstName)\(Change.also(on: introduced.map(\.name)))."
         if let day = model.library.person(selected.id)?.followUp {
