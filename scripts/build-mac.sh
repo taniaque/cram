@@ -51,11 +51,9 @@ photograph() { # folder, and what to show
   ls -l "$folder"
 }
 # The pages for the App Store are only needed once. Nothing depends on them, so they cannot end the build.
-if [ "$(sw_vers -productVersion | cut -d. -f1)" = 26 ]; then
-  stage "photographing for the App Store"
-  photograph out/screenshots/store --snapshots --store
-  [ "$finished" = yes ] || echo "warning: not every picture for the App Store was taken"
-fi
+stage "photographing for the App Store"
+photograph out/screenshots/store --snapshots --store
+[ "$finished" = yes ] || echo "warning: not every picture for the App Store was taken"
 stage photographing
 photograph out/screenshots --snapshots
 
