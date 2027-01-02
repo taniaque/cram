@@ -543,11 +543,19 @@ final class AlliesUITests: XCTestCase {
         see(sidebar("Advisers"))
 
         row("Amina Okello").rightClick()
+        see(app.menuItems["Group"].firstMatch)
+        app.menuItems["Group"].firstMatch.hover()
+        // The line that says "Saved." would have left by now, and has to leave the open submenu alone.
+        sleep(7)
+        XCTAssertTrue(app.menuItems["Group"].firstMatch.menuItems["Advisers"].firstMatch.isHittable, "The submenu closed by itself")
         choose("Advisers", in: "Group")
         value(sidebar("Advisers"), "1 person")
 
         sidebar("Advisers").rightClick()
-        app.menuItems["Delete group"].firstMatch.click()
+        // The menu bar has one of this name too, which is off while no group is open.
+        let delete = app.windows.menuItems["Delete group"].firstMatch
+        see(delete)
+        delete.click()
         see("Delete Advisers?")
         app.sheets.buttons["Delete"].firstMatch.click()
         gone(sidebar("Advisers"))
@@ -1020,8 +1028,7 @@ final class AlliesUITests: XCTestCase {
         choose(title, in: "Rhythm")
     }
 
-    /// Goes through the submenu with the keys. A pointer that jumps into one makes macOS close it now
-    /// and then, and macOS 27 tells a wrong place for its lines.
+    /// Goes through the submenu with the keys.
     private func choose(_ title: String, in submenu: String) {
         let parent = app.menuItems[submenu].firstMatch
         let item = parent.menuItems[title].firstMatch

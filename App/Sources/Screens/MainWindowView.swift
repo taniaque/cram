@@ -223,6 +223,8 @@ private struct NoticeBar: View {
     @State private var current: Notice?
     @State private var visible = false
 
+    private var menuIsOpen: Bool { RunLoop.main.currentMode == .eventTracking }
+
     var body: some View {
         Group {
             if let current {
@@ -264,6 +266,8 @@ private struct NoticeBar: View {
             guard current != nil else { return }
             do {
                 try await Task.sleep(for: .seconds(6))
+                // A submenu that is open would close when the line goes, so the line waits for it.
+                while menuIsOpen { try await Task.sleep(for: .milliseconds(200)) }
                 visible = false
                 // Let the fade finish before the line leaves the window.
                 try await Task.sleep(for: .milliseconds(300))
