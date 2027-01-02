@@ -80,7 +80,7 @@ public enum AssistantDesk {
         switch call.tool {
         case "find_people": return findPeople(call.arguments, in: library)
         case "add_person", "write_note", "set_follow_up":
-            guard !log.isFull else { return AssistantAnswer(Self.fullLog, isError: true) }
+            guard !log.isFull(in: library) else { return AssistantAnswer(Self.fullLog, isError: true) }
         case "suggest_picture":
             // The app fetches the picture itself and adds it; the desk never stores one.
             return AssistantAnswer("Allies fetches pictures itself. Ask again through Allies.", isError: true)

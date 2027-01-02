@@ -46,7 +46,12 @@ public struct AssistantLog: Hashable, Codable, Sendable {
         unseen = 0
     }
 
-    public var isFull: Bool { unseen >= Self.limit }
+    /// Whether enough unseen changes still stand for the owner to look at.
+    public func isFull(in library: Library) -> Bool {
+        guard unseen >= Self.limit else { return false }
+        let standing = Set(standing(in: library).map(\.id))
+        return changes.prefix(unseen).filter { standing.contains($0.id) }.count >= Self.limit
+    }
 
     public mutating func add(_ change: AssistantChange) {
         changes.insert(change, at: 0)

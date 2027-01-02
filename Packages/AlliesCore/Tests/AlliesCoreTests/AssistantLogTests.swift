@@ -27,18 +27,20 @@ private func change(
     }
     #expect(log.changes.count == 500)
     #expect(log.unseen == 500)
-    #expect(log.isFull)
+    let library = Library(people: [Person(id: person, name: "Amina Okello", created: made)])
+    #expect(log.isFull(in: library))
 }
 
 @Test func markingSeenAndTakingOneBackFreePlaces() {
     var log = AssistantLog()
     let person = UUID()
     for _ in 0..<AssistantLog.limit { log.add(change(person: person, kind: .added)) }
-    #expect(log.isFull)
+    let library = Library(people: [Person(id: person, name: "Amina Okello", created: made)])
+    #expect(log.isFull(in: library))
     let newest = log.changes[0].id
     let oldestUnseen = log.changes[AssistantLog.limit - 1].id
     log.markSeen()
-    #expect(log.unseen == 0 && !log.isFull)
+    #expect(log.unseen == 0 && !log.isFull(in: library))
     log.add(change(person: person, kind: .added))
     #expect(log.unseen == 1)
     log.remove(newest)
@@ -49,6 +51,38 @@ private func change(
     log.remove(oldestUnseen)
     log.remove(UUID())
     #expect(log.changes.count == AssistantLog.limit - 2)
+}
+
+@Test func onlyUnseenChangesThatStillStandFillTheLog() {
+    let standingID = UUID(), deletedID = UUID()
+    var library = Library(people: [
+        Person(id: standingID, name: "Amina Okello", created: made),
+        Person(id: deletedID, name: "Jonas Lindqvist", created: made),
+    ])
+    var log = AssistantLog()
+    for _ in 0..<AssistantLog.limit { log.add(change(person: standingID, kind: .added)) }
+    log.markSeen()
+    for _ in 0..<AssistantLog.limit { log.add(change(person: deletedID, kind: .added)) }
+    library.deletePerson(deletedID, now: later)
+
+    #expect(log.unseen == AssistantLog.limit)
+    #expect(log.standing(in: library).count == AssistantLog.limit, "The standing changes were already seen.")
+    #expect(!log.isFull(in: library))
+}
+
+@Test func deletingAnUnseenNoteFreesItsPlace() {
+    let id = UUID()
+    let entries = (0..<AssistantLog.limit).map { index in
+        Interaction(id: UUID(), day: day("2026-12-06"), text: "Note \(index)", kind: .note, created: made)
+    }
+    var library = Library(people: [Person(id: id, name: "Amina Okello", history: entries, created: made)])
+    var log = AssistantLog()
+    for entry in entries { log.add(change(person: id, kind: .note(entry.id, followUp: nil))) }
+    #expect(log.isFull(in: library))
+
+    library.deleteInteraction(entries[0].id, for: id, now: later)
+    #expect(log.unseen == AssistantLog.limit)
+    #expect(!log.isFull(in: library))
 }
 
 @Test func aChangeStandsOnlyWhileWhatItAddedIsThere() {

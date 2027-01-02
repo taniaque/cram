@@ -399,7 +399,7 @@ private func secrets(of person: Person) -> [String] {
     for _ in 0..<AssistantLog.limit {
         log.add(AssistantChange(assistant: "Claude", personID: person.id, made: now, kind: .added))
     }
-    #expect(log.isFull)
+    #expect(log.isFull(in: library))
     for (tool, arguments) in [
         ("add_person", ["name": "Mei Tanaka"] as JSONValue),
         ("write_note", ["person": .string(person.id.uuidString), "text": "Tea"] as JSONValue),
@@ -419,6 +419,43 @@ private func secrets(of person: Person) -> [String] {
         "address": "https://baobab.example.org/amina.jpg"], in: library, log: log)
     #expect(picture.answer.isError)
     #expect(picture.library == library && picture.log == log)
+}
+
+@Test func deletingAPersonFreesRoomForAnotherNote() {
+    let firstID = UUID(), secondID = UUID()
+    let first = Person(
+        id: firstID, name: "Amina Okello",
+        history: (0..<50).map { index in
+            Interaction(id: UUID(), day: day("2026-12-06"), text: "First note \(index)", kind: .note, created: now)
+        },
+        created: now
+    )
+    let second = Person(
+        id: secondID, name: "Jonas Lindqvist",
+        history: (0..<50).map { index in
+            Interaction(id: UUID(), day: day("2026-12-06"), text: "Second note \(index)", kind: .note, created: now)
+        },
+        created: now
+    )
+    var library = Library(people: [first, second])
+    var log = AssistantLog()
+    for person in [first, second] {
+        for entry in person.history {
+            log.add(AssistantChange(
+                assistant: "Claude", personID: person.id, made: now, kind: .note(entry.id, followUp: nil)))
+        }
+    }
+    #expect(log.unseen == AssistantLog.limit)
+    #expect(log.isFull(in: library))
+
+    library.deletePerson(firstID, now: now)
+    #expect(log.unseen == AssistantLog.limit, "Deleting a person does not mark the log as seen.")
+    #expect(!log.isFull(in: library))
+    let result = ask("write_note", ["person": .string(secondID.uuidString), "text": "Tea"],
+        in: library, log: log)
+    #expect(!result.answer.isError)
+    #expect(result.library.person(secondID)?.history.count == 51)
+    #expect(result.log.unseen == AssistantLog.limit + 1)
 }
 
 @Test func noAnswerEverHoldsSomethingPrivate() {
