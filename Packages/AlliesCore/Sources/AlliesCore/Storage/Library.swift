@@ -139,10 +139,12 @@ public struct Library: Sendable, Equatable {
         }
     }
 
+    /// Plans one month ahead, or by the rhythm; a follow-up already later than that stays.
     public mutating func gotInTouch(_ id: Person.ID, today: CalendarDay, now: Date) {
         guard let person = person(id) else { return }
         let planned = person.rhythm?.next(after: today) ?? today.adding(months: 1)
-        log("Got in touch.", for: id, today: today, followUp: person.isQuiet ? nil : planned, kind: .note, now: now, kindIsChosen: false)
+        let followUp = person.followUp.map { max($0, planned) } ?? planned
+        log("Got in touch.", for: id, today: today, followUp: person.isQuiet ? nil : followUp, kind: .note, now: now, kindIsChosen: false)
     }
 
     public mutating func log(

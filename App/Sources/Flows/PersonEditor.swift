@@ -144,13 +144,22 @@ struct PersonEditor: View {
                         .focused($focused, equals: .promised)
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Next follow-up").font(.small).foregroundStyle(Palette.secondary)
-                        HStack {
-                            DatePicker("Next follow-up", selection: followUpBinding, displayedComponents: .date)
-                                .datePickerStyle(.field)
-                                .labelsHidden()
-                                .accessibilityLabel("Next follow-up")
-                                .focused($focused, equals: .followUp)
-                            if draft.followUp != nil {
+                        if draft.followUp == nil {
+                            Button("Set a follow-up") {
+                                draft.followUp = model.today.adding(months: 1)
+                                focused = .followUp
+                            }
+                            .buttonStyle(.plain)
+                            .font(.bodyText)
+                            .foregroundStyle(Palette.action)
+                            .accessibilityHint("One month from today, you can change it")
+                        } else {
+                            HStack {
+                                DatePicker("Next follow-up", selection: followUpBinding, displayedComponents: .date)
+                                    .datePickerStyle(.field)
+                                    .labelsHidden()
+                                    .accessibilityLabel("Next follow-up")
+                                    .focused($focused, equals: .followUp)
                                 Button("Clear") { draft.followUp = nil }
                                     .buttonStyle(.plain)
                                     .foregroundStyle(Palette.secondary)
