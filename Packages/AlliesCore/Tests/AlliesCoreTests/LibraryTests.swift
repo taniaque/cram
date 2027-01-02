@@ -9,9 +9,12 @@ private func day(_ text: String) -> CalendarDay { CalendarDay(text)! }
 
 private func person(
     _ id: UUID = UUID(), name: String = "Amina Okello", modified: Date = created,
-    followUp: CalendarDay? = nil, deleted: Date? = nil
+    followUp: CalendarDay? = nil, rhythm: Rhythm? = nil, deleted: Date? = nil
 ) -> Person {
-    Person(id: id, name: name, followUp: followUp, created: created, modified: modified, deleted: deleted)
+    Person(
+        id: id, name: name, followUp: followUp, rhythm: rhythm,
+        created: created, modified: modified, deleted: deleted
+    )
 }
 
 private func temporaryFolder() -> LibraryFolder {
@@ -92,7 +95,7 @@ private func temporaryFolder() -> LibraryFolder {
 
 @Test func gotInTouchAddsANoteAndMovesFollowUpOneCalendarMonth() {
     let id = UUID()
-    var library = Library(people: [person(id, followUp: day("2027-03-15"))])
+    var library = Library(people: [person(id, followUp: day("2027-01-15"))])
     let today = day("2027-01-31")
     library.gotInTouch(id, today: today, now: later)
     let updated = library.person(id)!
@@ -103,6 +106,24 @@ private func temporaryFolder() -> LibraryFolder {
     #expect(updated.followUp == day("2027-02-28"))
     #expect(updated.modified == later)
     #expect(library.takeChanges().people == [updated])
+}
+
+@Test func gotInTouchKeepsALaterFollowUpAndMovesASoonerOneToOneMonth() {
+    let today = day("2027-01-31")
+    let laterWithoutRhythm = UUID()
+    let laterWithRhythm = UUID()
+    let sooner = UUID()
+    var library = Library(people: [
+        person(laterWithoutRhythm, followUp: day("2027-09-15")),
+        person(laterWithRhythm, followUp: day("2027-09-15"), rhythm: Rhythm(count: 2, unit: .weeks)),
+        person(sooner, followUp: day("2027-02-10")),
+    ])
+    for id in [laterWithoutRhythm, laterWithRhythm, sooner] {
+        library.gotInTouch(id, today: today, now: later)
+    }
+    #expect(library.person(laterWithoutRhythm)?.followUp == day("2027-09-15"))
+    #expect(library.person(laterWithRhythm)?.followUp == day("2027-09-15"))
+    #expect(library.person(sooner)?.followUp == day("2027-02-28"))
 }
 
 @Test func loggingTrimsTextAndIgnoresBlankInputIncludingWindowsLineEndings() {
