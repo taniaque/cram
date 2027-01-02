@@ -6,7 +6,7 @@ public enum NoReplyDetector {
     /// No answer reached the owner, whoever the sentence is about. "No answer to that" and "to that
     /// question" can be about a conversation, so they say nothing of a message.
     private static let nothingCame = pattern(
-        #"(?<!\p{L})no (?:reply|response|answer)(?!\p{L})(?! (?:to that (?:\p{L}+ )?)?(?:is |was )?(?:needed|necessary|required|expected)| to that(?: question|(?! [\p{L}\p{N}])))|(?<!\p{L})unanswered(?!\p{L})|"#
+        #"(?<!\p{L})no (?:reply|response|answer)(?!\p{L})(?! (?:to that (?:\p{L}+ ){0,2})?(?:is |was )?(?:needed|necessary|required|expected)| to that(?: question(?!\p{L})|(?! [\p{L}\p{N}])))|(?<!\p{L})unanswered(?!\p{L})|"#
             + not + #"(?:hear|heard) back(?!\p{L})|"#
             + not + #"(?:get|got|had|received?) (?:an?|any) (?:reply|response|answer)(?!\p{L})"#
     )

@@ -214,6 +214,8 @@ private func makePerson(_ name: String, history: [Interaction] = [], followUp: C
         ("No reply to that email", true),
         ("No reply to that message", true),
         ("No reply to that, sadly", false),
+        ("No answer to that questionnaire", true),
+        ("No reply to that last email is needed", false),
         ("No response to that one either", true),
         ("Emailed twice, no reply to that yet", true),
         ("No reply to that is needed", false),
