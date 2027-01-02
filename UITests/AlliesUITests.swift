@@ -545,8 +545,9 @@ final class AlliesUITests: XCTestCase {
         row("Amina Okello").rightClick()
         see(app.menuItems["Group"].firstMatch)
         app.menuItems["Group"].firstMatch.hover()
-        // The line that says "Saved." would have left by now, and has to leave the open submenu alone.
+        // The line at the bottom leaves after six seconds, and the submenu would close with it.
         sleep(7)
+        see("Saved.")
         XCTAssertTrue(app.menuItems["Group"].firstMatch.menuItems["Advisers"].firstMatch.isHittable, "The submenu closed by itself")
         choose("Advisers", in: "Group")
         value(sidebar("Advisers"), "1 person")

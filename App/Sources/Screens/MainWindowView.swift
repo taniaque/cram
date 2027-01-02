@@ -225,6 +225,12 @@ private struct NoticeBar: View {
 
     private var menuIsOpen: Bool { RunLoop.main.currentMode == .eventTracking }
 
+    /// A submenu that is open would close when the line goes, so the line waits for it.
+    private func untilMenusAreClosed() async throws {
+        while menuIsOpen { try await Task.sleep(for: .milliseconds(200)) }
+        try Task.checkCancellation()
+    }
+
     var body: some View {
         Group {
             if let current {
@@ -266,11 +272,11 @@ private struct NoticeBar: View {
             guard current != nil else { return }
             do {
                 try await Task.sleep(for: .seconds(6))
-                // A submenu that is open would close when the line goes, so the line waits for it.
-                while menuIsOpen { try await Task.sleep(for: .milliseconds(200)) }
+                try await untilMenusAreClosed()
                 visible = false
                 // Let the fade finish before the line leaves the window.
                 try await Task.sleep(for: .milliseconds(300))
+                try await untilMenusAreClosed()
                 current = nil
             } catch {
                 // A newer notice replaced this one; its own task runs now.
