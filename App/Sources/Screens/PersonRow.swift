@@ -25,7 +25,6 @@ enum AlliesDrag {
 
 struct PersonRowView: View {
     @Environment(AppModel.self) private var model
-    @FocusState.Binding var focus: WindowFocus?
     let person: Person
     var snippet: NoteSnippet? = nil
     var openPerson: () -> Void = {}

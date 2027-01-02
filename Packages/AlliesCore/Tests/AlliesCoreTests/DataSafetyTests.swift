@@ -150,7 +150,7 @@ func randomEditsSurviveSavingAndLoading(seed: Int) throws {
     #expect(restored == backup)
 
     // Restored into an empty library: everything comes back, once each, deleted records too.
-    let intoEmpty = restored.merged(withPeople: [], groups: [])
+    let intoEmpty = restored.merged(withPeople: [], groups: [], now: restored.created)
     #expect(intoEmpty.people.count == library.allPeople.count)
     #expect(Set(intoEmpty.people.map(\.id)) == Set(library.allPeople.map(\.id)))
     #expect(Set(intoEmpty.groups.map(\.id)) == Set(library.allGroups.map(\.id)))
@@ -165,7 +165,7 @@ func randomEditsSurviveSavingAndLoading(seed: Int) throws {
         return older
     }
     let olderGroup = PersonGroup(id: group.id, name: "Old name", colour: .slate, order: 5, modified: start.addingTimeInterval(-3_600))
-    let intoPartial = restored.merged(withPeople: Array(shared), groups: [olderGroup])
+    let intoPartial = restored.merged(withPeople: Array(shared), groups: [olderGroup], now: restored.created)
     #expect(intoPartial.people.count == library.allPeople.count)
     #expect(Set(intoPartial.people.map(\.id)) == Set(library.allPeople.map(\.id)))
     let byID = Dictionary(uniqueKeysWithValues: intoPartial.people.map { ($0.id, $0) })

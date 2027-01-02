@@ -37,10 +37,6 @@ public struct Backup: Equatable, Sendable {
     /// For the same id the later `modified` wins; on a tie what is there now stays. A deleted
     /// record comes back when the backup has it alive, and a live record is never deleted.
     /// A person that refers to a group that is in neither place loses the reference.
-    public func merged(withPeople currentPeople: [Person], groups currentGroups: [PersonGroup]) -> (people: [Person], groups: [PersonGroup]) {
-        merged(withPeople: currentPeople, groups: currentGroups, now: created)
-    }
-
     func merged(
         withPeople currentPeople: [Person], groups currentGroups: [PersonGroup], now: Date
     ) -> (people: [Person], groups: [PersonGroup]) {

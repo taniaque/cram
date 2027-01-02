@@ -24,7 +24,6 @@ enum Metrics {
     static let dayWidth: CGFloat = 700
     static let rowRadius: CGFloat = 11
     static let fieldRadius: CGFloat = 9
-    static let buttonRadius: CGFloat = 11
     static let cardRadius: CGFloat = 14
     static let circleSmall: CGFloat = 38
     static let circleLarge: CGFloat = 76

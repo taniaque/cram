@@ -78,7 +78,7 @@ private func backupFixture() -> Backup {
     #expect(backup.people.first?.rhythm == nil)
     #expect(backup.people.first?.isQuiet == false)
     var library = Library()
-    library.restore(backup)
+    library.restore(backup, now: backup.created)
     #expect(library.person(id)?.name == "Amina Okello")
 }
 
@@ -109,7 +109,7 @@ private func backupFixture() -> Backup {
     let tieCurrent = Person(id: UUID(uuidString: "44444444-4444-4444-4444-444444444444")!, name: "Tie Current", created: Date(timeIntervalSince1970: 1), modified: Date(timeIntervalSince1970: 5))
     let tieBackup = Person(id: tieCurrent.id, name: "Tie Backup", created: Date(timeIntervalSince1970: 1), modified: Date(timeIntervalSince1970: 5))
     let merged = Backup(created: backup.created, people: [newerInBackup, tieBackup], groups: [])
-        .merged(withPeople: [olderCurrent, tieCurrent], groups: [])
+        .merged(withPeople: [olderCurrent, tieCurrent], groups: [], now: backup.created)
     let byName = Dictionary(uniqueKeysWithValues: merged.people.map { ($0.id, $0.name) })
     #expect(byName[id] == "Backup Name")
     #expect(byName[tieCurrent.id] == "Tie Current")
@@ -120,9 +120,9 @@ private func backupFixture() -> Backup {
     let groupID = UUID(uuidString: "55555555-5555-5555-5555-555555555555")!
     let person = Person(name: "Amina Okello", groupID: groupID, created: Date(timeIntervalSince1970: 1))
     let backup = Backup(created: Date(timeIntervalSince1970: 2), people: [person], groups: [])
-    let merged = backup.merged(withPeople: [], groups: [])
+    let merged = backup.merged(withPeople: [], groups: [], now: backup.created)
     #expect(merged.people[0].groupID == nil)
-    let kept = backup.merged(withPeople: [], groups: [PersonGroup(id: groupID, name: "Family", colour: .teal, modified: Date(timeIntervalSince1970: 1))])
+    let kept = backup.merged(withPeople: [], groups: [PersonGroup(id: groupID, name: "Family", colour: .teal, modified: Date(timeIntervalSince1970: 1))], now: backup.created)
     #expect(kept.people[0].groupID == groupID)
     #expect(kept.groups.count == 1)
 }
@@ -133,16 +133,17 @@ private func backupFixture() -> Backup {
     let group = PersonGroup(id: groupID, name: "Old circle", colour: .teal,
                             modified: Date(timeIntervalSince1970: 2), deleted: Date(timeIntervalSince1970: 2))
     let backup = Backup(created: Date(timeIntervalSince1970: 2), people: [person], groups: [group])
-    let fromBackup = try Backup(data: backup.data()).merged(withPeople: [], groups: [])
+    let decoded = try Backup(data: backup.data())
+    let fromBackup = decoded.merged(withPeople: [], groups: [], now: decoded.created)
     #expect(fromBackup.groups.count == 1)
     #expect(fromBackup.people[0].groupID == nil)
-    let fromCurrent = Backup(created: Date(timeIntervalSince1970: 2), people: [], groups: [])
-        .merged(withPeople: [person], groups: [group])
+    let fromCurrentBackup = Backup(created: Date(timeIntervalSince1970: 2), people: [], groups: [])
+    let fromCurrent = fromCurrentBackup.merged(withPeople: [person], groups: [group], now: fromCurrentBackup.created)
     #expect(fromCurrent.people[0].groupID == nil)
 }
 
 @Test func mergeKeepsDeletedRecords() {
     let backup = backupFixture()
-    let merged = backup.merged(withPeople: [], groups: [])
+    let merged = backup.merged(withPeople: [], groups: [], now: backup.created)
     #expect(merged.people.contains { $0.name == "Old Olga" && $0.deleted != nil })
 }

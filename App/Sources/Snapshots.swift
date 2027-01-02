@@ -64,7 +64,6 @@ enum Snapshots {
             ("from-assistants-empty", NSSize(width: 640, height: 560), { SnapshotContent.assistantReview(empty: true) }),
             ("settings-assistants", NSSize(width: 460, height: 600), { SnapshotContent.settingsAssistants() }),
             ("today-assistants", large, { SnapshotContent.mainWithAssistants() }),
-            ("gallery", large, { AnyView(DesignGallery()) }),
         ]
         for item in cases {
             for (appearanceName, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {

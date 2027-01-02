@@ -543,7 +543,7 @@ private func member(
     #expect(restored.people.first?.birthday == amina.birthday)
 
     var library = Library()
-    library.restore(restored)
+    library.restore(restored, now: restored.created)
     #expect(library.person(amina.id)?.birthday == amina.birthday)
 }
 

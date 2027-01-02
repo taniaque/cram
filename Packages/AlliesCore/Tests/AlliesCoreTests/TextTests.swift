@@ -39,8 +39,8 @@ private let due = CalendarDay(year: 2027, month: 1, day: 13)!
 @Test func backupMergeUsesTheSharedNameOrder() {
     let names = ["person 10", "émile 3", "Person 2", "Emile 2"]
     let people = names.map { Person(name: $0, created: Date(timeIntervalSince1970: 1)) }
-    let merged = Backup(created: Date(timeIntervalSince1970: 1), people: people, groups: [])
-        .merged(withPeople: [], groups: [])
+    let backup = Backup(created: Date(timeIntervalSince1970: 1), people: people, groups: [])
+    let merged = backup.merged(withPeople: [], groups: [], now: backup.created)
     #expect(merged.people.map(\.name) == ["Emile 2", "émile 3", "Person 2", "person 10"])
 }
 

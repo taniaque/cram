@@ -236,9 +236,7 @@ struct PeopleColumnView: View {
     }
 
     private func personRow(_ person: Person, snippet: NoteSnippet? = nil) -> some View {
-        PersonRowView(
-            focus: $focus, person: person, snippet: snippet
-        ) {
+        PersonRowView(person: person, snippet: snippet) {
             choose(person.id)
             focus = .list
         }

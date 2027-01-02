@@ -13,7 +13,7 @@ private func day(_ text: String) -> CalendarDay { CalendarDay(text)! }
     let jonasOld = Person(id: jonasID, name: "Jonas Lindqvist", created: created, modified: created)
     let jonasNew = Person(id: jonasID, name: "Jonas Lindqvist", role: "Partner", created: created, modified: later)
     var library = Library(people: [jonasOld])
-    library.restore(Backup(created: later, people: [amina, jonasNew], groups: []))
+    library.restore(Backup(created: later, people: [amina, jonasNew], groups: []), now: later)
     #expect(library.person(amina.id) == amina)
     #expect(library.person(jonasID)?.role == "Partner")
     // A restore keeps the records' own modified dates, so it does not look like a new edit.
@@ -25,7 +25,7 @@ private func day(_ text: String) -> CalendarDay { CalendarDay(text)! }
 @Test func anIdenticalBackupChangesNothing() {
     let amina = Person(id: UUID(), name: "Amina Okello", created: created, modified: created)
     var library = Library(people: [amina])
-    library.restore(Backup(created: later, people: [amina], groups: []))
+    library.restore(Backup(created: later, people: [amina], groups: []), now: later)
     #expect(library.person(amina.id) == amina)
     #expect(library.takeChanges().isEmpty)
 }
@@ -35,7 +35,7 @@ private func day(_ text: String) -> CalendarDay { CalendarDay(text)! }
     let old = Person(id: id, name: "Amina Okello", role: "Director", created: created, modified: created)
     let current = Person(id: id, name: "Amina Okello", role: "Owner", created: created, modified: later)
     var library = Library(people: [current])
-    library.restore(Backup(created: created, people: [old], groups: []))
+    library.restore(Backup(created: created, people: [old], groups: []), now: created)
     #expect(library.person(id)?.role == "Owner")
     #expect(library.person(id)?.modified == later)
     #expect(library.takeChanges().isEmpty)
@@ -45,7 +45,7 @@ private func day(_ text: String) -> CalendarDay { CalendarDay(text)! }
     let groupID = UUID()
     let friends = PersonGroup(id: groupID, name: "Friends", colour: .teal, modified: created)
     var library = Library()
-    library.restore(Backup(created: later, people: [], groups: [friends]))
+    library.restore(Backup(created: later, people: [], groups: [friends]), now: later)
     #expect(library.group(groupID) == friends)
     #expect(library.takeChanges().groups.count == 1)
 }
@@ -107,11 +107,12 @@ private func expectRecordedChanges(
     _ = library.takeChanges()
     let before = library
 
-    library.restore(Backup(
+    let backup = Backup(
         created: created,
         people: [absent, newerBackup, olderBackup, tieBackup, resurrection, deletedBackup, bothDeletedBackup, deletedOnly],
         groups: []
-    ), now: restoreTime)
+    )
+    library.restore(backup, now: restoreTime)
 
     var expectedResurrection = resurrection
     expectedResurrection.modified = restoreTime
@@ -153,11 +154,12 @@ private func expectRecordedChanges(
     _ = library.takeChanges()
     let before = library
 
-    library.restore(Backup(
+    let backup = Backup(
         created: created,
         people: [],
         groups: [absent, newerBackup, olderBackup, tieBackup, resurrection, deletedBackup, bothDeletedBackup, deletedOnly]
-    ), now: restoreTime)
+    )
+    library.restore(backup, now: restoreTime)
 
     var expectedResurrection = resurrection
     expectedResurrection.modified = restoreTime

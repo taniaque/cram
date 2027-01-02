@@ -92,6 +92,7 @@ The last bug hunt before version 1.0, asked for by the owner on 2 January 2027: 
 - [x] "Met again on Friday" and "last Monday" set nothing; "No reply to that email" is no reply
 - [x] An assistant is no longer held up by changes that are gone, its search has a limit, and the review says when a note moved the follow-up
 - [x] "Show what assistants added" leaves an open editor alone; an import or a new person begun from a search on Today shows Everyone; "Show" in the quick note is there only for somebody saved; of two people with one name, "already in Allies" names the one at the organisation typed
+- [x] Before version 1.0 the compiler's index of every name showed what nothing used any more: the design gallery, two ways to save and two to restore that only tests called, and a few leftovers. All of it is gone
 
 Rule for the stored files: any new field, type or date format raises `version` in `library.json` and in the backup, because an older app would otherwise drop it when it saves.
 

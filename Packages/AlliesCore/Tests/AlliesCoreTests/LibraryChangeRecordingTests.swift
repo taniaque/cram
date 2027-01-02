@@ -124,7 +124,7 @@ private func expectEveryChangedRecordIsRecorded(
         let backup = Backup(created: created, people: [deleted, person(name: "Added")], groups: [group()])
         var library = before
         _ = library.takeChanges()
-        library.restore(backup)
+        library.restore(backup, now: backup.created)
         expectEveryChangedRecordIsRecorded("restore", before: before, after: library, changes: library.takeChanges())
     }
 

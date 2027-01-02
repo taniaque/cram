@@ -8,7 +8,7 @@ private let later = made.addingTimeInterval(60)
 private func day(_ text: String) -> CalendarDay { CalendarDay(text)! }
 
 private func change(
-    _ id: UUID = UUID(), person: Person.ID, kind: AssistantChange.Kind
+    person: Person.ID, kind: AssistantChange.Kind
 ) -> AssistantChange {
     AssistantChange(assistant: "Claude", personID: person, made: made, kind: kind)
 }

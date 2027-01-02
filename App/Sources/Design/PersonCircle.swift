@@ -29,7 +29,7 @@ struct PersonCircle: View {
     }
 }
 
-/// Initials alone, also used by the design gallery without an AppModel.
+/// Initials alone, for a person without a photo.
 struct InitialsCircle: View {
     let initials: String
     let colour: GroupColour?

@@ -17,6 +17,16 @@ private func remove(_ folder: LibraryFolder) {
     try? FileManager.default.removeItem(at: folder.url)
 }
 
+extension LibraryFolder {
+    func save(_ person: Person) throws {
+        try save(Library.Changes(people: [person], groups: []))
+    }
+
+    func save(_ group: PersonGroup) throws {
+        try save(Library.Changes(people: [], groups: [group]))
+    }
+}
+
 @Test func missingFolderIsCreatedWithTheCurrentVersion() throws {
     let folder = temporaryFolder()
     defer { remove(folder) }

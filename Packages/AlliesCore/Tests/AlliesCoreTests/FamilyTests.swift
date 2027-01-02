@@ -612,7 +612,7 @@ private func entry(
     #expect(restored.people.first?.family == amina.family)
 
     var library = Library()
-    library.restore(restored)
+    library.restore(restored, now: restored.created)
     #expect(library.person(aminaID)?.family == amina.family)
 }
 

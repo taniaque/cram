@@ -47,7 +47,7 @@ private let newPhoto = Data("newer picture".utf8)
     let restored = try Backup(data: data)
     #expect(restored.people.first?.photo == oldPhoto)
     var library = Library()
-    library.restore(restored)
+    library.restore(restored, now: restored.created)
     #expect(library.person(person.id)?.photo == oldPhoto)
 }
 
