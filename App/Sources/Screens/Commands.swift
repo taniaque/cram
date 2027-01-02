@@ -229,8 +229,8 @@ struct ScreenCommands: Commands {
                 .disabled(selectedPerson == nil || unavailable)
             if model.assistantsEnabled {
                 Divider()
-                Button("From Assistants") { window.sheet = .assistantReview }
-                    .disabled(unavailable)
+                Button("From Assistants") { open(.assistantReview) }
+                    .disabled(sheetOpen)
             }
         }
         CommandMenu("Group") {
