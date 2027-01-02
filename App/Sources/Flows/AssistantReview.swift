@@ -200,6 +200,11 @@ struct AssistantReview: View {
                                     .lineLimit(2)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
+                            if let followUp = movedFollowUp(for: change, person: person) {
+                                Text(followUp)
+                                    .font(.small).foregroundStyle(Palette.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
@@ -234,6 +239,13 @@ struct AssistantReview: View {
             guard let day = followUp.after else { return "No follow-up set" }
             return DueText.date(day, today: model.today)
         }
+    }
+
+    /// The day a note moved the follow-up to, while that day still stands.
+    private func movedFollowUp(for change: AssistantChange, person: Person) -> String? {
+        guard case .note(_, followUp: let followUp) = change.kind,
+              let after = followUp?.after, person.followUp == after else { return nil }
+        return "Next follow-up \(DueText.date(after, today: model.today))"
     }
 
     private func takeBack(_ change: AssistantChange, person: Person) {
