@@ -1020,20 +1020,18 @@ final class AlliesUITests: XCTestCase {
         choose(title, in: "Rhythm")
     }
 
-    /// The pointer jumps into a submenu faster than a hand, and now and then macOS closes the
-    /// submenu over that. Then it is opened again.
+    /// Goes through the submenu with the keys. A pointer that jumps into one makes macOS close it now
+    /// and then, and macOS 27 tells a wrong place for its lines.
     private func choose(_ title: String, in submenu: String) {
         let parent = app.menuItems[submenu].firstMatch
-        let item = app.menuItems[title].firstMatch
+        let item = parent.menuItems[title].firstMatch
         see(parent)
-        for _ in 0..<3 {
-            parent.hover()
-            let open = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: item)
-            guard XCTWaiter.wait(for: [open], timeout: 3) == .completed else { continue }
-            item.hover()
-            if item.isHittable { break }
-        }
-        item.click()
+        parent.hover()
+        see(item)
+        app.typeKey(.rightArrow, modifierFlags: [])
+        for _ in 0..<12 where !item.isSelected { app.typeKey(.downArrow, modifierFlags: []) }
+        XCTAssertTrue(item.isSelected, "“\(title)” cannot be reached in “\(submenu)”")
+        app.typeKey(.return, modifierFlags: [])
     }
 
     /// The non-activating panel is exposed as a dialog on some systems and a window on others.
