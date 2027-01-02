@@ -101,7 +101,8 @@ struct QuickLog: View {
                                 Rectangle().fill(focused == .person ? Palette.action : Palette.line).frame(height: 1)
                             }
                         if showMatches { matchList }
-                        if selected != nil {
+                        // Somebody new has no page to show before the note is saved.
+                        if let selected, model.library.person(selected.id) != nil {
                             HStack {
                                 Spacer()
                                 Button("Show") { showSelected() }
