@@ -149,16 +149,19 @@ final class AppModel {
     @ObservationIgnored
     var undoManager: UndoManager? = UndoManager() {
         didSet {
-            guard undoManager !== oldValue else { return }
-            guard let undoManager else { return }
+            guard let undoManager, undoManager !== oldValue else { return }
             undoManager.levelsOfUndo = Self.undoLevels
             // A new window brings its own manager; the model keeps the steps, so a closed window
-            // takes nothing that can be undone with it.
+            // takes nothing that can be undone with it. By event, all of them would be one step.
+            let byEvent = undoManager.groupsByEvent
+            undoManager.groupsByEvent = false
             for entry in undoable { register(entry, in: undoManager) }
+            undoManager.groupsByEvent = byEvent
         }
     }
     @ObservationIgnored
     private var undoable: [(before: Library, action: Change)] = []
+    /// Every step keeps the library as it was, so the number of steps has a limit.
     private static let undoLevels = 50
     @ObservationIgnored
     private var cachedList: PeopleList
@@ -737,8 +740,7 @@ final class AppModel {
     private func remember(_ action: Change, before: Library) {
         guard let undoManager else { return }
         let entry = (before: before, action: action)
-        // The list mirrors the undo side only. While undoing, the registration still goes to the
-        // manager, where it fills the redo side; the list itself is shortened in `apply`.
+        // While undoing, the step goes to the redo side of the manager, which a new window begins without.
         if !undoManager.isUndoing {
             undoable.append(entry)
             if undoable.count > Self.undoLevels { undoable.removeFirst(undoable.count - Self.undoLevels) }

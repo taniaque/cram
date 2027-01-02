@@ -26,7 +26,9 @@ nonisolated final class ContactsService: @unchecked Sendable {
             let store = CNContactStore()
             let keys: [CNKeyDescriptor] = [
                 CNContactGivenNameKey as CNKeyDescriptor,
+                CNContactMiddleNameKey as CNKeyDescriptor,
                 CNContactFamilyNameKey as CNKeyDescriptor,
+                CNContactNameSuffixKey as CNKeyDescriptor,
                 CNContactNicknameKey as CNKeyDescriptor,
                 CNContactJobTitleKey as CNKeyDescriptor,
                 CNContactOrganizationNameKey as CNKeyDescriptor,
@@ -57,10 +59,10 @@ nonisolated final class ContactsService: @unchecked Sendable {
     }
 
     private static func candidate(_ contact: CNContact) -> ImportCandidate? {
-        let fullName = [contact.givenName, contact.familyName]
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
-            .joined(separator: " ")
+        let fullName = ContactName.full(
+            given: contact.givenName, middle: contact.middleName, family: contact.familyName,
+            suffix: contact.nameSuffix
+        )
         let name = fullName.isEmpty ? contact.nickname.trimmingCharacters(in: .whitespacesAndNewlines) : fullName
         guard !name.isEmpty else { return nil }
         return ImportCandidate(

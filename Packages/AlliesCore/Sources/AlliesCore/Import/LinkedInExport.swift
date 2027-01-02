@@ -38,9 +38,7 @@ public enum LinkedInExport {
                     return collapsed(dataRow[index])
                 }
 
-                let name = [value("firstname"), value("lastname")]
-                    .filter { !$0.isEmpty }
-                    .joined(separator: " ")
+                let name = ContactName.full(given: value("firstname"), family: value("lastname"))
                 guard !name.isEmpty else { continue }
 
                 candidates.append(ImportCandidate(

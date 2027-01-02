@@ -77,12 +77,13 @@ private let newPhoto = Data("newer picture".utf8)
     #expect(people.first?.modified == fixed)
 }
 
-@Test func anImportReplacesAnOlderPhoto() {
+@Test func anImportKeepsThePhotoTheOwnerChose() {
     let person = Person(name: "Amina Okello", emails: ["amina@example.com"], photo: oldPhoto, created: fixed, modified: fixed)
     let candidate = ImportCandidate(name: "Amina Okello", emails: ["amina@example.com"], photo: newPhoto)
     let plan = ImportPlan(candidates: [candidate], existing: [person])
-    #expect(plan.items[0].outcome == .same(person.id))
-    #expect(plan.apply([:], existing: [person], now: fixed).first?.photo == newPhoto)
+    #expect(plan.items[0].outcome == .unchanged(person.id))
+    #expect(plan.apply([:], existing: [person], now: fixed).isEmpty)
+    #expect(plan.apply([0: .merge(person.id)], existing: [person], now: fixed).isEmpty)
 }
 
 @Test func aContactWithoutAPhotoKeepsTheOneAlreadyHere() {

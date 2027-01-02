@@ -25,7 +25,7 @@ When Allies is empty, Today asks for five people. Click **Add someone** to enter
 3. Review the people. Click the blue button at the bottom right.
 
 ### When someone is in both
-- **Already here** is a clear match. Allies fills blank details and adds new email addresses and phone numbers. A Contacts photo can replace the old one. Your notes, history, follow-ups, groups, tags, promises and family stay. Where the role, organisation, LinkedIn address or birthday differ, Allies shows both and keeps yours unless you click **Use the file**. If Allies took someone for the wrong person, click **Not the same person** to add them as someone new.
+- **Already here** is a clear match. Allies fills blank details and adds new email addresses and phone numbers. A photo from Contacts is added when there is none yet. Your notes, history, follow-ups, groups, tags, promises and family stay. Where the role, organisation, LinkedIn address or birthday differ, Allies shows both and keeps yours unless you click **Use the file**. If Allies took someone for the wrong person, click **Not the same person** to add them as someone new.
 - **Perhaps someone you know** is uncertain. Choose **Yes, combine** or **No, add as new**. Allies leaves that person out until you answer.
 - New LinkedIn people start ticked. Check the list before continuing.
 - **2 entries joined** under a name means that the file held that person more than once.

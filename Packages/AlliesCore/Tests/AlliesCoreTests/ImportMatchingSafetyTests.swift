@@ -235,6 +235,107 @@ import Testing
         }
     }
 
+    // MARK: A whole name and a shorter one
+
+    @Test func aWholeNameFindsThePersonHereWithAShorterOne() {
+        // No organisation and no shared address: only the first and last word bring them together.
+        for (here, inContacts) in [
+            ("Paul Ashby", "Paul Henry Ashby"),
+            ("Paul Henry Ashby", "Paul Ashby"),
+            ("Jan Berg", "Jan van den Berg"),
+            ("Jan van den Berg", "Jan Berg")
+        ] {
+            let person = Person(name: here, created: created)
+            let plan = ImportPlan(candidates: [ImportCandidate(name: inContacts)], existing: [person])
+            guard case .perhaps(let id) = plan.items[0].outcome else {
+                Issue.record("\"\(here)\" and \"\(inContacts)\" should be a perhaps"); continue
+            }
+            #expect(id == person.id)
+            #expect(plan.apply([:], existing: [person], now: now).isEmpty)
+        }
+    }
+
+    @Test func aSuffixDifferenceAlsoBringsTheFirstAndLastWordTogether() {
+        let person = Person(name: "Paul Ashby Jr.", created: created)
+        let plan = ImportPlan(candidates: [ImportCandidate(name: "Paul Henry Ashby")], existing: [person])
+        #expect(plan.items[0].outcome == .perhaps(person.id))
+    }
+
+    @Test func theVerySameNameIsNotMatchedByTheShorterKey() {
+        let person = Person(name: "Paul Henry Ashby", created: created)
+        let plan = ImportPlan(
+            candidates: [ImportCandidate(name: "Paul Henry Ashby")], existing: [person]
+        )
+        // The exact name key still does its work, as a perhaps without an organisation.
+        #expect(plan.items[0].outcome == .perhaps(person.id))
+    }
+
+    @Test func aDifferentFirstNameWithTheSameSurnameStaysNew() {
+        let person = Person(name: "Ann Smith", created: created)
+        let plan = ImportPlan(candidates: [ImportCandidate(name: "Anna Smith")], existing: [person])
+        #expect(plan.items[0].outcome == .new)
+        #expect(ImportPlan(
+            candidates: [ImportCandidate(name: "Ann Smith")],
+            existing: [Person(name: "Anna Smith", created: created)]
+        ).items[0].outcome == .new)
+    }
+
+    @Test func aNameOfOneWordDoesNotUseTheFirstAndLastKey() {
+        let person = Person(name: "Berg", created: created)
+        let plan = ImportPlan(candidates: [ImportCandidate(name: "Jan van den Berg")], existing: [person])
+        #expect(plan.items[0].outcome == .new)
+        let onlyFamily = Person(name: "Ashby", created: created)
+        #expect(ImportPlan(
+            candidates: [ImportCandidate(name: "Paul Henry Ashby")], existing: [onlyFamily]
+        ).items[0].outcome == .new)
+    }
+
+    @Test func aLongerNameNeverBecomesACertainMatchByItself() {
+        let person = Person(name: "Jan Berg", created: created)
+        let plan = ImportPlan(
+            candidates: [ImportCandidate(name: "Jan van den Berg")], existing: [person]
+        )
+        guard case .perhaps = plan.items[0].outcome else {
+            Issue.record("A different whole name must never merge by itself"); return
+        }
+        // Even when the owner says yes, the shorter name in Allies is kept and nothing is overwritten.
+        let saved = plan.apply([0: .merge(person.id)], existing: [person], now: now)
+        #expect(saved.isEmpty)
+    }
+
+    @Test func aFirstAndLastMatchIsWeakerThanEveryOtherPerhaps() {
+        let byName = Person(name: "Paul Ashby", created: created)
+        let byMiddle = Person(name: "Paul Henry Ashby", created: created.addingTimeInterval(1))
+        let candidate = ImportCandidate(name: "Paul Henry Ashby")
+        let plan = ImportPlan(candidates: [candidate], existing: [byMiddle, byName])
+        // The exact name (20) wins over the first and last word (5), whatever their order.
+        #expect(plan.items[0].outcome == .perhaps(byMiddle.id))
+    }
+
+    @Test func aCertainMatchStillWinsOverTheFirstAndLastPerhaps() {
+        let certain = Person(name: "Paul Henry Ashby", emails: ["paul@example.com"], created: created)
+        let shorter = Person(name: "Paul Ashby", created: created)
+        let candidate = ImportCandidate(
+            name: "Paul Henry Ashby", emails: ["PAUL@example.com"]
+        )
+        // The shared email and agreeing name make the longer name certain, so it wins over the
+        // first-and-last perhaps for the shorter one.
+        let plan = ImportPlan(candidates: [candidate], existing: [shorter, certain])
+        #expect(plan.items[0].outcome == .unchanged(certain.id))
+    }
+
+    @Test func wholeNamesWithEmojiAndRightToLeftWordsMatchSafely() {
+        let person = Person(name: "سارة الحربي", created: created)
+        let plan = ImportPlan(
+            candidates: [ImportCandidate(name: "سارة نور الحربي")], existing: [person]
+        )
+        #expect(plan.items[0].outcome == .perhaps(person.id))
+        let emoji = Person(name: "👩🏽‍💻 Sharma", created: created)
+        #expect(ImportPlan(
+            candidates: [ImportCandidate(name: "👩🏽‍💻  Sharma")], existing: [emoji]
+        ).items[0].outcome == .perhaps(emoji.id))
+    }
+
     // MARK: A shared address with a name that does not fit
 
     @Test(arguments: ["Alice Jones", "Robert Smith", "Bob Smith"])

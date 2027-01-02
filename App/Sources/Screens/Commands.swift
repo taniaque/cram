@@ -68,8 +68,7 @@ final class WindowState {
         didSet { persistDrafts() }
     }
 
-    /// A clear of the search that means to show a view, not the one the search began on: nothing
-    /// goes back when the search ends.
+    /// Before the search is cleared to show something else, so that its end goes back nowhere.
     func forgetSearch() {
         beforeSearch = nil
         picked = nil

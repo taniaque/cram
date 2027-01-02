@@ -6,6 +6,9 @@ enum MatchKey: Hashable {
     case profile(String)
     case phone(String)
     case name(String)
+    /// First and last word of the name without a trailing suffix: a longer or shorter whole name
+    /// meets here as a perhaps, never as a certain match.
+    case firstAndLast(first: String, last: String)
     case nameOrganisation(name: String, organisation: String)
     /// The name without a trailing "Jr", "Sr", "II", "III" or "IV": a parent and a child meet here as a perhaps.
     case baseNameOrganisation(name: String, organisation: String)
@@ -23,6 +26,8 @@ struct NameParts {
     let organisation: String
     /// The name without a trailing "Jr", "Sr", "II", "III" or "IV", which may be a parent and a child.
     let baseName: String
+    /// The first and last word of `baseName`, when that leaves at least two words.
+    let firstAndLast: (first: String, last: String)?
 
     init(name: String, organisation: String) {
         self.name = ImportKeys.nameKey(name)
@@ -30,11 +35,15 @@ struct NameParts {
         surname = words.last.map(String.init) ?? ""
         first = words.first.map(String.init) ?? ""
         self.organisation = ImportKeys.organisationKey(organisation)
+        let base: [Substring]
         if words.count > 1, let last = words.last, ImportKeys.nameSuffixes.contains(String(last)) {
-            baseName = words.dropLast().joined(separator: " ")
+            base = Array(words.dropLast())
+            baseName = base.joined(separator: " ")
         } else {
+            base = Array(words)
             baseName = self.name
         }
+        firstAndLast = base.count >= 2 ? (String(base[0]), String(base[base.count - 1])) : nil
     }
 }
 
@@ -75,6 +84,9 @@ struct PersonIndex {
             if !profile.isEmpty { keys.append(.profile(profile)) }
             if !parts.name.isEmpty {
                 keys.append(.name(parts.name))
+                if let ends = parts.firstAndLast {
+                    keys.append(.firstAndLast(first: ends.first, last: ends.last))
+                }
                 if !parts.organisation.isEmpty {
                     keys.append(.nameOrganisation(name: parts.name, organisation: parts.organisation))
                     keys.append(.baseNameOrganisation(name: parts.baseName, organisation: parts.organisation))
@@ -105,8 +117,9 @@ struct PersonIndex {
     /// family with one home phone (30), or the same first name and phone with another surname (30),
     /// a shared name (20), a shared surname, organisation and first initial (10), a shared surname
     /// and organisation with prefix first names (10), the same name and organisation but for a
-    /// trailing suffix such as "Jr", which may be a parent and a child (10). Several certain matches
-    /// make the best one a perhaps; ties go to the stronger rule, then the oldest person and lowest id.
+    /// trailing suffix such as "Jr", which may be a parent and a child (10), or the same first and
+    /// last word with a different middle or suffix, as "Paul Ashby" and "Paul Henry Ashby" (5). Several
+    /// certain matches make the best one a perhaps; ties go to the stronger rule, then the oldest person and lowest id.
     func outcome(for candidate: ImportCandidate) -> ImportPlan.Outcome {
         let parts = NameParts(name: candidate.name, organisation: candidate.organisation)
         var certain: [Person.ID: Match] = [:]
@@ -167,6 +180,15 @@ struct PersonIndex {
         }
 
         if !parts.name.isEmpty { record(&possible, .name(parts.name), strength: 20) }
+        if let ends = parts.firstAndLast {
+            let key = MatchKey.firstAndLast(first: ends.first, last: ends.last)
+            for entry in entries[key] ?? [] {
+                let person = existing[entry.position]
+                // The very same name is already handled above, by email, phone or exact key.
+                guard ImportKeys.nameKey(person.name) != parts.name else { continue }
+                record(&possible, person.id, position: entry.position, strength: 5)
+            }
+        }
         if !parts.surname.isEmpty, !parts.organisation.isEmpty {
             let base = (parts.surname, parts.organisation)
             if let initial = parts.first.first {

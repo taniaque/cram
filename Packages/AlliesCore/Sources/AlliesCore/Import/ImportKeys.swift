@@ -190,9 +190,8 @@ extension ImportCandidate: ImportFields {}
 
 extension ImportFields {
     /// Fills blank fields from the candidate and adds the contacts it does not have yet.
-    /// True when anything changed. A birthday is filled only where there is none, never replaced.
-    /// A photo does replace the one that is here: it can only come from Contacts, where the newer one
-    /// stands. A candidate without a photo never removes one.
+    /// True when anything changed. A birthday and a photo are filled only where there is none,
+    /// never replaced: a picture the owner chose stays. A candidate without a photo never removes one.
     @discardableResult
     mutating func fill(from candidate: ImportCandidate) -> Bool {
         var changed = false
@@ -216,8 +215,8 @@ extension ImportFields {
             birthday = candidate.birthday
             changed = true
         }
-        if let photo = candidate.photo, photo != self.photo {
-            self.photo = photo
+        if photo == nil, let candidatePhoto = candidate.photo {
+            photo = candidatePhoto
             changed = true
         }
         let emailCount = emails.count

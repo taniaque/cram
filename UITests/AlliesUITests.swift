@@ -933,32 +933,31 @@ final class AlliesUITests: XCTestCase {
         see("Tea after the survey")
     }
 
-    /// A deletion can be undone after the window was closed: the model keeps the steps, not the window.
-    func testUndoAfterTheWindowWasClosedBringsAPersonBack() {
+    func testUndoGoesOnAfterTheWindowWasClosed() {
         app.typeKey("3", modifierFlags: .command)
         title("Everyone")
         let amina = row("Amina Okello")
         see(amina)
         amina.click()
+        app.typeKey("d", modifierFlags: .command)
+        see("Saved. Next follow-up 30 Jan")
         app.menuBarItems["People"].firstMatch.click()
         app.menuItems["Delete person…"].firstMatch.click()
-        // The question names the person before anything is deleted. The People menu asks with a
-        // modal alert, which XCTest exposes as a dialog or a sheet depending on the system.
-        let question = NSPredicate(format: "label == 'Delete Amina Okello?' OR title == 'Delete Amina Okello?'")
-        let inDialog = app.dialogs.descendants(matching: .any).matching(question).firstMatch
-        if inDialog.waitForExistence(timeout: 5) {
-            app.dialogs.buttons["Delete"].firstMatch.click()
-        } else {
-            see("Delete Amina Okello?")
-            app.sheets.buttons["Delete"].firstMatch.click()
-        }
+        // The question is a dialog of its own, outside the windows.
+        see(app.buttons["Delete"].firstMatch)
+        app.buttons["Delete"].firstMatch.click()
         gone(row("Amina Okello"))
 
         app.typeKey("w", modifierFlags: .command)
-        app.activate()
+        gone(element("list-title"))
+        app.menuBarItems["Window"].firstMatch.click()
+        app.menuItems["Allies"].firstMatch.click()
         title("Everyone")
         app.typeKey("z", modifierFlags: .command)
         see(row("Amina Okello"))
+        // One step at a time: the note from before the deletion is still there.
+        row("Amina Okello").click()
+        see("Got in touch.")
     }
 
     // MARK: Finding and waiting
