@@ -59,6 +59,7 @@ private func secrets(of person: Person) -> [String] {
             #expect(schema["description"]?.string?.isEmpty == false, "\(tool.name) \(name)")
         }
     }
+    #expect(AssistantDesk.tools[0].arguments["words"]?["description"]?.string?.contains("at most 200 characters") == true)
     #expect(AssistantDesk.tools[2].description.contains("Nothing may be made up"))
     #expect(AssistantDesk.tools[1].description.contains("the owner said"))
     #expect(AssistantDesk.instructions.contains("additions only"))
@@ -167,6 +168,18 @@ private func secrets(of person: Person) -> [String] {
     let exact = ask("write_note", ["person": .string(library.people[0].id.uuidString),
         "text": .string(String(repeating: "b", count: 5_000))], in: library)
     #expect(!exact.answer.isError)
+}
+
+@Test func findingPeopleStopsWordsAt200Characters() {
+    let library = Library(people: [amina()])
+    let exact = ask("find_people", ["words": .string(String(repeating: "a", count: 200))], in: library)
+    #expect(!exact.answer.isError)
+    let long = String(repeating: "a", count: 201)
+    let refused = ask("find_people", ["words": .string(long)], in: library)
+    #expect(refused.answer == AssistantAnswer(
+        "The argument words is too long: at most 200 characters.", isError: true))
+    #expect(!refused.answer.text.contains(long))
+    #expect(refused.library == library && refused.log.changes.isEmpty)
 }
 
 @Test func contactListItemsStopAt320Characters() {

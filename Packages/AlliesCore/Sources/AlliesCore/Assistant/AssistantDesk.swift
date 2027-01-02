@@ -21,7 +21,7 @@ public enum AssistantDesk {
                 organisation and group. Without words it lists everybody, \(page) at a time.
                 """,
             arguments: [
-                "words": ["type": "string", "description": "A name, role or organisation, or parts of them."],
+                "words": ["type": "string", "description": "A name, role or organisation, or parts of them, at most 200 characters."],
                 "after": ["type": "integer", "description": "How many people to skip, to see the next ones."],
                 "without_picture": ["type": "boolean", "description": "True gives only people who have no picture."],
             ],
@@ -226,7 +226,7 @@ public enum AssistantDesk {
 
     private static func findPeopleOrProblem(_ arguments: JSONValue, in library: Library) throws(Problem) -> AssistantAnswer {
         let fields = try known(arguments, ["words", "after", "without_picture"])
-        let wordsText = try text(fields, "words") ?? ""
+        let wordsText = try text(fields, "words", longest: 200) ?? ""
         let after = try number(fields, "after") ?? 0
         let withoutPicture = try flag(fields, "without_picture")
         let words = Text.folded(wordsText).split(whereSeparator: \.isWhitespace)
