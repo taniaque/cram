@@ -35,6 +35,8 @@ final class WindowState {
         var selection: Person.ID?
     }
 
+    /// False while the window is closed and Allies stays open for the quick note.
+    var isOpen = false
     var sheet: EditorRoute?
     var focusRequest: WindowFocus?
     /// Who was open, and where, when the search began. Nil once someone was chosen from its results.
@@ -128,25 +130,28 @@ struct ScreenCommands: Commands {
     let model: AppModel
     let window: WindowState
     @AppStorage(AssistantService.onKey) private var assistantsOn = false
+    @Environment(\.openWindow) private var openWindow
 
     var body: some Commands {
         let sheetOpen = window.sheet != nil
+        // What is done to somebody waits until they can be seen.
+        let unavailable = sheetOpen || !window.isOpen
         CommandGroup(replacing: .newItem) {
-            Button("New person") { window.sheet = .person(nil) }
+            Button("New person") { open(.person(nil)) }
                 .keyboardShortcut("n", modifiers: .command)
                 .disabled(sheetOpen)
-            Button("New group") { window.sheet = .group(nil) }
+            Button("New group") { open(.group(nil)) }
                 .disabled(sheetOpen)
-            Button("Import…") { window.sheet = .importPeople }
+            Button("Import…") { open(.importPeople) }
                 .disabled(sheetOpen)
-            Button("Log a note") { window.sheet = .quickLog }
+            Button("Log a note") { open(.quickLog) }
                 .keyboardShortcut("l", modifiers: [.shift, .command])
                 .disabled(sheetOpen)
         }
         CommandGroup(after: .pasteboard) {
             Button("Find someone") { window.focusRequest = .search }
                 .keyboardShortcut("f", modifiers: .command)
-                .disabled(sheetOpen)
+                .disabled(unavailable)
         }
         CommandGroup(before: .toolbar) {
             Button("Today") { show(.today) }
@@ -162,27 +167,27 @@ struct ScreenCommands: Commands {
         CommandMenu("People") {
             Button("Edit person") { editSelectedPerson() }
                 .keyboardShortcut("e", modifiers: .command)
-                .disabled(model.selection == nil || sheetOpen)
+                .disabled(model.selection == nil || unavailable)
             Button("Got in touch") {
                 if let id = model.selection { model.gotInTouch(id) }
             }
             .keyboardShortcut("d", modifiers: .command)
-            .disabled(model.selection == nil || sheetOpen)
+            .disabled(model.selection == nil || unavailable)
             if let person = selectedPerson, let entry = person.lastInteraction {
                 Button(entry.noReply ? "They replied" : "No reply") {
                     model.setNoReply(!entry.noReply, interaction: entry.id, person: person.id)
                 }
-                .disabled(sheetOpen)
+                .disabled(unavailable)
             }
             Button("In a week") { setFollowUp(model.today.adding(days: 7)) }
                 .keyboardShortcut("1", modifiers: [.option, .command])
-                .disabled(model.selection == nil || sheetOpen)
+                .disabled(model.selection == nil || unavailable)
             Button("In a month") { setFollowUp(model.today.adding(months: 1)) }
                 .keyboardShortcut("2", modifiers: [.option, .command])
-                .disabled(model.selection == nil || sheetOpen)
+                .disabled(model.selection == nil || unavailable)
             Button("In 3 months") { setFollowUp(model.today.adding(months: 3)) }
                 .keyboardShortcut("3", modifiers: [.option, .command])
-                .disabled(model.selection == nil || sheetOpen)
+                .disabled(model.selection == nil || unavailable)
             Menu("Rhythm") {
                 ForEach(Rhythm.choices, id: \.self) { choice in
                     Button(choice.title) { setRhythm(choice) }
@@ -190,58 +195,70 @@ struct ScreenCommands: Commands {
                 Divider()
                 Button("No rhythm") { setRhythm(nil) }
             }
-            .disabled(model.selection == nil || sheetOpen)
+            .disabled(model.selection == nil || unavailable)
             Button("No follow-up") { setFollowUp(nil) }
-                .disabled(selectedPerson?.followUp == nil || sheetOpen)
+                .disabled(selectedPerson?.followUp == nil || unavailable)
             Button(selectedPerson?.isQuiet == true ? "Suggest again" : "Don’t suggest") {
                 if let person = selectedPerson { model.setQuiet(!person.isQuiet, for: person.id) }
             }
-            .disabled(selectedPerson == nil || sheetOpen)
+            .disabled(selectedPerson == nil || unavailable)
             if assistantsOn {
                 Button(selectedPerson?.isPrivate == true ? "Show to assistants" : "Hide from assistants") {
                     if let person = selectedPerson { model.setPrivate(!person.isPrivate, for: person.id) }
                 }
-                .disabled(selectedPerson == nil || sheetOpen)
+                .disabled(selectedPerson == nil || unavailable)
             }
             Button("Promise kept") {
                 if let person = selectedPerson { model.keepPromise(person.promised, for: person.id) }
             }
-            .disabled(selectedPerson?.promised.isEmpty ?? true || sheetOpen)
+            .disabled(selectedPerson?.promised.isEmpty ?? true || unavailable)
             Divider()
             Button("Spread out people waiting…") {
                 show(.today)
                 window.catchUpOpen = true
             }
-            .disabled(passedCount < 2 || sheetOpen)
+            .disabled(passedCount < 2 || unavailable)
             Divider()
             Button("Write a note") {
                 if model.filter == .today, model.pageInToday == nil { model.openInToday = model.selection }
                 window.noteFocused = true
             }
                 .keyboardShortcut("l", modifiers: .command)
-                .disabled(model.selection == nil || sheetOpen)
+                .disabled(model.selection == nil || unavailable)
             Button("Delete person…", role: .destructive) { deleteSelectedPerson() }
-                .disabled(selectedPerson == nil || sheetOpen)
+                .disabled(selectedPerson == nil || unavailable)
             if model.assistantsEnabled {
                 Divider()
                 Button("From Assistants") { window.sheet = .assistantReview }
-                    .disabled(sheetOpen)
+                    .disabled(unavailable)
             }
         }
         CommandMenu("Group") {
             Button("Edit group") { editSelectedGroup() }
-                .disabled(selectedGroup == nil || sheetOpen)
+                .disabled(selectedGroup == nil || unavailable)
             Button("Delete group", role: .destructive) { deleteSelectedGroup() }
-                .disabled(selectedGroup == nil || sheetOpen)
+                .disabled(selectedGroup == nil || unavailable)
+        }
+        CommandGroup(after: .windowArrangement) {
+            Button("Allies") { openWindow(id: "main") }
+                .keyboardShortcut("0", modifiers: .command)
         }
     }
 
+    /// A closed window opens again for what is shown in it.
+    private func open(_ sheet: EditorRoute) {
+        openWindow(id: "main")
+        window.sheet = sheet
+    }
+
     private func show(_ filter: PeopleFilter) {
+        openWindow(id: "main")
         window.forgetSearch()
         model.search = ""
         model.filter = filter
         model.pageInToday = nil
-        window.focusRequest = .list
+        // A window that opens gives the list the keyboard by itself.
+        if window.isOpen { window.focusRequest = .list }
     }
 
     private var selectedPerson: Person? {

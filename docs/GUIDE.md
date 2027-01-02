@@ -114,6 +114,7 @@ When shown as links, email, phone and LinkedIn open the relevant app or website.
 | Command-F | Find someone |
 | Command-1, Command-2, Command-3 | Today, Upcoming, Everyone |
 | Command-E | Edit the selected person |
+| Command-0 | Bring back the window after it was closed |
 | Command-D | Got in touch with the selected person |
 | Command-L | Write a note for the selected person |
 | Option-Command-1, Option-Command-2, Option-Command-3 | Follow up in a week, a month, 3 months |

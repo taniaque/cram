@@ -950,8 +950,10 @@ final class AlliesUITests: XCTestCase {
 
         app.typeKey("w", modifierFlags: .command)
         gone(element("list-title"))
-        app.menuBarItems["Window"].firstMatch.click()
-        app.menuItems["Allies"].firstMatch.click()
+        // Asked of this menu alone, because the Apple menu names Allies among the recent items.
+        let menu = app.menuBarItems["Window"].firstMatch
+        menu.click()
+        menu.menuItems["Allies"].firstMatch.click()
         title("Everyone")
         app.typeKey("z", modifierFlags: .command)
         see(row("Amina Okello"))
@@ -959,6 +961,56 @@ final class AlliesUITests: XCTestCase {
         row("Amina Okello").click()
         scrollToHistory()
         see("Got in touch.")
+    }
+
+    func testAClosedWindowOpensForWhatIsShownInIt() {
+        app.typeKey("3", modifierFlags: .command)
+        title("Everyone")
+        row("Amina Okello").click()
+        app.typeKey("w", modifierFlags: .command)
+        gone(element("list-title"))
+        // Nothing is noted for somebody who cannot be seen.
+        app.typeKey("d", modifierFlags: .command)
+
+        app.typeKey("n", modifierFlags: .command)
+        see("New person")
+        app.typeKey(.escape, modifierFlags: [])
+        gone(element("New person"))
+        title("Everyone")
+        app.typeKey("d", modifierFlags: .command)
+        see("Saved. Next follow-up 30 Jan")
+        app.typeKey("z", modifierFlags: .command)
+        scrollToHistory()
+        see("Introduced by Jonas over email.")
+        gone(element("Got in touch."))
+
+        app.typeKey("w", modifierFlags: .command)
+        gone(element("list-title"))
+        app.typeKey("1", modifierFlags: .command)
+        title("Wednesday 30 December")
+    }
+
+    /// After a crash macOS brings windows back as they were, and here the window was closed.
+    func testTheWindowIsThereAfterAHardStop() {
+        closeTheWindowAndStop()
+        // For the log: whether macOS still leaves the window away without the setting in `Start`.
+        app.launchArguments = ["--sample", "-ApplePersistenceIgnoreState", "NO"]
+        app.launch()
+        let isThere = element("list-title").waitForExistence(timeout: 5)
+        keep(XCTAttachment(string: ""), "without the setting the window is \(isThere ? "there" : "missing")")
+        if isThere { closeTheWindowAndStop() } else { app.terminate() }
+
+        app.launchArguments = ["--sample"]
+        app.launch()
+        see("list-title", "Allies opened without its window")
+    }
+
+    private func closeTheWindowAndStop() {
+        app.typeKey("w", modifierFlags: .command)
+        gone(element("list-title"))
+        // macOS writes down which windows are open a moment later.
+        sleep(3)
+        app.terminate()
     }
 
     // MARK: Finding and waiting

@@ -79,10 +79,12 @@ struct MainWindowView: View {
         .onAppear {
             if let undoManager { model.undoManager = undoManager }
             model.showWindow = { openWindow(id: "main") }
+            window.isOpen = true
             window.dropDraftsOfDeleted(in: model.library)
             ensureSelection(selectingPlace: false)
             keepKeyboard(in: .list)
         }
+        .onDisappear { window.isOpen = false }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.willBeginSheetNotification)) { note in
             // macOS lets no app quit while a question is open. This one comes unasked, so it must not
             // hold up quitting or switching the Mac off. The window of the question is there a moment later.

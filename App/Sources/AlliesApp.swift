@@ -5,6 +5,9 @@ import SwiftUI
 enum Start {
     static func main() {
         if CommandLine.arguments.contains(AssistantBridge.argument) { AssistantBridge.run() }
+        // After a crash macOS brings the windows back as they were. Had the owner closed this one, Allies
+        // would open without any, and do so every time. It keeps what matters itself, so it always starts afresh.
+        UserDefaults.standard.set(true, forKey: "ApplePersistenceIgnoreState")
         AlliesApp.main()
     }
 }

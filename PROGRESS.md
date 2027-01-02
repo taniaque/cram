@@ -93,6 +93,7 @@ The last bug hunt before version 1.0, asked for by the owner on 2 January 2027: 
 - [x] An assistant is no longer held up by changes that are gone, its search has a limit, and the review says when a note moved the follow-up
 - [x] "Show what assistants added" leaves an open editor alone; an import or a new person begun from a search on Today shows Everyone; "Show" in the quick note is there only for somebody saved; of two people with one name, "already in Allies" names the one at the organisation typed
 - [x] Before version 1.0 the compiler's index of every name showed what nothing used any more: the design gallery, two ways to save and two to restore that only tests called, and a few leftovers. All of it is gone
+- [x] Found by the clicking tests on the way to version 1.0, run 53273395491: stopped hard with its window closed, Allies came back without a window, every time, because macOS restores what was open. It now ignores that (`ApplePersistenceIgnoreState` in `Start`). Window > Allies (Command-0) brings a closed window back, a command that shows something in it opens it first, and nothing is done to somebody while the window is closed (`WindowState.isOpen`). The Apple menu lists Allies among the recent items, so a test that looks for "Allies" asks the Window menu only
 
 Rule for the stored files: any new field, type or date format raises `version` in `library.json` and in the backup, because an older app would otherwise drop it when it saves.
 
